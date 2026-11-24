@@ -162,6 +162,10 @@ section; they apply to testing goals and scenarios alike. See "Phase tag" there 
 
 **Tier** — see [Testing Tiers](./testing-tiers.md). Every scenario in Section III states its tier.
 
+What each maturity phase (DP, TP, GA) must cover, and how to express it in the STP (Testing Goals,
+Test Strategy, Section III scenarios, and constraint sections), is in
+[Testing by Feature Maturity](./testing-maturity-guide.md).
+
 ## Windows Considerations
 
 Windows guests rely on virtio guest drivers and platform features that can diverge from Linux
