@@ -13,7 +13,7 @@
   - GA: 5.1 (CNV v5.1.0)
 - **QE Owner(s):** Alex Barker (@albarker-rh)
 - **Owning SIG:** sig-iuo (Install, Upgrade, Operators)
-- **Participating SIGs:** sig-observability
+- **Participating SIGs:** N/A
 
 **Document Conventions (if applicable):**
 
@@ -24,11 +24,11 @@
 
 This feature enables fleet-wide visibility into VirtIO driver versions installed in Windows guest VMs.
 Cluster administrators can query per-device driver information for every Windows VM through Prometheus
-and identify which VMs need driver updates — without opening sessions to individual guest machines.
-An alert notifies VM owners when any device is running a driver version older than the organization's
-defined current versions. The definition of "current" is configurable at runtime by the cluster
-administrator. Without a configuration, the feature is silent by default: no alerts fire,
-and no action is required from administrators.
+and identify which VMs are running drivers below the defined minimum build — without opening sessions to individual guest machines.
+An alert notifies VM owners when any device is running a driver build number below the organization's
+defined minimum. The minimum build numbers are configurable at runtime via a ConfigMap managed by HCO.
+CNV ships a default `drivers.yaml` downstream, so alerting is active out of the box for devices
+covered by that configuration.
 
 This is a GA feature for CNV v5.1.0 (GA: Feb 25, 2027, Feature Freeze: Nov 30, 2026).
 
@@ -44,10 +44,10 @@ technology, and testability before formal test planning.
 - [x] **Review Requirements**
   - *List the key D/S requirements reviewed:*
     - Windows VM VirtIO driver versions must be queryable from Prometheus per device per VM
-    - An alert must fire when a Windows VM device has an outdated VirtIO driver version
-    - Driver version reference data must be updatable at runtime via ConfigMap without rebuilding KubeVirt
+    - An alert must fire when a Windows VM device has a VirtIO driver build number below the defined minimum
+    - Driver minimum build numbers must be configurable at runtime via ConfigMap without rebuilding KubeVirt
     - Linux VMs must produce no device series and suffer no impact to other metrics
-    - The feature must be silent by default (no ConfigMap = no alert)
+    - The feature is active out of the box in CNV (HCO ships default `drivers.yaml`)
 
 - [x] **Understand Value and Customer Use Cases**
   - *Describe the feature's value to customers:* Checking Windows VM driver versions currently
@@ -68,11 +68,11 @@ technology, and testability before formal test planning.
 
 - [x] **Acceptance Criteria**
   - *List the acceptance criteria:*
-    - An alert is created for every device of a Windows VM that has an outdated VirtIO driver version
+    - An alert is fired for every device of a Windows VM that has a VirtIO driver build number below the defined minimum
     - VirtIO driver versions are reported when querying VMStats of a Windows VM
-    - The `kubevirt_vmi_guest_device_driver_date_seconds` metric carries correct labels (driver_name, driver_version, device_id, guest_os_version_id)
-    - The `kubevirt_guest_device_driver_latest_version_info` reference metric is populated from ConfigMap data
-    - The recording rule `vmi:kubevirt_vmi_guest_device_driver_outdated:info` correctly identifies outdated drivers
+    - The `kubevirt_vmi_guest_device_driver_build_number` metric carries correct labels (driver_name, driver_version, device_id, guest_os_version_id)
+    - The `kubevirt_guest_device_driver_minimum_build_number` reference metric is populated from ConfigMap data
+    - The recording rule `vmi:kubevirt_vmi_guest_device_driver_build_number:max` correctly identifies drivers below the minimum build number
     - Linux VMs produce no device series and do not affect existing metrics
   - *Note any gaps or missing criteria:* None
 
@@ -80,7 +80,7 @@ technology, and testability before formal test planning.
   - *List applicable NFRs and their targets:*
     - Monitoring: New Prometheus metric, recording rule, and alert with runbook
     - Security: ConfigMap write requires admin namespace permission; metric does not introduce new exposure class beyond existing `kubevirt_vmi_guest_os_info`
-    - Scalability: ~6-10 series per Windows VM (bounded by QEMU's vendor ID filter); ~6,000-10,000 series for 1,000 VMs; Linux VMs contribute zero series
+    - Scalability: Series cardinality bounded at ~6-10 per Windows VM; Linux VMs contribute zero series
     - Performance: `guest-get-devices` uses 30-minute cache TTL; minimal impact on stats poll
   - *Note any NFRs not covered and why:*
     - Usability: N/A — no direct UI component (labeled `no-ux`); future UI work tracked under CNV-92050
@@ -123,14 +123,9 @@ The following are confirmed product constraints accepted before testing begins.
 
 - [x] **API Extensions**
   - *List new or modified APIs:*
-    - New metric: `kubevirt_vmi_guest_device_driver_date_seconds` (Gauge)
-    - New metric: `kubevirt_guest_device_driver_latest_version_info` (Gauge, from ConfigMap)
-    - New metric: `kubevirt_guest_device_driver_config_invalid` (Gauge, set to 1 on invalid ConfigMap)
-    - New recording rule: `vmi:kubevirt_vmi_guest_device_driver_outdated:info`
-    - New alert: `OutdatedGuestDeviceDrivers` (severity: warning, for: 1h)
-    - New ConfigMap: `kubevirt-guest-device-drivers-config` (schema version: v1alpha1)
-    - Modified: HCO feature gates and observability controller deployment args
-  - *Testing impact:* Tests must validate each metric's labels and values, recording rule logic, alert firing conditions, ConfigMap CRUD lifecycle, and HCO configuration
+    - New ConfigMap: `kubevirt-guest-device-drivers-config` (schema version: v1alpha2), managed by HCO
+    - Modified: HCO feature gates (`VMStatsCollector`) and observability controller deployment args
+  - *Testing impact:* Tests must validate ConfigMap-driven reference metric and HCO deployment configuration
 
 - [x] **Test Environment Needs**
   - *See environment requirements in Section II.3 and testing tools in Section II.3.1*
@@ -147,19 +142,18 @@ This STP serves as the **overall roadmap for testing**, detailing the scope, app
 
 **Testing Goals**
 
-- **[P0]** Verify `kubevirt_vmi_guest_device_driver_date_seconds` metric is emitted per VirtIO device for Windows VMs with correct labels (driver_name, driver_version, device_id, guest_os_version_id)
-- **[P0]** Verify `OutdatedGuestDeviceDrivers` alert fires when ConfigMap indicates a device's driver is outdated
+- **[P0]** Verify `kubevirt_vmi_guest_device_driver_build_number` metric is emitted per VirtIO device for Windows VMs with correct labels (driver_name, driver_version, device_id, guest_os_version_id)
+- **[P0]** Verify `OutdatedGuestDeviceDrivers` alert fires when a device's driver build number is below the ConfigMap-defined minimum
 - **[P0]** Verify no device series are produced for Linux VMs and existing VMStatsCollector metrics are unaffected
-- **[P0]** Verify ConfigMap `kubevirt-guest-device-drivers-config` correctly populates `kubevirt_guest_device_driver_latest_version_info` reference metric
-- **[P0]** Verify recording rule `vmi:kubevirt_vmi_guest_device_driver_outdated:info` correctly identifies outdated (VMI, device) pairs
+- **[P0]** Verify ConfigMap `kubevirt-guest-device-drivers-config` correctly populates `kubevirt_guest_device_driver_minimum_build_number` reference metric
+- **[P0]** Verify recording rule `vmi:kubevirt_vmi_guest_device_driver_build_number:max` correctly identifies (VMI, device) pairs with build numbers below the minimum
 - **[P1]** Verify `kubevirt_guest_device_driver_config_invalid` gauge is set to 1 when ConfigMap has unrecognized schema version, and previous valid mapping is retained
-- **[P1]** Verify HCO enables VMStatsCollector feature gate and configures observability controller with correct flags (`--enable-vmstats`, `--vmstats-cert-path`, `--metrics-allowlist`)
-- **[P1]** Verify alert does not fire when no ConfigMap is present (silent by default)
+- **[P1]** Verify driver monitoring capabilities are enabled automatically after installation
+- **[P1]** Verify alert fires with the default `drivers.yaml` shipped by CNV when a device's build number is below the shipped minimum
 - **[P1]** Verify alert does not fire for devices not covered by the ConfigMap mapping
-- **[P1]** Verify ConfigMap updates (apply/mutate/delete) are reflected in the reference metric
+- **[P1]** Verify alert does not fire when a device's driver build number equals or exceeds the ConfigMap-defined minimum
 - **[P2]** Verify device data appears after live-migration or restart for VMs running during upgrade
 - **[P1]** Verify no device metric series are produced for a Windows VM when the guest agent is not running, and existing VMStatsCollector metrics for that VM are unaffected
-- **[P2]** Verify PromQL age-based queries work correctly (e.g., `time() - kubevirt_vmi_guest_device_driver_date_seconds > 365*24*3600`)
 
 **Out of Scope (Testing Scope Exclusions)**
 
@@ -192,10 +186,10 @@ The following items are explicitly Out of Scope for this test cycle and represen
 **Functional**
 
 - [x] **Functional Testing** — Validates that the feature works according to specified requirements and user stories
-  - *Details:* Core functional testing covers: metric emission from Windows VM guest agent data, ConfigMap lifecycle (create/update/delete), recording rule evaluation, alert firing and resolution. Linux VM regression ensures no impact on existing metrics.
+  - *Details:* Core functional testing covers: metric emission from Windows VM guest agent data, ConfigMap-driven reference metric validation, recording rule evaluation, alert firing and resolution. Linux VM regression ensures no impact on existing metrics.
 
 - [x] **Automation Testing** — Confirms test automation plan is in place for CI and regression coverage
-  - *Details:* All Tier 2 tests automated, including Windows VM scenarios.
+  - *Details:* Tier 1 scenarios covered by existing upstream unit and functional tests in kubevirt and kubevirt-observability-controller. Tier 2 and Tier 3 scenarios to be automated.
 
 - [x] **Regression Testing** — Verifies that new changes do not break existing functionality
   - *Details:* Verify existing VMStatsCollector metrics are unaffected by the new `guest-get-devices` category. Verify unsupported agent commands (Linux VMs) do not fail entire VMI stats responses.
@@ -218,7 +212,7 @@ The following items are explicitly Out of Scope for this test cycle and represen
   - *Details:* N/A — labeled `no-ux`. No UI component in this epic. Future UI tracked under CNV-92050.
 
 - [x] **Monitoring** — Does the feature require metrics and/or alerts?
-  - *Details:* Yes — this feature IS the monitoring/observability implementation. New metrics, recording rule, alert, and runbook (CNV-97834).
+  - *Details:* Yes — this feature IS the monitoring/observability implementation. New metrics: `kubevirt_vmi_guest_device_driver_build_number`, `kubevirt_guest_device_driver_minimum_build_number`, `kubevirt_guest_device_driver_config_invalid`. New recording rule: `vmi:kubevirt_vmi_guest_device_driver_build_number:max`. New alert: `OutdatedGuestDeviceDrivers` (severity: warning, for: 1h). New runbook (CNV-97834).
 
 **Integration & Compatibility**
 
@@ -226,7 +220,7 @@ The following items are explicitly Out of Scope for this test cycle and represen
   - *Details:* Feature depends on VEP #143 VMStatsCollector (CNV-93708) being available by default. Must verify backward compatibility: existing VMStatsCollector behavior unaffected.
 
 - [x] **Upgrade Testing** — Validates upgrade paths
-  - *Details:* VMs running during upgrade report no device data until live-migrated or restarted. Verify no regressions in existing metrics post-upgrade. HCO feature gate activation happens automatically on upgrade.
+  - *Details:* HCO activates the VMStatsCollector feature gate automatically on upgrade. VMs running during upgrade report no device data until live-migrated or restarted. Verify no regressions in existing metrics post-upgrade.
 
 - [x] **Dependencies** — Blocked by deliverables from other components/products
   - *Details:* Blocked on CNV-93708 (VMStatsCollector/VEP #143) being available by default. Four repos involved: kubevirt/kubevirt, kubevirt/kubevirt-observability-controller, kubevirt/monitoring, kubevirt/hyperconverged-cluster-operator.
@@ -312,10 +306,8 @@ The following conditions must be met before testing can begin:
 
 **Resource Constraints**
 
-- **Risk:** N/A — QE resource assigned (Alex Barker).
+- **Risk:** N/A
   - **Mitigation:** N/A
-  - *Current capacity gaps:* None
-  - *Sign-off:* N/A
 
 **Dependencies**
 
@@ -334,48 +326,56 @@ The following conditions must be met before testing can begin:
 
 ### **III. Test Scenarios & Traceability**
 
-- **[CNV-95504](https://redhat.atlassian.net/browse/CNV-95504)** — As a cluster admin, I want to see the VirtIO driver version per device for each Windows VM via a Prometheus metric
-  - *Test Scenario:* [Tier 2] Verify `kubevirt_vmi_guest_device_driver_date_seconds` metric is emitted for each VirtIO device on a running Windows VM with guest agent, with correct labels (driver_name, driver_version, device_id, guest_os_version_id) and value (Unix epoch seconds from driver date)
-  - *Priority:* P0
-
 - **[CNV-95504](https://redhat.atlassian.net/browse/CNV-95504)** — As a cluster admin running Linux VMs, I want driver monitoring to have no impact on my existing metrics
-  - *Test Scenario:* [Tier 2] Verify no device metric series are produced for Linux VMs and all existing VMStatsCollector metrics remain unaffected
+  - *Test Scenario:* [Tier 1] Verify no device metric series are produced for Linux VMs and all existing VMStatsCollector metrics remain unaffected
   - *Priority:* P0
 
-- **[CNV-97832](https://redhat.atlassian.net/browse/CNV-97832)** — As a cluster admin, I want to define which driver versions are current so the system can identify outdated drivers
-  - *Test Scenario:* [Tier 2] Verify creating ConfigMap `kubevirt-guest-device-drivers-config` with valid v1alpha1 schema populates `kubevirt_guest_device_driver_latest_version_info` reference metric with correct labels (device_id, guest_os_version_id, driver_version, device_name)
+- **[CNV-97832](https://redhat.atlassian.net/browse/CNV-97832)** — As a cluster admin, I want the system to identify drivers below the defined minimum
+  - *Test Scenario:* [Tier 1] Verify ConfigMap `kubevirt-guest-device-drivers-config` with valid v1alpha2 schema populates `kubevirt_guest_device_driver_minimum_build_number` reference metric with correct labels (device_id, guest_os_version_id, driver_version, device_name)
   - *Priority:* P0
-
-- **[CNV-97832](https://redhat.atlassian.net/browse/CNV-97832)** — As a cluster admin, I want changes to my driver version definitions to take effect without restarting components
-  - *Test Scenario:* [Tier 2] Verify updating the ConfigMap reflects changes in the reference metric, and deleting the ConfigMap removes all reference metric series
-  - *Priority:* P1
 
 - **[CNV-97832](https://redhat.atlassian.net/browse/CNV-97832)** — As a cluster admin, I want the system to reject invalid driver version definitions and retain the last valid configuration
-  - *Test Scenario:* [Tier 2] Verify applying a ConfigMap with an unrecognized schema version is rejected, the previous valid mapping is retained, and `kubevirt_guest_device_driver_config_invalid` gauge is set to 1
+  - *Test Scenario:* [Tier 1] Verify applying a ConfigMap with an unrecognized schema version is rejected, the previous valid mapping is retained, and `kubevirt_guest_device_driver_config_invalid` gauge is set to 1
   - *Priority:* P1
 
-- **[CNV-97833](https://redhat.atlassian.net/browse/CNV-97833)** — As a VM owner, I want to receive an alert when any of my VMs have outdated VirtIO drivers
-  - *Test Scenario:* [Tier 2] Verify `OutdatedGuestDeviceDrivers` alert fires (severity: warning, for: 1h) when a Windows VM device's driver version does not match the ConfigMap reference for the VM's guest_os_version_id
-  - *Priority:* P0
+- **[CNV-97832](https://redhat.atlassian.net/browse/CNV-97832)** — As a cluster admin, I want the system to reject malformed driver version entries
+  - *Test Scenario:* [Tier 1] Verify a ConfigMap with a `driverVersion` that does not have four 16-bit components, or with two minimums for the same (deviceID, guestOSVersionID) key, is rejected and `kubevirt_guest_device_driver_config_invalid` gauge is set to 1
+  - *Priority:* P1
 
-- **[CNV-97833](https://redhat.atlassian.net/browse/CNV-97833)** — As a cluster admin, I want the system to be silent by default when no driver version definitions are configured
-  - *Test Scenario:* [Tier 2] Verify `OutdatedGuestDeviceDrivers` alert does not fire when no `kubevirt-guest-device-drivers-config` ConfigMap exists (silent by default)
+- **[CNV-97833](https://redhat.atlassian.net/browse/CNV-97833)** — As a cluster admin, I want to query which specific VMs and devices have drivers below the minimum
+  - *Test Scenario:* [Tier 1] Verify recording rule `vmi:kubevirt_vmi_guest_device_driver_build_number:max` produces one series per below-minimum (VMI, device) pair and zero series for devices at or above the minimum or not covered by the ConfigMap
   - *Priority:* P0
 
 - **[CNV-97833](https://redhat.atlassian.net/browse/CNV-97833)** — As a cluster admin, I want alerts only for devices covered by my driver version definitions
-  - *Test Scenario:* [Tier 2] Verify alert does not fire for devices not covered by the ConfigMap mapping, and VMs without `guest_os_version_id` are not alerted
+  - *Test Scenario:* [Tier 1] Verify alert does not fire for devices not covered by the ConfigMap mapping, and VMs without `guest_os_version_id` are not alerted
   - *Priority:* P1
 
-- **[CNV-97833](https://redhat.atlassian.net/browse/CNV-97833)** — As a cluster admin, I want to query which specific VMs and devices have outdated drivers
-  - *Test Scenario:* [Tier 2] Verify recording rule `vmi:kubevirt_vmi_guest_device_driver_outdated:info` produces one series per outdated (VMI, device) pair and zero series for current or uncovered devices
-  - *Priority:* P0
-
 - **[CNV-98903](https://redhat.atlassian.net/browse/CNV-98903)** — As a cluster admin, I want the driver monitoring capabilities enabled automatically in my cluster
-  - *Test Scenario:* [Tier 2] Verify HCO adds VMStatsCollector to KubeVirt CR feature gates, adds `--enable-vmstats` and `--vmstats-cert-path` flags to observability controller deployment, and mounts the monitoring client certificate secret
+  - *Test Scenario:* [Tier 1] Verify HCO adds VMStatsCollector to KubeVirt CR feature gates, adds `--enable-vmstats` and `--vmstats-cert-path` flags to observability controller deployment, and mounts the monitoring client certificate secret
   - *Priority:* P1
 
 - **[CNV-98903](https://redhat.atlassian.net/browse/CNV-98903)** — As a cluster admin, I want only the relevant driver metrics collected to minimize overhead
-  - *Test Scenario:* [Tier 2] Verify HCO configures the `--metrics-allowlist` flag with the expected metric names (kubevirt_vmi_guest_device_driver_date_seconds, kubevirt_guest_device_driver_latest_version_info, kubevirt_guest_device_driver_config_invalid)
+  - *Test Scenario:* [Tier 1] Verify HCO configures the `--metrics-allowlist` flag with the expected metric names (kubevirt_vmi_guest_device_driver_build_number, kubevirt_guest_device_driver_minimum_build_number, kubevirt_guest_device_driver_config_invalid)
+  - *Priority:* P1
+
+- **[CNV-97834](https://redhat.atlassian.net/browse/CNV-97834)** — As a cluster admin receiving an outdated driver alert, I want a runbook to guide me through resolution
+  - *Test Scenario:* [Tier 1] Verify the `OutdatedGuestDeviceDrivers` alert includes a valid runbook URL pointing to the merged runbook in kubevirt/monitoring
+  - *Priority:* P1
+
+- **[CNV-95504](https://redhat.atlassian.net/browse/CNV-95504)** — As a cluster admin, I want to see the VirtIO driver version per device for each Windows VM via a Prometheus metric
+  - *Test Scenario:* [Tier 2] Verify `kubevirt_vmi_guest_device_driver_build_number` metric is emitted for each VirtIO device on a running Windows VM with guest agent, with correct labels (driver_name, driver_version, device_id, guest_os_version_id) and value (build number from driver version)
+  - *Priority:* P0
+
+- **[CNV-97833](https://redhat.atlassian.net/browse/CNV-97833)** — As a VM owner, I want outdated driver alerting to work out of the box without additional configuration
+  - *Test Scenario:* [Tier 2] Verify `OutdatedGuestDeviceDrivers` alert fires using the default `drivers.yaml` shipped by CNV when a Windows VM device's build number is below the shipped minimum, without manual ConfigMap creation
+  - *Priority:* P1
+
+- **[CNV-97833](https://redhat.atlassian.net/browse/CNV-97833)** — As a VM owner, I want to receive an alert when any of my VMs have outdated VirtIO drivers
+  - *Test Scenario:* [Tier 2] Verify `OutdatedGuestDeviceDrivers` alert fires (severity: warning, for: 1h) when a Windows VM device's driver build number is below the ConfigMap-defined minimum for the VM's guest_os_version_id
+  - *Priority:* P0
+
+- **[CNV-97833](https://redhat.atlassian.net/browse/CNV-97833)** — As a VM owner, I want no alert when my VMs have current or newer drivers
+  - *Test Scenario:* [Tier 2] Verify `OutdatedGuestDeviceDrivers` alert does not fire when a Windows VM device's driver build number equals or exceeds the ConfigMap-defined minimum
   - *Priority:* P1
 
 - **[CNV-95504](https://redhat.atlassian.net/browse/CNV-95504)** — As a cluster admin, I want driver monitoring to degrade gracefully when the guest agent is not running
@@ -385,14 +385,6 @@ The following conditions must be met before testing can begin:
 - **[CNV-97975](https://redhat.atlassian.net/browse/CNV-97975)** — As a cluster admin, I want driver data to appear for VMs that were running during a cluster upgrade
   - *Test Scenario:* [Tier 3] Verify that a Windows VM running during cluster upgrade reports device data after live-migration or restart onto a new virt-launcher
   - *Priority:* P2
-
-- **[CNV-97975](https://redhat.atlassian.net/browse/CNV-97975)** — As a cluster admin, I want to query VMs with drivers older than a specified age threshold
-  - *Test Scenario:* [Tier 2] Verify PromQL query `(time() - kubevirt_vmi_guest_device_driver_date_seconds) > threshold` correctly identifies VMs with drivers older than the specified threshold
-  - *Priority:* P2
-
-- **[CNV-97834](https://redhat.atlassian.net/browse/CNV-97834)** — As a cluster admin receiving an outdated driver alert, I want a runbook to guide me through resolution
-  - *Test Scenario:* [Tier 2] Verify the `OutdatedGuestDeviceDrivers` alert includes a valid runbook URL pointing to the merged runbook in kubevirt/monitoring
-  - *Priority:* P1
 
 ---
 
