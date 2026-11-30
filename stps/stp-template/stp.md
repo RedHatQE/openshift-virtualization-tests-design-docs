@@ -91,7 +91,7 @@ before testing starts, so reviewers should check it against their own understand
   D/S commitments for this OpenShift Virtualization release.
 
   Keep requirements at the product level: state the expected behavior and condition without
-  duplicating user stories (put those in Use cases) or detailed test steps (put those in Section III).
+  duplicating user stories (put those in Use cases) or concrete test scenarios (put those in Section III).
   - Weak: "Support live migration." — too vague to verify
   - Strong: "Live migration causes minimal network disruption to running VMs."
   - Strong: "A VM keeps running when its guest agent is unavailable and its liveness probe is paused."
@@ -242,18 +242,29 @@ Must ensure user stories are included and aligned to downstream user stories fro
 
 **Testing Goals**
 
-<!-- Testing goals are specific, measurable objectives — they say *what* must be verified and *how* success is measured.
+<!-- **How to write Testing Goals:**
+Testing Goals are **higher-level testing objectives** (prioritized coverage of Section I.1 Acceptance
+Criteria): they state *what* capability or property is verified and its priority, without duplicating
+Section III's concrete test scenarios or repeating numeric thresholds already specified in Section I.1
+Acceptance Criteria / NFRs.
 
-Define specific, measurable testing objectives for this feature using **SMART criteria**
-(Specific, Measurable, Achievable, Relevant, Time-bound).
-Each goal should tie back to requirements from Section I and be independently verifiable.
+- List one goal per bullet, ordered **P0 first, then P1, then P2**. Omit priority levels that do not apply.
+- Pair each **P0 functional goal** with a **negative/failure-path goal** (and matching Section III
+  scenario) — e.g., operation fails, VM starts mid-operation, or invalid input.
+- If a P0 negative path is not tested, record it in **Out of Scope** with Quality Owner or Product
+  Manager sign-off — unless it is also an Acceptance Criterion, which cannot be moved to Out of Scope
+  and must be covered by a Section III scenario (or, when already covered by an existing suite, by
+  named regression coverage in Test Strategy (II.2)).
+- Paths already covered by existing regression suites are not Out of Scope — record them under
+  **Regression Testing** in Test Strategy (II.2) instead of repeating them in Section III.
 
-**How to Define Good Testing Goals:**
-- **Specific**: Clearly state what will be tested (not "test the feature" but "validate VM live migration
-  with SR-IOV networks")
-- **Measurable**: Define quantifiable success criteria (e.g., "95% of VM migrations complete within xxx seconds")
+Define each goal using **SMART criteria** tied back to Section I requirements:
+- **Specific**: Clearly state what capability or property is verified (not "test the feature" but
+  "validate VM live migration with SR-IOV networks")
+- **Measurable**: Reference clear pass/fail criteria or Section I.1 Acceptance Criteria / NFR targets
+  (e.g., "meets Section I.1 downtime target with zero data loss")
 - **Achievable**: Realistic given resources and timeline
-- **Relevant**: Directly supports feature acceptance criteria and user stories
+- **Relevant**: Directly supports Section I.1 Acceptance Criteria and user stories
 - **Verifiable**: Can be objectively confirmed as complete
 
 **Priority Levels:**
@@ -263,32 +274,23 @@ Each goal should tie back to requirements from Section I and be independently ve
 
 **Phase tag (optional):** Priorities refer to GA. If a goal or scenario must also pass at an intermediate phase
 (e.g. Tech Preview), add a phase tag: `**[P0][TP]**` for a goal, `- *Priority:* P0 [TP]` for a scenario. Use the
-phase names from Feature Maturity (from the parent STP for a child STP).
-
-**How to write Testing Goals** (higher-level objectives than Section III test scenarios; prioritized
-coverage of Section I.1 Acceptance Criteria):
-- List one goal per bullet, ordered **P0 first, then P1, then P2**. Omit priority levels that do not apply.
-- Pair each **P0 functional goal** with a **negative/failure-path goal** (and matching Section III
-  scenario) — e.g. operation fails, VM starts mid-operation, or invalid input.
-- If a P0 negative path is not tested, record it in **Out of Scope** with Quality Owner or Product
-  Manager sign-off — unless it is also an Acceptance Criterion, in which case Section III (or named
-  existing regression coverage in Test Strategy) must cover it. -->
+phase names from Feature Maturity (from the parent STP for a child STP). -->
 
 <!-- **Examples (flat list, P0 first — do not add category subheadings):**
 - **[P0]** VM live migration is supported with the new network binding plugin on OVN-Kubernetes and secondary networks
 - **[P0]** Live migration with an invalid network binding configuration fails cleanly without disrupting the running VM
 - **[P0]** RBAC restricts non-admin users from accessing cluster-wide feature configuration
-- **[P0]** Live migration meets the performance baseline (<30s for <8GB VMs) with zero data loss under 100ms latency
+- **[P0]** Live migration meets the Section I.1 performance and downtime targets with zero data loss
 - **[P0]** Cluster upgrade preserves existing VM feature configurations without manual intervention
 - **[P1]** Hotplug/hotunplug works with the new storage class without VM restart
 - **[P1]** Feature operates in disconnected/air-gapped environments using a local image registry
 - **[P1]** Prometheus metrics and Alertmanager alerts report feature health and failures
 - **[P2]** Real-time VM resource metrics are exposed during feature operation -->
 
-- **[P0]** [Functional goal — what is verified and how success is measured; add a phase tag such as `[P0][TP]` only if needed]
-- **[P0]** [Negative / failure-path goal for the P0 functional goal above — expected error or recovery behaviour]
-- **[P1]** [High-priority functional, non-functional, or integration goal — what is verified and how success is measured]
-- **[P2]** [Nice-to-have goal — what is verified and how success is measured]
+- **[P0]** [Functional testing objective covering Section I.1 criteria; add a phase tag such as `[P0][TP]` only if needed]
+- **[P0]** [Negative / failure-path objective for the P0 functional goal above — expected error or recovery behavior]
+- **[P1]** [High-priority functional, non-functional, or integration testing objective covering Section I.1 criteria]
+- **[P2]** [Nice-to-have testing objective covering lower-priority Section I.1 criteria]
 
 **Out of Scope (Testing Scope Exclusions)**
 
@@ -351,8 +353,8 @@ and keep its `*Sign-off:*` line. -->
 leave unchecked if not applicable (with justification in Details). Unchecked items without details
 indicate incomplete review.
 
-Note: Strategy defines *which types of testing* apply and the high-level approach. Goals (Section II.1) define the specific, measurable objectives.
-Example: Strategy says "Performance testing is applicable — we will measure migration stuntime." Goals say "[P0] Verify VM stuntime during live migration is below 500ms." -->
+Note: Strategy defines *which types of testing* apply and the high-level approach. Goals (Section II.1) define the prioritized testing objectives covering Section I.1 criteria.
+Example: Strategy says "Performance testing is applicable — we will measure migration stuntime." Goals say "[P0] Live migration meets the Section I.1 downtime target." -->
 
 **Functional**
 
@@ -585,21 +587,14 @@ Feature Gate, focus on the gate enabled — only add a disabled-gate scenario fo
 cases such as disabling the gate while workloads are running). **What does NOT go here:** regression
 tests (covered in Test Strategy).
 
-The entry shape is fixed — the Jira key in bold, the requirement as a user story with a concrete
-role and a benefit, then exactly two keys: `Test Scenario` (tier inline as `[Tier N]`) and
-`Priority`. The role must be one a customer would recognize (VM owner, cluster admin, SRE running a
-fleet — never a generic "user") and the benefit must state the outcome, matching the use-case rules
-in Section I.1. The same inline tier is used in a child STP. Tier definitions are in
-`docs/testing-tiers.md` — Tier 1 is a functional test on a cluster, Tier 2 an end-to-end workflow
-test, Tier 3 an extended validation test; use it rather than guessing a tier.
+- **User story:** use a concrete customer role and state the outcome (same rules as Section I.1).
+- **Tier:** see `docs/testing-tiers.md` (Tier 1: cluster functional test; Tier 2: end-to-end workflow;
+  Tier 3: extended validation).
+- **Traceability:** every non-regression Testing Goal (II.1) has a matching scenario here (regression
+  goals refer to Test Strategy (II.2)); every Acceptance Criterion (I.1) is covered here or by named
+  existing regression coverage in Test Strategy (II.2).
 
-Every non-regression Testing Goal (II.1) has a matching scenario here; a regression goal refers to
-its coverage in Test Strategy (II.2). Every Acceptance Criterion (I.1) is covered by a scenario here,
-or by named existing regression coverage in Test Strategy (II.2).
-
-Copy the entry below once per scenario. The bracketed text is replaced — except the labels that keep
-their brackets: `[Jira-ID]` takes the real key, `[Tier N]` the tier number. `[role]`, `[action]`,
-`[benefit]`, `[P0/P1/P2]` and the scenario text are replaced without brackets.
+Examples (repeat the entry below the comment once per scenario):
 
 - **[Jira-123]** — As a cluster admin, I want to create a VM with feature X, so that VM workloads start without a separate configuration step
   - *Test Scenario:* [Tier 1] Verify VM can be created with new feature X
