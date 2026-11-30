@@ -152,16 +152,16 @@ and schedule.
 - **[P0] G01 — Availability controls:** As a cluster admin, verify that in CNV v5.1.0, stopped-VM backup requests remain pending without offline output when the HCO offline-backup feature gate is disabled.
 - **[P0] [TP] G02 — Linux offline backup correctness:** As a backup provider, verify full and incremental push and pull backups expose the expected data of eligible stopped Linux VMs.
 - **[P0] [TP] G03 — Linux recovery integrity:** As a backup provider, verify recovered Linux guests boot with checksums matching each backup point and that incomplete Linux backup chains fail recovery validation.
-- **[P0] G04 — History continuity:** As a backup provider, verify prior online and offline history remains usable across VM restart, and preserve that history when backup preparation or transfer fails.
+- **[P0] G04 — History continuity:** As a backup provider, verify that a checkpoint from an online backup remains usable for an offline incremental backup after the VM stops.
 - **[P0] G05 — VM safety:** As a cluster admin, verify VM start is blocked during backup, resumes at the mode-specific completion boundary, and source deletion fails the backup without blocking deletion.
 - **[P0] G12 — Unchanged increments:** As a backup provider, verify that a repeat offline incremental backup of an unchanged stopped VM succeeds with zero changed disk data and advances the checkpoint after completion.
 - **[P0] [TP] G13 — Extended backup integrity:** As a backup provider, verify recovered Windows guests boot with checksums matching each backup point and that incomplete Windows backup chains fail recovery validation. Verify that unavailable disks prevent successful recovery validation.
-- **[P1] G06 — Recovery and conflicts:** As a backup provider, verify retries recover from interruption while overlapping requests and residual source activity cannot produce unsafe backup output. In CNV v5.1.0, verify that backups of never-started VMs fail safely.
+- **[P1] G06 — Recovery and conflicts:** As a backup provider, verify retries recover from interruption while overlapping requests and residual source activity cannot produce unsafe backup output. Verify that preparation failures and failed or cancelled Push backups preserve the previous checkpoint. In CNV v5.1.0, verify that backups of never-started VMs fail safely.
 - **[P1] G07 — Storage and transport security:** As a cluster admin, verify offline disk coverage, trusted TLS retrieval and rejection of invalid credentials or untrusted certificates.
 - **[P1] G08 — Lifecycle compatibility:** As a cluster admin, verify that offline backup fails safely when a disk needs CBT initialization after a stopped-VM configuration change. Verify that after a start and stop, the affected disk is backed up in full and other eligible disks remain incremental. Verify that per-disk fallback preserves eligible incremental data and rollback leaves later VM operations available.
 - **[P1] G10 — Upgrade continuity:** As a backup provider, verify that an online checkpoint created before a supported upgrade into the GA release remains usable for offline incremental backup in both modes.
 - **[P1] G11 — First backup of never-started VMs:** As a backup provider, verify that a never-started VM can be backed up in both modes once CNV-100648 is delivered in the GA build.
-- **[P2] G09 — Extended validation:** As a cluster admin, verify that concurrent backups of all-stopped and mixed running/stopped VM fleets preserve each VM's backup data, and that offline-created checkpoints remain usable across restart and migration.
+- **[P2] G09 — Extended validation:** As a cluster admin, verify that concurrent backups of all-stopped and mixed running/stopped VM fleets preserve each VM's backup data, and that offline-created checkpoints remain usable across restart and migration. Verify that Pull expiry preserves the previous checkpoint.
 
 **Priority Levels:**
 
