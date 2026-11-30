@@ -4,7 +4,7 @@
 
 ### **Metadata & Tracking**
 
-- **Enhancement(s):** [VEP #385: Guest Device Info Metrics](https://github.com/kubevirt/enhancements/blob/main/veps/sig-observability/385-guest-device-info/vep.md)
+- **Enhancement(s):** [VEP #385: Guest Device Info Metrics](https://github.com/kubevirt/enhancements/blob/main/veps/sig-observability/385-guest-device-info/vep.md), [v1alpha2 minimum-build redesign](https://github.com/kubevirt/enhancements/pull/532)
 - **Feature Tracking:** [VIRTSTRAT-658](https://redhat.atlassian.net/browse/VIRTSTRAT-658)
 - **Epic Tracking:** [CNV-97975](https://redhat.atlassian.net/browse/CNV-97975)
 - **Feature Maturity:**
@@ -189,7 +189,7 @@ The following items are explicitly Out of Scope for this test cycle and represen
   - *Details:* Core functional testing covers: metric emission from Windows VM guest agent data, ConfigMap-driven reference metric validation, recording rule evaluation, alert firing and resolution. Linux VM regression ensures no impact on existing metrics.
 
 - [x] **Automation Testing** — Confirms test automation plan is in place for CI and regression coverage
-  - *Details:* Tier 1 scenarios covered by existing upstream unit and functional tests in kubevirt and kubevirt-observability-controller. Tier 2 and Tier 3 scenarios to be automated.
+  - *Details:* Tier 1 scenarios covered by existing upstream unit and functional tests in kubevirt and kubevirt-observability-controller. Tier 3 scenarios to be automated.
 
 - [x] **Regression Testing** — Verifies that new changes do not break existing functionality
   - *Details:* Verify existing VMStatsCollector metrics are unaffected by the new `guest-get-devices` category. Verify unsupported agent commands (Linux VMs) do not fail entire VMI stats responses.
@@ -363,23 +363,23 @@ The following conditions must be met before testing can begin:
   - *Priority:* P1
 
 - **[CNV-95504](https://redhat.atlassian.net/browse/CNV-95504)** — As a cluster admin, I want to see the VirtIO driver version per device for each Windows VM via a Prometheus metric
-  - *Test Scenario:* [Tier 2] Verify `kubevirt_vmi_guest_device_driver_build_number` metric is emitted for each VirtIO device on a running Windows VM with guest agent, with correct labels (driver_name, driver_version, device_id, guest_os_version_id) and value (build number from driver version)
+  - *Test Scenario:* [Tier 3] Verify `kubevirt_vmi_guest_device_driver_build_number` metric is emitted for each VirtIO device on a running Windows VM with guest agent, with correct labels (driver_name, driver_version, device_id, guest_os_version_id) and value (build number from driver version)
   - *Priority:* P0
 
 - **[CNV-97833](https://redhat.atlassian.net/browse/CNV-97833)** — As a VM owner, I want outdated driver alerting to work out of the box without additional configuration
-  - *Test Scenario:* [Tier 2] Verify `OutdatedGuestDeviceDrivers` alert fires using the default `drivers.yaml` shipped by CNV when a Windows VM device's build number is below the shipped minimum, without manual ConfigMap creation
+  - *Test Scenario:* [Tier 3] Verify `OutdatedGuestDeviceDrivers` alert fires using the default `drivers.yaml` shipped by CNV when a Windows VM device's build number is below the shipped minimum, without manual ConfigMap creation
   - *Priority:* P1
 
 - **[CNV-97833](https://redhat.atlassian.net/browse/CNV-97833)** — As a VM owner, I want to receive an alert when any of my VMs have outdated VirtIO drivers
-  - *Test Scenario:* [Tier 2] Verify `OutdatedGuestDeviceDrivers` alert fires (severity: warning, for: 1h) when a Windows VM device's driver build number is below the ConfigMap-defined minimum for the VM's guest_os_version_id
+  - *Test Scenario:* [Tier 3] Verify `OutdatedGuestDeviceDrivers` alert fires (severity: warning, for: 1h) when a Windows VM device's driver build number is below the ConfigMap-defined minimum for the VM's guest_os_version_id
   - *Priority:* P0
 
 - **[CNV-97833](https://redhat.atlassian.net/browse/CNV-97833)** — As a VM owner, I want no alert when my VMs have current or newer drivers
-  - *Test Scenario:* [Tier 2] Verify `OutdatedGuestDeviceDrivers` alert does not fire when a Windows VM device's driver build number equals or exceeds the ConfigMap-defined minimum
+  - *Test Scenario:* [Tier 3] Verify `OutdatedGuestDeviceDrivers` alert does not fire when a Windows VM device's driver build number equals or exceeds the ConfigMap-defined minimum
   - *Priority:* P1
 
 - **[CNV-95504](https://redhat.atlassian.net/browse/CNV-95504)** — As a cluster admin, I want driver monitoring to degrade gracefully when the guest agent is not running
-  - *Test Scenario:* [Tier 2] Verify no device metric series are produced for a Windows VM when the guest agent is not running, and existing VMStatsCollector metrics for that VM are unaffected
+  - *Test Scenario:* [Tier 3] Verify no device metric series are produced for a Windows VM when the guest agent is not running, and existing VMStatsCollector metrics for that VM are unaffected
   - *Priority:* P1
 
 - **[CNV-97975](https://redhat.atlassian.net/browse/CNV-97975)** — As a cluster admin, I want driver data to appear for VMs that were running during a cluster upgrade
