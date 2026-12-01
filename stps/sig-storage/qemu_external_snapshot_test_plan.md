@@ -11,7 +11,7 @@
   - DP: CNV v5.1.0
   - TP: CNV v5.2.0 ([CNV-100817](https://redhat.atlassian.net/browse/CNV-100817))
   - GA: CNV v5.3.0 [confirm]
-- **QE Owner(s):** Dalia Frank / @dalia-frank
+- **QE Owner(s):** Adam Cinko / @acinko-rh
 - **Owning SIG:** sig-storage (Storage Ecosystem)
 - **Participating SIGs:** None assigned for this Dev Preview storage plan
 
