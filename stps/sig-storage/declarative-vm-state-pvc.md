@@ -63,7 +63,7 @@ QE interprets the clone and migration requirements as preserving usable guest st
     - After storage migration, the VM reports the target VMState PVC as active and can read the vTPM-protected data and EFI variables saved before the move.
     - After Windows live storage conversion, all guest disks and the active VMState PVC use the target storage class.
     - During Windows live storage conversion, the VM stays running from start to completion without a stop or restart.
-    - After Windows live storage conversion, the VM starts from the same target VMState PVC and reads the saved vTPM-protected data and EFI variable while the original PVC is inaccessible.
+    - After Windows live storage conversion, the VM starts from the same target VMState PVC and reads the saved vTPM-protected data and EFI variable while the original VMState volume cannot be mounted.
     - A clone from a declarative-source snapshot without captured VMState reports the missing state. With a claim template inherited from the snapshot, the clone warns and starts with fresh independent state. Without an inherited template, the clone is rejected.
     - The same VM can take an incremental backup from its pre-migration checkpoint after RWO VMState relocation.
     - A different VM adopting the released PVC takes a full backup of the tracked disk.
@@ -135,7 +135,7 @@ QE interprets the clone and migration requirements as preserving usable guest st
 - **[P1] [DP]** Verify that a failed clone leaves original state usable. For a declarative-source snapshot without captured state, verify rejection without an inherited claim template and a warning with fresh, independent state when the clone inherits a template.
 - **[P1] [DP]** Verify that failed native relocation or Windows live conversion leaves the original vTPM and EFI state usable.
 - **[P1] [DP]** Verify that a VM with a source-only RWO VMState PVC reports why live migration is blocked and can migrate after the owner adds a volume claim template and restarts the VM.
-- **[P1] [DP]** Verify that after native RWO relocation or Windows live storage conversion, the VM can start from the relocated VMState PVC and use saved vTPM and EFI state while the original PVC is inaccessible.
+- **[P1] [DP]** Verify that after native RWO relocation or Windows live storage conversion, the VM can start from the relocated VMState PVC and use saved vTPM and EFI state while the original VMState volume cannot be mounted.
 - **[P1] [DP]** Verify that Windows can adopt released state and retain saved vTPM and EFI state across reboot. Run the existing Linux adoption and startup-error checks in II.2.
 - **[P1]** Verify that a different VM adopting a released VMState PVC starts its own backup chain with a full backup. The ownership regression in II.2 verifies that adoption clears the previous VM's CBT data.
 - **[P1]** Verify that the same VM retains its CBT checkpoint and can continue incremental backups after its RWO VMState PVC moves to the target storage class.
@@ -340,7 +340,7 @@ QE interprets the clone and migration requirements as preserving usable guest st
     - *Check* — VM status names a new active PVC on the target class.
   - *Test Scenario:* **TS-011**: [Tier 2] Verify fresh VM start with the original VMState PVC inaccessible
     - *Priority:* P1 [DP]
-    - *Check* — Stop and start the VM while the original PVC remains inaccessible. The new instance uses the same target PVC and reads the pre-migration values.
+    - *Check* — After migration and a full stop, the VM starts while the original VMState PVC is absent from the VM's namespace or its backing volume is disconnected and cannot be mounted. The VM still reports the same target PVC as active, and the guest reads the vTPM-protected data and EFI variable saved before migration.
   - *Test Scenario:* **TS-012**: [Tier 2] Verify failed native relocation leaves source VMState usable
     - *Priority:* P1 [DP]
     - *Check* — Failure before the target becomes active leaves the original PVC active and the saved vTPM and EFI values readable.
@@ -393,7 +393,7 @@ QE interprets the clone and migration requirements as preserving usable guest st
 - **[CNV-98256](https://redhat.atlassian.net/browse/CNV-98256)** — As a VM owner, I want Windows to start using its saved state on the target after live storage conversion.
   - *Test Scenario:* **TS-024**: [Tier 3] Verify Windows starts from the converted VMState PVC with the original PVC inaccessible
     - *Priority:* P1 [DP]
-    - *Check* — After live storage conversion succeeds, record the active target VMState PVC. Stop and start the VM while the original VMState PVC remains inaccessible. The new instance reports the same target PVC as active and reads the vTPM-protected data and EFI variable saved before conversion.
+    - *Check* — After live storage conversion and a full stop, the VM starts while the original VMState PVC is absent from the VM's namespace or its backing volume is disconnected and cannot be mounted. The VM still reports the same target PVC as active, and Windows reads the vTPM-protected data and EFI variable saved before conversion.
 
 ---
 
