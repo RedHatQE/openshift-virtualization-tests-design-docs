@@ -92,9 +92,9 @@ This review records the source requirements and the decisions requiring confirma
 
 #### **3. Technology and Design Review**
 
-- [ ] **Developer Handoff/QE Kickoff**
+- [x] **Developer Handoff/QE Kickoff**
   - *Key takeaways and concerns:*
-    - Design documents and the epic discussion were reviewed; no meeting evidence was supplied. Record the design-phase handoff with Dev/Arch: [Name/Date].
+    - The design handoff is complete. Development sign-off: Noam Assouline / 2026-11-24 ([PR LGTM](https://github.com/RedHatQE/openshift-virtualization-tests-design-docs/pull/208#issuecomment-7127383666)).
     - Noam identified separate freezing, frozen and unfreezing durations; the 100-ms target applies to the frozen interval ([review comment](https://github.com/RedHatQE/openshift-virtualization-tests-design-docs/pull/208#discussion_r4657382205)).
 
 - [x] **Technology Challenges**
@@ -235,7 +235,7 @@ None identified from the supplied lab information; environment readiness must be
 - [ ] Test environment can be **set up and configured** (see Section II.3 - Test Environment), including recoverable fault injection and timing evidence.
 - [ ] Confirm CNV v5.1.0 Dev Preview versus the parent CNV v5.3.0 GA delivery scope, and the supported OCP pairing.
 - [ ] Confirm storage-delay and workload-continuity measurement acceptance with Dev/QE.
-- [ ] Collect the scope agreements, risk sign-offs, design handoff and human STP approval before execution.
+- [ ] Collect the scope agreements, risk sign-offs and human STP approval before execution.
 
 #### **5. Risks**
 
