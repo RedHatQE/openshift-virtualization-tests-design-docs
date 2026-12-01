@@ -118,7 +118,7 @@ This review records the source requirements and the decisions requiring confirma
 
 - [x] **Topology Considerations**
   - *Describe topology requirements:*
-    - One OpenShift cluster with at least two schedulable virtualization workers and shared snapshot-capable storage.
+    - Use an OpenShift cluster with at least two schedulable virtualization workers and shared OCS storage for cross-worker scenarios. The HPP lane uses node-local storage.
   - *Impact on test design:*
     - Two workers permit recovery after host disruption and migration conflict checks without adding a second cluster.
 
@@ -167,7 +167,7 @@ None identified from the supplied lab information; environment readiness must be
   - *Details:* Validate the External snapshot lifecycle and user-visible failures. Snapshot consistency depends on whether the guest filesystem is quiesced, including in Direct mode.
 
 - [x] **Automation Testing** — Confirms test automation plan is in place for CI and regression coverage
-  - *Details:* Storage QE automates Tier 1 and Tier 2 functional scenarios in openshift-virtualization-tests. Windows Tier 3 runs in a dedicated cycle. TS-30 is a manual documentation review outside the automation plan. Confirm CI capacity with the release owner, since VIRTSTRAT-758 leaves lane suitability open.
+  - *Details:* Storage QE automates Tier 1 and Tier 2 functional scenarios in openshift-virtualization-tests. Plan to use the scheduled Tier 2 runs on OCS and HPP. Use OCS for scenarios requiring successful volume snapshots or shared storage. Run applicable checks on HPP where they can complete with node-local storage and without a successful volume snapshot. Windows Tier 3 runs in a dedicated cycle. TS-30 is a manual documentation review outside the automation plan.
 
 - [x] **Regression Testing** — Verifies that new changes do not break existing functionality
   - *Details:* Run the Storage SIG's existing Direct snapshot creation, restore, deletion, permission, Windows and snapshot-upgrade suites on the feature-enabled build, including offline snapshot coverage. They must retain their existing outcomes. The existing-test duplicate check ran; inspected tests do not explicitly select External mode, so they do not replace this feature's scenarios.
@@ -213,12 +213,12 @@ None identified from the supplied lab information; environment readiness must be
 
 #### **3. Test Environment**
 
-- **Cluster Topology:** One cluster with at least two schedulable virtualization workers, permitting cross-worker restart recovery and migration conflict validation.
+- **Cluster Topology:** The OCS lane needs at least two schedulable virtualization workers for cross-worker restart recovery and migration conflict validation. The HPP lane uses the worker that hosts the VM disks.
 - **OCP & OpenShift Virtualization Version(s):** OpenShift Virtualization CNV v5.1.0 Dev Preview; use its supported OCP pairing, confirmed by the release owner. CNV v5.3.0 is the parent's planned GA target, outside this execution scope.
 - **CPU Virtualization:** Hardware virtualization enabled on both workers for representative Linux and Windows guests.
 - **Compute Resources:** Capacity for one active multi-disk guest, recovery placement and a concurrent workload probe; record allocated CPU, memory and disk sizes in execution evidence rather than assuming an unprovided lab inventory.
 - **Special Hardware:** N/A; no device-specific snapshot requirement is stated.
-- **Storage:** Shared CSI snapshot-capable storage supporting representative block and filesystem volumes, temporary write capacity and controlled storage snapshot latency. The temporary volume uses the first disk’s storage class and defaults to capacity up to 1.1 times the VM disks; provision sufficient capacity and quota. Use a lab storage class selected from the supported matrix.
+- **Storage:** Use OCS (`ocs-storagecluster-ceph-rbd-virtualization`) for snapshot and shared storage coverage. The standard configuration uses block volumes. Confirm the supported filesystem volume configuration before running those cases. The HPP lane uses its configured hostpath class (`hostpath-csi-basic` or `hostpath-csi-pvc-block`). The QE matrix lists both HPP classes without volume snapshot support. Provide sufficient capacity and quota for the temporary volume on the first disk's storage class, with a default size of up to 1.1 times the VM disk capacity. Provide controlled storage snapshot latency for timing scenarios.
 - **Network:** Guest connectivity permitting continuous application probes and post-recovery access; no new network topology is required.
 - **Required Operators:** OpenShift Virtualization and the supported storage operator/driver providing snapshots.
 - **Platform:** Supported bare-metal OpenShift lab, with node disruption isolated from other workloads.
@@ -227,7 +227,7 @@ None identified from the supplied lab information; environment readiness must be
 #### **3.1. Testing Tools & Frameworks**
 
 - **Test Framework:** Standard tooling; no additional framework required.
-- **CI/CD:** Feature-specific fault-injection and Windows execution capacity must be agreed before execution; no new lane is presumed delivered.
+- **CI/CD:** Plan to use the existing scheduled Storage Tier 2 runs on OCS and HPP. Confirm availability of fault injection in the scheduled runs and reserve a dedicated Windows Tier 3 execution slot.
 - **Other Tools:** External snapshot logs report the freezing, frozen and unfreezing durations; use the frozen duration for the 100-ms target. Use controlled storage-delay injection and a guest workload probe that detects interruptions throughout the operation.
 
 #### **4. Entry Criteria**
