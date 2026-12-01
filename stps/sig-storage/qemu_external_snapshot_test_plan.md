@@ -390,13 +390,8 @@ None identified from the supplied lab information; environment readiness must be
 
 ### **IV. Sign-off and Approval**
 
-This Software Test Plan requires approval from the following stakeholders:
+This Software Test Plan requires sign-off from at least one person per function:
 
-* **Reviewers:**
-  - QE Architect (OCP-V): Ruth Netser / @rnetser
-  - QE: Jenia Peimer / @jpeimer, Dalia Frank / @dalia-frank, Adam Cinko / @acinko-rh (OCP-V members)
-  - Development: Noam Assouline / @noamasu — [LGTM, 2026-11-24](https://github.com/RedHatQE/openshift-virtualization-tests-design-docs/pull/208#issuecomment-7127383666)
-* **Approvers:**
-  - QE Lead: Ruth Netser / @rnetser
-  - Dev Lead: Krzysztof Majcher / @kmajcher-rh
-  - Product Manager: Peter Lauterbach / @pelauter
+- Feature Owner: Noam Assouline / @noamasu ([Development LGTM, 2026-11-24](https://github.com/RedHatQE/openshift-virtualization-tests-design-docs/pull/208#issuecomment-7127383666))
+- Quality Owner: Adam Cinko / @acinko-rh
+- Product Manager: Peter Lauterbach / @peterclauterbach
