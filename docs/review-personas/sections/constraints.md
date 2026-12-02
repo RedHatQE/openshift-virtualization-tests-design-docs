@@ -79,13 +79,16 @@ categories and their per-category fields are under `#### 5. Risks` in `stps/stp-
 what the author fills in. The checklist uses the same labels, so if you ever find them disagreeing that
 is a repository defect to report once — not something to hold against the author, who cannot fix it.
 
+The first two checks below apply to **parent STPs only**: a child STP carries only SIG-specific risks,
+omits categories with no SIG-specific risk, and follows the Risk bullet under *Multi-SIG Features and
+Child STPs* in `docs/stp-guide.md`.
+
 - Every standard risk category answered "N/A" — every feature has some risk, and an all-N/A section
-  reads as unreviewed. Parent STPs only: a child STP carries SIG-specific risks and follows the Risk
-  bullet under *Multi-SIG Features and Child STPs* in `docs/stp-guide.md`
-- A standard category missing entirely rather than addressed
+  reads as unreviewed (parent STPs only)
+- A standard category missing entirely rather than addressed (parent STPs only)
 - A real risk with no sign-off, or missing the per-category field the template puts on that category
 - A category whose Mitigation is a bare "N/A". When no risk exists, a one-line reason saying so is
-  the whole entry — mitigation, no sign-off and no category field required
+  the whole entry — in Mitigation only, with no sign-off and no category field required
 - A mitigation that restates the risk, or says "we will address this"
 - "Other" used for a risk that fits one of the standard categories
 

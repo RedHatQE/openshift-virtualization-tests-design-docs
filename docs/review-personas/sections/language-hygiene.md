@@ -4,8 +4,7 @@ type: section
 owns:
   - "Core Principles (partial: user perspective, evidence for every claim, concise and actionable)"
   - "Metadata & Tracking (partial: Document Conventions)"
-  - "Content Quality Rules (partial: user-facing vocabulary, template format in force, template residue,
-    standard acronyms)"
+  - "Content Quality Rules (partial: user-facing vocabulary, template residue, standard acronyms)"
   - Formatting Rules
 reads:
   - AGENTS.md
@@ -37,13 +36,6 @@ check belongs to which.
 > Never reproduce a credential, token, internal-only URL or hostname, IP address, or a customer's name in
 > a report: write `<redacted: credential>` or `<redacted: internal-host>` and say what kind of thing it
 > was. A finding that quotes a restricted source stays out of a PR comment.
-
-## Which template is in force
-
-First establish whether the PR **adds or modifies** an STP, or touches one already merged. A
-document merged before a template change is not retroactively held to the new template: for those,
-flag only what the author touched, and at LOW, as a recommendation to adopt the current template rather
-than a requirement.
 
 ## Implementation vocabulary
 

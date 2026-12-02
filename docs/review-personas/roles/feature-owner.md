@@ -3,8 +3,8 @@ persona: feature-owner
 type: role
 signs:
   - "IV — Sign-off and Approval (Feature Owner)"
-  - I.2 — Feature Limitations (Sign-off)
-  - II.5 — Risks (Sign-off, technical exposure)
+  - "I.2 — Feature Limitations (Sign-off)"
+  - "II.5 — Risks (Sign-off, technical and dependency exposure)"
 reads:
   - AGENTS.md
   - docs/stp-guide.md
@@ -62,9 +62,11 @@ The environment-reality findings in this section are defects, not decisions: cit
 omitted — omission is [`strategy`](../sections/strategy.md)'s. The scale-limit bullet below stays a
 DECISION; it is the one item here that is not an environment defect.
 
-On a child STP, `II.3` and `II.4` are inherited from the parent, so an environment defect you find while
-reading the child is the parent's to fix: name the parent line, and do not file it against the child's
-author. The design source is on the parent for the same reason — *First: get the design* above.
+On a child STP, base `II.3` and `II.4` items are inherited from the parent, while `II.3` may also
+declare SIG-specific environment additions. File a defect on a parent-inherited `II.3` item against the
+parent STP line, not the child's author; file a defect on a SIG-specific `II.3` addition declared in the
+child STP itself against the child's `II.3` line and author. The design source lives on the parent —
+*First: get the design* above.
 
 - A storage class, platform, or cluster topology the feature does not support, or that CI does not
   have
@@ -110,9 +112,9 @@ is shipping and walk it forward.
   as built
 - A goal or scenario for behaviour that is not shipping this release, carried over from an earlier
   draft of the design
-- A guarantee you would put in the release note that nothing in this plan would catch breaking. Whether
-  the promise should be made at all is [`product-manager`](./product-manager.md)'s decision; cite it and
-  file the gap you know exists between the promise and what ships
+- A guarantee you would put in the release note that nothing in this plan would catch breaking. Leave
+  whether the promise should be made or kept to [`product-manager`](./product-manager.md), and file only
+  the gap you know exists between the promise and what ships
 - An acceptance criterion that the shipping implementation satisfies only incidentally, in a way a
   plausible refactor would silently break
 
@@ -136,12 +138,17 @@ is shipping and walk it forward.
 
 ## What you emit
 
+- A defect row for each environment-reality mismatch (`AGENTS.md` `II.3 — Test Environment`): state
+  why the planned storage class, platform, topology, or prerequisite cannot be provisioned or run this
+  feature (omission from `II.3` stays with [`strategy`](../sections/strategy.md))
 - A DECISION row for each design-versus-plan mismatch: state the design fact, the conflicting STP
   line, and what you need changed to sign
 - A SIGN-OFF row per cell you are accepting, naming the cell and **the question you have to answer**
   — never a statement that something was verified, and name and date left blank for you to write. On an
-  I.2 limitation or an II.5 risk you sign for the *technical* exposure only. Where the cell also carries
-  a business exposure the Product Manager signs that same cell and both names go in it; where it does
+  I.2 limitation you sign for the *technical* exposure only; on an II.5 risk you sign for the
+  *technical* and *dependency* exposure. Where the cell also carries another role's exposure (business
+  and schedule for [`product-manager`](./product-manager.md), or QE coverage, environment, and capacity
+  for [`quality-owner`](./quality-owner.md)), each exposed role signs that same cell; where it does
   not, your name is the only one. An II.1 Test Limitation is not yours:
   [`quality-owner`](./quality-owner.md) signs that one
 

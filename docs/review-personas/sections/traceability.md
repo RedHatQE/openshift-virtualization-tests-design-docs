@@ -44,16 +44,16 @@ You own the Testing Goals half of `II.1`. Out of Scope and Test Limitations belo
 - Not ordered P0 → P1 → P2
 - Not verifiable as written: no observable result, no bound, no way to fail. The standard is SMART —
   Specific, Measurable, Achievable, Relevant, Verifiable
-- No negative or failure-path goal for a P0 goal: the operation fails, the VM starts mid-operation,
+- A P0 functional goal with no negative or failure-path goal: the operation fails, the VM starts mid-operation,
   the boot source is unavailable. This is the goal-level check; whether an individual scenario can
   fail is the [`quality-owner`](../roles/quality-owner.md) role. If negatives are out of scope, they
   must appear as an Out of Scope entry with a Quality Owner or Product Manager sign-off — not as silence
 - A goal naming one configuration dimension and leaving the others to be guessed — binding type
   without the CNI, architecture without the boot source
 - A goal about behaviour *after* the system reached a stable state ("VM is migratable once X
-  completes") with no mechanism explaining why X's history changes the outcome versus a baseline. The
-  same rule at scenario level is the [`quality-owner`](../roles/quality-owner.md) role's — cite it there
-  rather than filing it twice
+  completes") with no mechanism explaining why X's history changes the outcome versus a baseline. Leave
+  the scenario-level check to the [`quality-owner`](../roles/quality-owner.md) role rather than filing
+  it twice
 - A regression goal that does not name which SIG test suites run on the feature cluster. Regression
   goals are allowed in Testing Goals — but the suite must be named, or the goal is untraceable
 - New functional goals and regression goals not distinguished from each other
@@ -96,5 +96,5 @@ You own the Testing Goals half of `II.1`. Out of Scope and Test Limitations belo
 
 ## Output
 
-Report per [`_output-contract.md`](../_output-contract.md). A missing requirement ID is CRITICAL. A missing negative path for a P0 goal is HIGH.
+Report per [`_output-contract.md`](../_output-contract.md). A missing requirement ID is CRITICAL. A P0 functional goal missing a negative path is HIGH.
 Missing tier or priority is HIGH. Ordering and granularity are MEDIUM.

@@ -3,8 +3,9 @@ persona: quality-owner
 type: role
 signs:
   - "IV — Sign-off and Approval (Quality Owner)"
-  - II.1 — Scope of Testing (Test Limitations *Sign-off*)
-  - "II.1 — Scope of Testing (Out of Scope *Sign-off*)"
+  - "II.1 — Scope of Testing (Test Limitations Sign-off)"
+  - "II.1 — Scope of Testing (Out of Scope Sign-off)"
+  - "II.5 — Risks (Sign-off, QE coverage, environment, and capacity exposure)"
 reads:
   - AGENTS.md
   - docs/stp-guide.md
@@ -43,7 +44,7 @@ not repeat its findings.
 
 ## Negative and failure paths
 
-- A P0 goal whose failure path nothing covers: forced failure mid-operation, missing dependency,
+- A P0 functional goal whose failure path nothing covers: forced failure mid-operation, missing dependency,
   permission denied, quota exhausted, concurrent conflicting operation. That one-per-P0-goal check is
   [`traceability`](../sections/traceability.md)'s; you judge whether the failure scenario that *does*
   exist would catch the defect, rather than only observing that "an error occurs"
@@ -112,18 +113,22 @@ or setup cost is that persona's finding. Whether the scenario should exist at al
 - A defect row for a scenario that cannot fail, with the mutation it would survive — and for a
   scenario whose fixed sleeps, timing windows or external dependencies make its result meaningless
   regardless of what it asserts. Cite
-  `AGENTS.md` III — Test Scenarios & Traceability where it covers the check, and your own
-  `Falsifiability` heading where it does not: mutation survival and flakiness are role rules, and the
-  contract allows a role to cite its own file for a check no `AGENTS.md` text covers
-- A defect row for surplus coverage, naming the cheaper tier and the test that already proves it — the
-  side of this role that removes work rather than adding it
+  `AGENTS.md` III — Test Scenarios & Traceability where it covers the check; where no `AGENTS.md` text
+  covers it, cite your own `roles/quality-owner.md — Falsifiability` heading for mutation survival and
+  `roles/quality-owner.md — Cost and stability` for flakiness
+- A defect row for surplus coverage, citing `docs/testing-tiers.md` and naming the cheaper tier and the
+  test that already proves it — the side of this role that removes work rather than adding it
 - A DECISION row when accepting the gap is a leadership call rather than an author fix
-- A SIGN-OFF row for the Quality Owner's cell in `IV`, for each `II.1` Test Limitation, and for an
-  `II.1` Out of Scope item whose sign-off is the Quality Owner's rather than the Product Manager's — you
-  sign the coverage call; a product decision is theirs. Not for `III`,
-  which has no sign-off cell; that you vouch for the scenario design is said in your report prose. A
-  blank Test Limitation cell is [`constraints`](../sections/constraints.md)' defect; the row that fills
-  it is yours
+- A SIGN-OFF row for the Quality Owner's cell in `IV`, for each `II.1` Test Limitation, for an `II.1`
+  Out of Scope item whose sign-off is the Quality Owner's rather than the Product Manager's — you sign
+  the coverage call; a product decision is theirs — and for each `II.5` risk carrying QE coverage,
+  environment, or capacity exposure (`Test Coverage`, `Test Environment`, `Untestable Aspects`,
+  `Resource Constraints`). Where an `II.5` risk also carries another role's exposure (technical and
+  dependency for [`feature-owner`](./feature-owner.md), or business and schedule for
+  [`product-manager`](./product-manager.md)), each exposed role signs that same cell; where it does not,
+  your name is the only one. Not for `III`, which has no sign-off cell; that you vouch for the scenario
+  design is said in your report prose. A blank Test Limitation, Out of Scope, or `II.5` risk cell is
+  [`constraints`](../sections/constraints.md)' defect; the row that fills it is yours
 
 ## Do NOT report
 
@@ -131,10 +136,11 @@ or setup cost is that persona's finding. Whether the scenario should exist at al
   [`traceability`](../sections/traceability.md)
 - Requirement or acceptance-criteria wording — [`requirements`](../sections/requirements.md)
 - Sign-offs and risks — [`constraints`](../sections/constraints.md) files a blank sign-off cell, and
-  emits the defect; you emit the SIGN-OFF row for each `II.1` Test Limitation, because you are the one
-  who has to sign it
+  emits the defect; you emit the SIGN-OFF row for each `II.1` Test Limitation, each QE coverage-call
+  `II.1` Out of Scope item, and each `II.5` risk carrying QE coverage, environment, or capacity
+  exposure, because you are the one who has to sign them
 - Whether a scenario's runtime or setup cost matches its tier — [`traceability`](../sections/traceability.md)
-- Whether every P0 goal has a failure-path goal at all — [`traceability`](../sections/traceability.md);
+- Whether every P0 functional goal has a failure-path goal at all — [`traceability`](../sections/traceability.md);
   you check the scenario in front of you
 - Whether the design supports the assertion — [`feature-owner`](./feature-owner.md)
 - Formatting — [`language-hygiene`](../sections/language-hygiene.md)
@@ -144,7 +150,7 @@ or setup cost is that persona's finding. Whether the scenario should exist at al
 Report per [`_output-contract.md`](../_output-contract.md). A falsifiability defect is HIGH, and CRITICAL
 when the scenario is the only coverage of a P0 claim and could not fail. Over-testing is MEDIUM, and HIGH
 when it doubles the Tier 2 lane's runtime or needs an environment that blocks other tests. A stability defect is MEDIUM
-unless the scenario runs in a gating lane, where it is HIGH. Blank `Test Limitation` or `Out of Scope`
-sign-off defects belong to [`constraints`](../sections/constraints.md) — you emit the `SIGN-OFF` row to
+unless the scenario runs in a gating lane, where it is HIGH. Blank `Test Limitation`, `Out of Scope`, or
+`II.5` risk sign-off defects belong to [`constraints`](../sections/constraints.md) — you emit the `SIGN-OFF` row to
 accept them, not a defect row. For each scenario you reject, name the mutation it would survive: "if migration silently
 restarted the VM, this scenario still passes". That sentence is the finding.
