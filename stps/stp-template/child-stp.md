@@ -1,27 +1,24 @@
 # Openshift-virtualization-tests Test plan
 
-<!-- STRUCTURE IS FIXED.
-This child template defines the section structure and field set for a participating SIG's scope. Fill
-each field as it appears; do not add, rename, remove, or reorder sections, checklist items, fields,
-or Section III keys. Repeating a content line — a requirement, acceptance criterion, NFR,
-feature or test limitation, out-of-scope exclusion, challenge, API, topology item, goal,
-environment requirement, entry criterion, risk entry, scenario, or Document Conventions term —
-is content, not a new field.
+<!-- TEMPLATE RULES (delete all HTML comments before submitting)
 
-The only required-structure fields you may omit are `Document Conventions` and, in a
-no-risk category, the category-specific field (where present — Other has none) and the `Sign-off`
-line (unused example goal priority rows are repeatable content, not required fields). Every risk
-category heading stays as written; a category with no SIG-specific risk keeps its `Risk` line and
-fills it with `None — [reason]`. A structural change is a separate PR that updates the template it
-changes and the other four copies of the rule (AGENTS.md, docs/stp-guide.md, the `.coderabbit.yaml`
-structure block, the `.pr_agent.toml` instructions) — see Template Structure Compliance in AGENTS.md.
-
-Comments carry guidance only — never a field, key, or value — and are deleted before submitting.
-Replace every placeholder; never delete a required field (only the omissions listed above and unused
-example goal priorities may be dropped).
-
-An older child STP is re-shaped onto these lines in the entries it edits; the entries a PR leaves
-alone keep their approved shape. -->
+- **Keep the structure fixed:** fill in the existing sections, checklist items, metadata fields, and
+  Section III keys as shown. Do not add, rename, reorder, or delete fields.
+- **Allowed omissions:** only `Document Conventions` (when no SIG-specific terms apply) and, in a
+  no-risk category, the category-specific field (where present — `Other` has none) and `Sign-off`
+  line may be omitted. A no-risk category keeps every category heading and both its `Risk`
+  (`None — [reason]`) and `Mitigation` (`Not applicable — [same reason]`) lines. Unused
+  `[P0]`/`[P1]`/`[P2]` placeholder goal lines may also be dropped.
+- **Repeating lines is allowed:** add as many content lines as needed (requirements, acceptance
+  criteria, NFRs, feature or test limitations, out-of-scope items, challenges, APIs, topology items,
+  goals, environment requirements, entry criteria, risk entries, scenarios, or terms).
+- **No empty or bare answers:** replace every placeholder with real content. When a field does not
+  apply, write "None" or "N/A" with a brief reason.
+- **Editing an existing child STP?** Update only the entries you touch to match this template; leave
+  untouched legacy entries as they are.
+- **Need a new field?** Propose it in a separate template PR that updates the template together with
+  the review guidance (`docs/stp-guide.md`, `AGENTS.md`, `.coderabbit.yaml`, `.pr_agent.toml`).
+  Otherwise, put extra details as plain prose in an existing field or in the parent STP / design doc. -->
 
 ## **[Feature Title — SIG-Specific Scope] - Quality Engineering Plan**
 
@@ -56,21 +53,28 @@ Feature-wide requirements, acceptance criteria, and NFRs are defined in the pare
 
 #### **1. Requirement & User Story Review Checklist**
 
+<!-- **How to complete this checklist:**
+1. **Checkbox**: Mark [x] once reviewed — including when answered "None" or "N/A". Leave [ ] only
+   when incomplete, and explain why in the bullet(s) directly under that checklist item.
+2. Fill in the details under each item. -->
+
 - [ ] **Review Requirements**
   <!-- List the requirements this SIG owns, or "None — all requirements are in the parent STP".
   A requirement states a behavior and the condition it must hold under, so a test can pass or fail
   on it. Repeat the line per requirement — content lines, not new fields. -->
   - [SIG-specific requirement, or "None — all requirements are in the parent STP"]
 
+- [ ] **Testability**
+  <!-- Confirm SIG-specific requirements are testable and unambiguous. List any requirement that
+  cannot be tested as written and why — or write "None — all SIG-specific requirements are testable
+  and unambiguous". -->
+  - *Unclear or untestable requirements:* [SIG-specific requirement and why, or "None — all SIG-specific requirements are testable and unambiguous"]
+
 - [ ] **Acceptance Criteria**
   <!-- Only list acceptance criteria specific to this SIG's scope, each an observable pass/fail
-  condition. Repeat the line per criterion. -->
+  condition. Repeat the first line per criterion; note any gaps under the second line. -->
   - [SIG-specific acceptance criterion, or "None — all acceptance criteria are in the parent STP"]
-
-- [ ] **Testability**
-  <!-- Any SIG-specific requirement that is unclear, ambiguous, or untestable, and why. Repeat the
-  line per requirement. -->
-  - [Unclear or untestable SIG-specific requirement and why, or "None — [reason]"]
+  - *Gaps or missing criteria:* [Gap or missing criterion, "None — SIG-specific acceptance criteria cover all SIG-specific requirements", or "N/A — all acceptance criteria are in the parent STP"]
 
 - [ ] **Non-Functional Requirements (NFRs)**
   <!-- Only list NFRs specific to this SIG's scope. Repeat the nested bullet under either label as
@@ -96,23 +100,27 @@ If none, state "None — reviewed and confirmed with [Name]" and keep the `*Sign
   - *Key takeaways and concerns:* [SIG-specific technical concerns]
 
 - [ ] **Technology Challenges**
-  <!-- The SIG-specific technical challenges, and their impact on how this SIG tests the feature. -->
-  - [SIG-specific testing challenge]
-  - *Impact on testing approach:* [Impact on this SIG's tests]
+  <!-- The SIG-specific technical challenges, and their impact on how this SIG tests the feature.
+  Repeat the first bullet per challenge, and repeat the impact bullet per challenge if the impacts
+  differ. -->
+  - [SIG-specific testing challenge, or "None — covered by the parent STP"]
+  - *Impact on testing approach:* [Impact on this SIG's tests, or "N/A — covered by the parent STP"]
 
 - [ ] **API Extensions**
-  <!-- New APIs belong in the parent STP. List here only if this SIG tests existing APIs
-  in a SIG-specific way, otherwise state "N/A — see parent STP". -->
+  <!-- New APIs belong in the parent STP. List here only if this SIG tests existing APIs in a
+  SIG-specific way, otherwise state "N/A — see parent STP". Repeat the first bullet per API, and
+  repeat the testing-impact bullet per API if the impacts differ. -->
   - [SIG-specific testing of an existing user-facing API, or "N/A — see parent STP"]
-  - *Testing impact:* [Impact]
+  - *Testing impact:* [Impact, or "N/A — see parent STP"]
 
 - [ ] **Test Environment Needs**
   - *See environment requirements in Section II.3 and testing tools in Section II.3.1*
 
 - [ ] **Topology Considerations**
-  <!-- Cluster and network topology the SIG needs — not internal resource creation. -->
-  - [SIG-specific topology requirement]
-  - *Impact on test design:* [Impact]
+  <!-- Cluster and network topology the SIG needs — not internal resource creation. Repeat the first
+  bullet per topology item, and repeat the impact bullet per item if the impacts differ. -->
+  - [SIG-specific topology requirement, or "None — covered by the parent STP"]
+  - *Impact on test design:* [Impact, or "N/A — covered by the parent STP"]
 
 ### **II. Software Test Plan (STP)**
 
@@ -121,16 +129,22 @@ If none, state "None — reviewed and confirmed with [Name]" and keep the `*Sign
 **Testing Goals**
 
 <!-- List only this SIG's testing goals. Feature-wide goals belong in the parent STP.
-Order by priority: P0 first, then P1, then P2. Priorities refer to GA. As in the parent STP, an optional phase tag
-(e.g. `[P0][TP]`) marks goals that must also pass at an intermediate phase; phase names come from the parent STP.
+Order by priority: P0 first, then P1, then P2. Priorities refer to GA. As in the parent STP, an
+optional phase tag (e.g. `[P0][TP]`) marks goals that must also pass at an intermediate phase;
+phase names come from the parent STP.
 
-Each P0 functional goal needs a negative or failure-path goal next to it — with a matching
-Section III scenario — or the omission documented in Out of Scope with Quality Owner or Product Manager
-sign-off — "considered" alone is insufficient. A negative path that is also an Acceptance Criterion
-cannot be moved to Out of Scope: Section III covers it (or named existing regression coverage in Test
-Strategy). The `[P0]`/`[P1]`/`[P2]` lines below are repeatable goal examples: keep only the priority
-levels that apply (omit `[P1]` or `[P2]` if this SIG has none, and omit a negative `[P0]` line if it
-was waived in Out of Scope). -->
+- Pair each **P0 functional goal** with a **negative/failure-path goal** (and a matching Section III
+  scenario).
+- Paths already covered by existing regression suites are not Out of Scope — record them under
+  **Regression Testing** in Test Strategy (II.2) instead of repeating them in Section III.
+- If a P0 negative path is genuinely not tested, record it in **Out of Scope** with Quality Owner or
+  Product Manager sign-off ("considered" alone is insufficient) — unless it is also an Acceptance
+  Criterion, which cannot be moved to Out of Scope and must be covered by a Section III scenario
+  (or, when already covered by an existing suite, by named regression coverage in Test Strategy
+  (II.2)).
+- The `[P0]`/`[P1]`/`[P2]` lines below are repeatable goal examples: keep only the priority levels
+  that apply (omit `[P1]` or `[P2]` if this SIG has none, and omit a negative `[P0]` line if it was
+  waived in Out of Scope). -->
 
 - **[P0]** [SIG-specific testing goal]
 - **[P0]** [SIG-specific negative or failure-path testing goal]
@@ -143,8 +157,8 @@ was waived in Out of Scope). -->
 entire feature, it belongs in the parent STP — not here. If none, state "None — [why]" and keep the
 `*Rationale:*` and `*Sign-off (Quality Owner or Product Manager):*` lines. -->
 
-- **[Item]**
-  - *Rationale:* [Why this SIG won't test it]
+- **[Item, or "None — [why]"]**
+  - *Rationale:* [Why this SIG won't test it, or "Not applicable — [same reason]"]
   - *Sign-off (Quality Owner or Product Manager):* [Name]
 
 **Test Limitations**
@@ -152,7 +166,7 @@ entire feature, it belongs in the parent STP — not here. If none, state "None 
 <!-- Constraints on this SIG's testing approach. If none, state "None — [why]" and keep the
 `*Sign-off:*` line. -->
 
-- **[Test Limitation]**
+- **[SIG-specific test limitation, or "None — [why]"]**
   - *Sign-off:* [Name]
 
 #### **2. Test Strategy**
@@ -220,14 +234,16 @@ per requirement. If nothing applies, write "None — covered by the parent STP".
 
 #### **3.1. Testing Tools & Frameworks**
 
-<!-- List only tools this SIG adds that are new or non-standard to the feature's testing. `Standard`
-and `N/A` stay as they are when no such tool applies. -->
+<!-- List only tools this SIG adds that are new or non-standard to the feature's testing. Keep
+every field below — none may be added, removed, or renamed. Keep `Standard` for `Test Framework`
+when no custom framework is needed; for `CI/CD` and `Other Tools`, replace the placeholder with the
+required lane/tool or `N/A — [reason]`. -->
 
 - **Test Framework:** Standard
 
-- **CI/CD:** [SIG-specific CI lanes, or N/A]
+- **CI/CD:** [SIG-specific CI lanes, or "N/A — parent STP / standard CI lanes cover this SIG"]
 
-- **Other Tools:** N/A
+- **Other Tools:** [SIG-specific extra tools, or "N/A — no extra tooling beyond parent STP"]
 
 #### **4. Entry Criteria**
 
