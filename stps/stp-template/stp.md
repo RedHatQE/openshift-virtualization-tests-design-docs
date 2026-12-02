@@ -142,7 +142,9 @@ before testing starts, so reviewers should check it against their own understand
 
   - One criterion per bullet, describing observable user outcomes (not internal system behavior).
   - Every value claim above ("non-disruptive", "no downtime", "isolated") needs a criterion that
-    would fail if disruption occurred (an end-state check alone is not enough).
+    would fail when that claim is violated (e.g., failing if disruption occurred for "seamless" /
+    "non-disruptive", or if cross-tenant access/leakage occurs for "isolated" — an end-state check
+    alone is not enough).
   Examples: "VM migrates with network downtime under 500ms", "Non-admin users are blocked from
   deleting VMs."
   Repeat the first bullet per criterion. -->
@@ -595,7 +597,9 @@ requirements are tested.
 requirement. **Granularity:** if one scenario can fail while another passes, they are separate
 entries (e.g., VMs with feature X vs without, alerts with different trigger conditions; for a DP/TP
 Feature Gate, focus on the gate enabled — only add a disabled-gate scenario for explicit safety
-cases such as disabling the gate while workloads are running). **What does NOT go here:** regression
+cases such as disabling the gate while workloads are running, or when required by a Section I.1
+Acceptance Criterion not already covered by an existing regression suite, such as verifying a
+preview feature stays unavailable when disabled by default). **What does NOT go here:** regression
 tests (covered in Test Strategy).
 
 - **User story:** use a concrete customer role and state the outcome (same rules as Section I.1).
