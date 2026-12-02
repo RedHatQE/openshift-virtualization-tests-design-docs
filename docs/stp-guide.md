@@ -67,17 +67,16 @@ Not allowed in a feature STP, and blocking on review:
   introduces a group of items — that is a new subsection
 
 Inside a field value, the bracketed labels the template itself defines stay in a filled field:
-`[req-N]` on a Section III entry, `[P0]`/`[P1]`/`[P2]` on a Testing Goal, the optional phase tag on a
-goal as `[P0][TP]` or on a scenario as `- *Priority:* P0 [TP]`, and `[Tier N]` at the start of
-`Test Scenario`. Also sanctioned, because the template itself writes them: markdown link labels, the
-checklist markers `[ ]`/`[x]`, the `Document Conventions` term line, and bracketed placeholders such
-as `[version or N/A]`, which are replaced when the field is filled. Any other bracketed *token acting as
-a key or label* is a new field.
+`[req-N]` on a Section I.1 requirement and on a Section III entry, `[parent:req-N]` on a child STP
+Section III entry that traces to a parent STP requirement, `[P0]`/`[P1]`/`[P2]` on a Testing Goal,
+the optional phase tag on a goal as `[P0][TP]` or on a scenario as `- *Priority:* P0 [TP]`, and
+`[Tier N]` at the start of `Test Scenario`. Also sanctioned, because the template itself writes
+them: markdown link labels, the checklist markers `[ ]`/`[x]`, the `Document Conventions` term line,
+and bracketed placeholders such as `[version or N/A]`, which are replaced when the field is filled.
+Any other bracketed *token acting as a key or label* is a new field.
 
 **Section III has one entry shape.** Each entry is a bullet with the requirement identifier from
-Section I.1 bold, the requirement
-summary as a user story, then exactly two keys — the tier inline as the first token of
-`Test Scenario`:
+Section I.1 bold, then exactly two keys — the tier inline as the first token of `Test Scenario`:
 
 ```markdown
 - **[req-N]**
@@ -85,9 +84,10 @@ summary as a user story, then exactly two keys — the tier inline as the first 
   - *Priority:* P0
 ```
 
-A child STP uses the same shape. A separate `Tier` key, `Test ID`, `Upstream coverage`,
-`Downstream required`, `Covered upstream`, `Pending (Tier 2 downstream)` and `Gap resolution` are new
-fields.
+A child STP uses the same shape, using `[req-N]` for a SIG-specific requirement in its own
+Section I.1 and `[parent:req-N]` for a requirement owned by the parent STP. A separate `Tier` key,
+`Test ID`, `Upstream coverage`, `Downstream required`, `Covered upstream`,
+`Pending (Tier 2 downstream)` and `Gap resolution` are new fields.
 
 **Inside a field, only two things are allowed:** plain sentences, and the template's own lines
 repeated — nested, or at the same level for the `Document Conventions` term line. Any other nested
@@ -109,7 +109,8 @@ Child STPs are held to `child-stp.md`'s own field set, which legitimately has no
 In a filled STP, HTML comments carry guidance only — never a field, key, or value the visible
 document does not show — and they are removed before submitting. In the templates the comments are
 the document, and in `AGENTS.md` and `docs/*.md` they are guidance too — comments there are never a
-finding.
+finding. Moved-STP stubs (`<!-- STP-MOVED-TO: ... -->` / `# MOVED`; see
+[Moving an STP](#moving-an-stp)) are exempt from both the fixed-structure and HTML-comment rules.
 
 If a field is missing or badly shaped, that is a **template change** and needs its own PR to this
 repository, changing the template it changes, this guide, the `Template Structure Compliance` section
@@ -173,9 +174,10 @@ a condition was met.
 **II.5 Risks.** Uncertainties that might affect testing, each with a mitigation, grouped by the template's
 risk categories. See Constraint Categories below for how risks differ from limitations and Out of Scope.
 
-**III. Test Scenarios & Traceability.** Links the plan to concrete tests: each requirement is traced to its
-scenarios so that coverage can be verified. Scenarios stay brief; the test cases themselves live in the test
-code or the test management system (for example Jira or Polarion), linked from here where one is used.
+**III. Test Scenarios & Traceability.** Links the plan to concrete tests: Section III traces each scenario to
+a Section I.1 `[req-N]` (or `[parent:req-N]` in a child STP) so that coverage can be verified, without
+per-scenario Jira or Polarion links. Scenarios stay brief; the test cases themselves live in the test code or
+the test management system (for example Jira or Polarion).
 Traceability is kept current as tests are implemented, so that Section III is accurate at sign-off.
 
 **IV. Sign-off and Approval.** Records who accepted the plan. Stakeholders approve the STP before test
@@ -258,14 +260,20 @@ section; they apply to testing goals and scenarios alike. See "Phase tag" there 
 ## Checklist Before Requesting Review
 
 - Template HTML comments and example text removed; no template placeholder text is left (`[Add details]`,
-  `[Name]`, `[TBD]`); the `[Tier N]` marker is not a placeholder
-- Traceability holds: every non-regression Testing Goal has a Section III scenario, and every acceptance
-  criterion is covered by a scenario or by named existing regression coverage in Test Strategy
+  `[Name]`, `[TBD]`); the `[req-N]` (or `[parent:req-N]` in a child STP) and `[Tier N]` markers are
+  not placeholders
+- Traceability holds: every requirement in Section I.1 carries a `[req-N]` identifier, every
+  Section III scenario references one (or `[parent:req-N]` in a child STP), every `[req-N]` in
+  Section I.1 is covered by at least one Section III scenario (here, or via `[parent:req-N]` in a
+  child STP for a parent STP), named existing regression coverage in Test Strategy (II.2), or a
+  signed-off Out of Scope or Test Limitation entry in II.1, every non-regression Testing Goal has a
+  Section III scenario, and every acceptance criterion is covered by a scenario or by named
+  existing regression coverage in Test Strategy
 - Every limitation, exclusion and risk entry is signed off (see Constraint Categories)
 - Structure matches the template: no section, checklist item, metadata field, field inside a
   checklist item, Section III key, or risk field added, renamed, reordered, or removed, and the only
-  bracketed tokens are the ones the template sanctions — its own labels, markdown link labels, the
-  checklist markers and placeholders (see "The Template Is Fixed")
+  bracketed keys or labels kept in a filled STP are the ones the template sanctions — its own
+  labels, markdown link labels, and the checklist markers (see "The Template Is Fixed")
 
 ## Moving an STP
 

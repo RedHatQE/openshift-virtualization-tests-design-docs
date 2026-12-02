@@ -63,8 +63,10 @@ Feature-wide requirements, acceptance criteria, and NFRs are defined in the pare
   <!-- List the requirements this SIG owns, or "None — all requirements are in the parent STP".
   A requirement states a behavior and the condition it must hold under, so a test can pass or fail
   on it. Give each SIG-specific requirement an identifier — `[req-1]`, `[req-2]`, … — local to this
-  child STP (not a Jira key), and repeat the line per requirement. -->
-  - **[req-1]** [SIG-specific requirement, or "None — all requirements are in the parent STP"]
+  child STP (not a Jira key), and repeat the line per requirement. When all requirements live in
+  the parent STP, write `- None — all requirements are in the parent STP` without `**[req-1]**`
+  (do not label a `None` line as `[req-1]`). -->
+  - **[req-1]** [SIG-specific requirement; or write "None — all requirements are in the parent STP" without a req label]
 
 - [ ] **Testability**
   <!-- Confirm SIG-specific requirements are testable and unambiguous. List any requirement that
@@ -335,17 +337,22 @@ belongs here.
 ### **III. Test Scenarios & Traceability**
 
 <!-- List only this SIG's NEW test scenarios (regression tests belong in Test Strategy II.2).
-Each scenario points at one of this child STP's requirement identifiers from Section I.1 (`[req-1]`,
-`[req-2]`, …); the numbering is local to this child STP.
+Each scenario points at either a SIG-specific requirement from this child STP's Section I.1
+(`[req-1]`, `[req-2]`, …) or a feature-wide requirement owned by the parent STP (`[parent:req-1]`,
+`[parent:req-2]`, …); use `[req-N]` for local child requirements and `[parent:req-N]` for parent
+requirements.
 
-- **Entry shape:** bold requirement identifier (`[req-N]`), then exactly two keys: `Test Scenario`
-  (tier inline as `[Tier N]`) and `Priority`.
+- **Entry shape:** bold requirement identifier (`[req-N]` or `[parent:req-N]`), then exactly two
+  keys: `Test Scenario` (tier inline as `[Tier N]`) and `Priority`.
 - **Tier:** inline as `[Tier N]`; see `docs/testing-tiers.md` for Tier 1 / Tier 2 / Tier 3 definitions.
-- **Traceability:** every non-regression Testing Goal above has a matching scenario here (regression
-  goals refer to Test Strategy (II.2)); every SIG-specific Acceptance Criterion (I.1) is covered here
-  or by named existing regression coverage in Test Strategy (II.2).
-- **Brackets:** `[req-N]`, `[Tier N]`, and optional phase tags (e.g., `P0 [TP]`) keep their
-  brackets; drop brackets from all other placeholders. -->
+- **Traceability:** every `[req-N]` in this child STP's Section I.1 is covered by at least one
+  scenario here, by named existing regression coverage in Test Strategy (II.2), or by a signed-off
+  Out of Scope or Test Limitation entry in II.1 (parent STP `[req-N]` entries may be covered via
+  `[parent:req-N]` here); every non-regression Testing Goal above has a matching scenario here
+  (regression goals refer to Test Strategy (II.2)); every SIG-specific Acceptance Criterion (I.1)
+  is covered here or by named existing regression coverage in Test Strategy (II.2).
+- **Brackets:** `[req-N]`, `[parent:req-N]`, `[Tier N]`, and optional phase tags (e.g., `P0 [TP]`)
+  keep their brackets; drop brackets from all other placeholders. -->
 
 - **[req-N]**
   - *Test Scenario:* [Tier N] [Description, with an observable pass criterion]

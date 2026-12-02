@@ -596,7 +596,8 @@ requirements are tested.
 
 **What goes here:** New test scenarios specific to this feature. Each scenario points at one of this
 STP's requirement identifiers from Section I.1 (`[req-1]`, `[req-2]`, …), tying it back to the
-corresponding Section I.1 requirement (one requirement may have several scenarios). **Granularity:**
+corresponding Section I.1 requirement (one requirement may have several scenarios; feature/epic Jira
+tracking lives in Metadata, not as per-scenario Jira keys). **Granularity:**
 if one scenario can fail while another passes, they are separate entries (e.g., VMs with feature X
 vs without, alerts with different trigger conditions; for a DP/TP Feature Gate, focus on the gate
 enabled — only add a disabled-gate scenario for explicit safety cases such as disabling the gate
@@ -608,9 +609,12 @@ disabled by default). **What does NOT go here:** regression tests (covered in Te
   (tier inline as `[Tier N]`) and `Priority`.
 - **Tier:** see `docs/testing-tiers.md` (Tier 1: cluster functional test; Tier 2: end-to-end workflow;
   Tier 3: extended validation).
-- **Traceability:** every non-regression Testing Goal (II.1) has a matching scenario here (regression
-  goals refer to Test Strategy (II.2)); every Acceptance Criterion (I.1) is covered here or by named
-  existing regression coverage in Test Strategy (II.2).
+- **Traceability:** every `[req-N]` in Section I.1 is covered by at least one scenario here (or, for
+  a parent STP, via `[parent:req-N]` in a child STP), by named existing regression coverage in Test
+  Strategy (II.2), or by a signed-off Out of Scope or Test Limitation entry in II.1; every
+  non-regression Testing Goal (II.1) has a matching scenario here (regression goals refer to Test
+  Strategy (II.2)); every Acceptance Criterion (I.1) is covered here or by named existing regression
+  coverage in Test Strategy (II.2).
 - **Brackets:** `[req-N]`, `[Tier N]`, and optional phase tags (e.g., `P0 [TP]`) keep their
   brackets; drop the brackets from all other placeholders.
 
