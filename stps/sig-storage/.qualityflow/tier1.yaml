@@ -1,7 +1,8 @@
 # Tier 1 for sig-storage.
 description: >-
-  Go/Ginkgo tests for one storage feature in kubevirt/kubevirt, run
-  against a cluster with OpenShift Virtualization installed.
+  Go/Ginkgo tests for one storage feature: VM snapshots and storage in
+  kubevirt/kubevirt, DataVolumes in containerized-data-importer, VM backup in
+  kubevirt-velero-plugin, and backup/restore suites in oadp-operator.
 # kubevirt's snapshot tests, CDI's datavolume tests, the VM-level backup the
 # velero plugin drives, and OADP's backup/restore suite underneath it.
 default_package: "storage"

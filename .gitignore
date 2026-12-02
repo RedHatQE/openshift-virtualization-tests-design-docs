@@ -31,6 +31,6 @@ Thumbs.db
 # Logs
 *.log
 
-# QualityFlow local variable values — the template .qualityflow/env.example is tracked
+# QualityFlow local environment variable values (see .qualityflow/README.md for the template).
+# Keep .env at the repository root — never place .env inside .qualityflow/.
 .env
-.qualityflow/.env

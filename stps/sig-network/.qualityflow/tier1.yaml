@@ -1,7 +1,8 @@
 # Tier 1 for sig-network.
 description: >-
-  Go/Ginkgo tests for one network feature in kubevirt/kubevirt, run
-  against a cluster with OpenShift Virtualization installed.
+  Go/Ginkgo tests for one network feature: binding plugins and VM networking in
+  kubevirt/kubevirt, bridged networking in kubernetes-nmstate, and SR-IOV node
+  policies in sriov-network-operator.
 # kubevirt's binding-plugin tests, nmstate's bridged-network tests, and
 # sriov-network-operator's node-policy tests.
 default_package: "network"
