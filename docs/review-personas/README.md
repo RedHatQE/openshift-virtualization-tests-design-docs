@@ -32,6 +32,7 @@ so get them with `git show <base>:<path>` if you have shell access.
 
 Then review <STP path> at commit <sha>, using this diff:
 <paste `gh pr diff <number>` output>
+For a role run (`roles/*`), also include the six current section reports from commit <sha>.
 
 Start the report with the contract's `## Persona run` header — `- Persona:`, `- STP:`,
 `- Reviewed at:`, `- Sources:`, `- Findings:` — end it with a `## Cleared` block, and sign nothing:
@@ -159,13 +160,15 @@ Start the report with the contract's `## Persona run` header, every line present
 End it with a `## Cleared` block.
 ```
 
-Whichever persona you run, the message carries four things:
+Whichever persona you run, the message carries four things (five for a role run):
 
 1. the persona file,
 2. every repository path in its `reads:` — for `traceability` that is `AGENTS.md`, the guide, the tiers
    doc, the parent template and the child template,
 3. `docs/review-personas/_output-contract.md`,
-4. the STP, the diff, the commit SHA, and any `<angle-bracketed>` source you were able to paste.
+4. the STP, the diff, the commit SHA, and any `<angle-bracketed>` source you were able to paste,
+5. for a role run (`roles/*`), the current six section reports from the same commit SHA — roles cite
+   section findings rather than re-deriving them.
 
 In a chat window with no file access, paste the contents of all of them as one message. Dropping the
 template costs the field names every finding cites; dropping the tiers doc costs every tier judgement.
@@ -192,13 +195,76 @@ esac
 SCRATCH=$(mktemp -d)                # never inside the tree: the diff carries the PR's secrets
 trap 'rm -rf -- "$SCRATCH"' EXIT
 
-# Refresh the base remote before anything is computed from $BASE: a stale local copy of the base branch
-# compares against a stale rulebook and moves the merge base backwards.
+# Verify the base remote matches the PR's target repository and branch BEFORE fetching or using $BASE:
+# a fork remote such as origin/main would otherwise fetch and review against the wrong rulebook.
 case "$BASE" in
   */*) ;;
   *) echo "BASE must be <remote>/<branch> so its remote can be refreshed" >&2; exit 1 ;;
 esac
-git -C "$ROOT" fetch --quiet -- "${BASE%%/*}" "+refs/heads/${BASE#*/}:refs/remotes/$BASE" \
+
+# Normalize a remote or PR URL to lowercase host/owner/repo (empty on unrecognized/malformed input).
+# Note: SSH config host aliases (e.g., github-work:...) will not match github.com unless standard HTTPS/SSH URLs are used.
+normalize_repo() {
+  local raw host path port out
+  case "$1" in *$'\n'*) return 0 ;; esac
+  raw=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')
+  case "$raw" in
+    https://*|http://*|ssh://*|git://*)
+      raw="${raw#*://}"
+      host="${raw%%/*}"
+      path="${raw#*/}"
+      [ "$path" != "$raw" ] || return 0
+      host="${host##*@}"
+      case "$host" in
+        *:*)
+          port="${host#*:}"
+          host="${host%%:*}"
+          case "$port" in ""|*[!0-9]*) return 0 ;; esac
+          ;;
+      esac
+      ;;
+    *://*)
+      return 0
+      ;;
+    *:*)
+      host="${raw%%:*}"
+      path="${raw#*:}"
+      case "$host" in ""|*/*) return 0 ;; esac
+      host="${host##*@}"
+      path="${path#/}"
+      ;;
+    *)
+      return 0
+      ;;
+  esac
+  out=$(printf '%s/%s\n' "$host" "$path" | sed -E \
+    -e 's#/pull/[0-9]+(/.*)?$##' \
+    -e 's#/+$##' \
+    -e 's#\.git$##' \
+    -e 's#/+$##')
+  if grep -qE '^[^/[:space:]@:]+/[^/[:space:]@:]+/[^/[:space:]@:]+$' <<< "$out"; then
+    printf '%s\n' "$out"
+  fi
+}
+
+SHA="" PR_BASE="" PR_URL=""
+PR_INFO=$(gh pr view "$PR" --json headRefOid,baseRefName,url --jq '[.headRefOid, .baseRefName, .url] | @tsv' || true)
+IFS=$'\t' read -r SHA PR_BASE PR_URL <<< "$PR_INFO" || true
+[ -n "$SHA" ] && [ -n "$PR_BASE" ] && [ -n "$PR_URL" ] \
+  || { echo "no head SHA, base branch, or PR URL — is gh authenticated?" >&2; exit 1; }
+BASE_REMOTE="${BASE%%/*}"
+BASE_URL=$(git -C "$ROOT" remote get-url -- "$BASE_REMOTE" 2>/dev/null) \
+  || { echo "remote '$BASE_REMOTE' not found in git config" >&2; exit 1; }
+PR_REPO=$(normalize_repo "$PR_URL")
+BASE_REPO=$(normalize_repo "$BASE_URL")
+[ -n "$PR_REPO" ] && [ -n "$BASE_REPO" ] && [ "$BASE_REPO" = "$PR_REPO" ] \
+  || { echo "BASE remote '$BASE_REMOTE' (${BASE_REPO:-unrecognized remote URL}) does not match PR #$PR repository (${PR_REPO:-unrecognized PR URL})" >&2; exit 1; }
+[ "${BASE#*/}" = "$PR_BASE" ] \
+  || { echo "BASE branch (${BASE#*/}) does not match PR #$PR base branch ($PR_BASE)" >&2; exit 1; }
+
+# Refresh the base remote before anything is computed from $BASE: a stale local copy of the base branch
+# compares against a stale rulebook and moves the merge base backwards.
+git -C "$ROOT" fetch --quiet -- "$BASE_REMOTE" "+refs/heads/${BASE#*/}:refs/remotes/$BASE" \
   || { echo "cannot refresh $BASE from its remote" >&2; exit 1; }
 
 git -C "$ROOT" rev-parse --verify -q "$BASE^{commit}" >/dev/null \
@@ -207,13 +273,6 @@ case "$(git -C "$ROOT" rev-parse --symbolic-full-name "$BASE")" in
   refs/remotes/*) ;;
   *) echo "$BASE is not a remote-tracking branch — a commit on the PR branch is not a base" >&2; exit 1 ;;
 esac
-
-SHA="" PR_BASE=""
-PR_INFO=$(gh pr view "$PR" --json headRefOid,baseRefName --jq '[.headRefOid, .baseRefName] | @tsv' || true)
-IFS=$'\t' read -r SHA PR_BASE <<< "$PR_INFO" || true
-[ -n "$SHA" ] && [ -n "$PR_BASE" ] || { echo "no head SHA or base branch — is gh authenticated?" >&2; exit 1; }
-[ "${BASE#*/}" = "$PR_BASE" ] \
-  || { echo "BASE branch (${BASE#*/}) does not match PR #$PR base branch ($PR_BASE)" >&2; exit 1; }
 [ "$(git -C "$ROOT" rev-parse HEAD)" = "$SHA" ] \
   || { echo "HEAD is not $SHA — check the PR out first" >&2; exit 1; }
 if [ "$(git -C "$ROOT" rev-parse "$BASE")" = "$SHA" ]; then
@@ -394,8 +453,13 @@ while IFS= read -r p <&3; do
     || { echo "$name does not say what its sources were" >&2; exit 1; }
   grep -qE -- '^- Findings: [0-9]+$' "$report" \
     || { echo "$name reports no numeric findings count" >&2; exit 1; }
-  grep -qx '## Cleared' "$report" \
-    || { echo "$name has no '## Cleared' block" >&2; exit 1; }
+  awk '
+    /^## Cleared$/                        { in_cleared = 1; next }
+    in_cleared && /^##?[[:space:]]/    { in_cleared = 0 }
+    in_cleared && /^-[[:space:]]+[^[:space:]]/ { found = 1 }
+    END { exit !found }
+  ' "$report" \
+    || { echo "$name has no populated '## Cleared' block" >&2; exit 1; }
 done 3< "$SCRATCH/base-$PHASE"
 
 # Replace, never merge — and only now. A run that fails leaves the previous review-out/ untouched, so a
@@ -412,10 +476,11 @@ rather than re-deriving it. Roles run **after** the author has answered the sect
 asked too early re-asks questions QE is about to fix.
 
 Key safeguards in the recipe. Guards exit instead of continuing — a base ref that does not resolve, is not
-a remote-tracking branch, cannot be refreshed from its remote, or does not match the PR's target branch, a
+a remote-tracking branch, cannot be refreshed from its remote, or does not match the PR's target repository
+and branch, a
 `HEAD` that is not the PR, a persona set this PR adds, renames or drops, a `PHASE` that is neither value, a
-`reads:` entry that is not a repo-relative path, a report that is empty or missing one of the contract's
-header lines, and section reports that are missing or from another commit. One guard has a
+`reads:` entry that is not a repo-relative path, a report that is empty, missing one of the contract's
+header lines, or has an empty `## Cleared` block, and section reports that are missing or from another commit. One guard has a
 remedy the recipe cannot perform for you: a PR that changes this README cannot be reviewed by it, so run
 Level 1 by hand for that file and get a reviewer who is not its author. A PR that *introduces* the set is
 the one case that does not exit — it bootstraps from the head copy with a note, and that is why such a PR
