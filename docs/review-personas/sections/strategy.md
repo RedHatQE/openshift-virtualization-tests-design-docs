@@ -67,9 +67,10 @@ each other.
 
 ## II.3 — Test Environment and II.3.1 — Testing Tools & Frameworks
 
-Parent STPs only: a child STP inherits `II.3` and `II.4` from its parent, so the field-filled and
-completion-status checks below do not apply to one — `AGENTS.md` *Child STP Review Checklist* says so, and
-[`multi-sig`](./multi-sig.md) owns the child's shape.
+`II.3` is for parent STPs only: a child STP inherits `II.3` from its parent, so the environment-field
+checks below do not apply to one — `AGENTS.md` *Child STP Review Checklist* says so, and
+[`multi-sig`](./multi-sig.md) owns the child's shape. `II.3.1` still applies to a child STP when it
+introduces SIG-specific tools or CI lanes.
 
 - An empty field rather than a value or an explicit N/A
 - OCP or OpenShift Virtualization version vague when an exact version or qualified range is known
@@ -80,6 +81,10 @@ completion-status checks below do not apply to one — `AGENTS.md` *Child STP Re
 - A CI lane or Jenkins job needed for the tests but not documented
 
 ## II.4 — Entry Criteria
+
+Parent STPs only: a child STP inherits `II.4` from its parent, so the checks below do not apply to one —
+`AGENTS.md` *Child STP Review Checklist* says so, and [`multi-sig`](./multi-sig.md) owns the child's
+shape.
 
 - Fewer than: requirements approved, test environment configured
 - No feature-specific criterion where the feature plainly needs one
