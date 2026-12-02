@@ -362,37 +362,37 @@ None identified from the supplied lab information; environment readiness must be
     - *Priority:* P1
 
 - **[CNV-97387]** — As a VM owner, I want capture to handle VM lifecycle and disk configuration
-  - *Test Scenario:* **TS-31**: [Tier 1] Verify an explicit External snapshot request for a stopped VM is rejected with a message that the VM must be running
+  - *Test Scenario:* **TS-30**: [Tier 1] Verify an explicit External snapshot request for a stopped VM is rejected with a message that the VM must be running
     - *Priority:* P1
-  - *Test Scenario:* **TS-32**: [Tier 2] Verify capture includes persistent, snapshot-capable hotplugged disks and restores their captured data
+  - *Test Scenario:* **TS-31**: [Tier 2] Verify capture includes persistent, snapshot-capable hotplugged disks and restores their captured data
     - *Priority:* P1
-  - *Test Scenario:* **TS-33**: [Tier 2] Verify stopping the VM during capture preserves acknowledged disk writes
+  - *Test Scenario:* **TS-32**: [Tier 2] Verify stopping the VM during capture preserves acknowledged disk writes
     - *Priority:* P1
-  - *Test Scenario:* **TS-34**: [Tier 2] Verify deleting the VM during capture reports the outcome and preserves acknowledged writes on retained disks before and after temporary storage cleanup completes
+  - *Test Scenario:* **TS-33**: [Tier 2] Verify deleting the VM during capture reports the outcome and preserves acknowledged writes on retained disks before and after temporary storage cleanup completes
     - *Priority:* P1
-  - *Test Scenario:* **TS-35**: [Tier 3] Verify sustained guest writes during merge back preserve acknowledged data, the merge completes with a convergence pause if needed, and guest I/O continues afterward
+  - *Test Scenario:* **TS-34**: [Tier 3] Verify sustained guest writes during merge back preserve acknowledged data, the merge completes with a convergence pause if needed, and guest I/O continues afterward
     - *Priority:* P1
 
 - **[VIRTSTRAT-758]** — As a Windows application owner, I want VSS writers to remain healthy
-  - *Test Scenario:* **TS-36**: [Tier 3] Verify VSS writers report healthy after capture with delayed storage completion
+  - *Test Scenario:* **TS-35**: [Tier 3] Verify VSS writers report healthy after capture with delayed storage completion
     - *Priority:* P1
 
 - **[CNV-97387]** — As a VM owner, I want snapshot contents to reflect supported disk types
-  - *Test Scenario:* **TS-37**: [Tier 2] Verify ephemeral disks are excluded from the snapshot
+  - *Test Scenario:* **TS-36**: [Tier 2] Verify ephemeral disks are excluded from the snapshot
     - *Priority:* P1
 
 - **[CNV-97387]** — As a VM owner, I want the source VM to retain writes made after capture
-  - *Test Scenario:* **TS-38**: [Tier 2] Verify acknowledged post-capture writes remain readable on the source VM after the snapshot is ready and merge back completes
+  - *Test Scenario:* **TS-37**: [Tier 2] Verify acknowledged post-capture writes remain readable on the source VM after the snapshot is ready and merge back completes
     - *Priority:* P0
 
 - **[CNV-101389]** — As a VM owner, I want to select External mode and understand snapshot failures in the console
-  - *Test Scenario:* **TS-39**: [Tier 2] Select External mode in the console and verify the requested snapshot completes
+  - *Test Scenario:* **TS-38**: [Tier 2] Select External mode in the console and verify the requested snapshot completes
     - *Priority:* P1
-  - *Test Scenario:* **TS-40**: [Tier 2] Cause a storage snapshot failure and verify the console identifies storage as the cause and provides corrective guidance
+  - *Test Scenario:* **TS-39**: [Tier 2] Cause a storage snapshot failure and verify the console identifies storage as the cause and provides corrective guidance
     - *Priority:* P1
 
 - **[CNV-102556]** — As a VM owner, I want completed snapshots to remain restorable after an upgrade
-  - *Test Scenario:* **TS-41**: [Tier 2] Upgrade along a supported path, restore a previously completed External snapshot and verify its captured data
+  - *Test Scenario:* **TS-40**: [Tier 2] Upgrade along a supported path, restore a previously completed External snapshot and verify its captured data
     - *Priority:* P1
 
 ---
