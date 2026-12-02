@@ -5,13 +5,16 @@
 - **Keep the structure fixed:** fill in the existing sections, checklist items, metadata fields, and
   Section III keys as shown. Do not add, rename, reorder, or delete fields.
 - **Only two fields may be omitted:** `Document Conventions` (when no terms apply), and a no-risk
-  category's category-specific field + `Sign-off` line. Unused `[P0]`/`[P1]`/`[P2]` example goal
-  lines may also be dropped.
+  category's category-specific field + `Sign-off` line. Unused `[P0]`/`[P1]`/`[P2]` placeholder goal
+  lines may also be dropped, and individual NFR category lines under `*Applicable NFRs:*` may be
+  moved under `*Non-applicable or uncovered NFRs:*` with a reason (every listed category appears
+  under one of the two headings).
 - **Repeating lines is allowed:** add as many content lines as needed (requirements, use cases,
   acceptance criteria, NFRs, limitations, out-of-scope items, challenges, APIs, topology items,
   goals, entry criteria, risk entries, scenarios, or terms).
 - **No empty or bare answers:** replace every placeholder with real content. When a field does not
-  apply, write "None" or "N/A" with a brief reason.
+  apply, write "None" or "N/A" with a brief reason (except Feature Maturity phase lines, where bare
+  `N/A` is used).
 - **Editing an existing STP?** Update only the entries you touch to match this template; leave
   untouched legacy entries as they are.
 - **Need a new field?** Propose it in a separate template PR that updates the template together with
@@ -44,7 +47,7 @@
   - GA: [version]
 - **QE Owner(s):** [Name(s)]
 - **Owning SIG:** [sig-xyz]
-- **Participating SIGs:** [sig-abc, sig-def]
+- **Participating SIGs:** [sig-abc, sig-def, or "None — single-SIG feature"]
 - **Child STPs:** [child STP links, or "None — single-SIG feature"]
   <!-- In multi-SIG features, list all child STPs in the feature directory.
   A single-SIG feature keeps this field and writes "None — single-SIG feature" — do not delete the
@@ -93,7 +96,7 @@ before testing starts, so reviewers should check it against their own understand
   Keep requirements at the product level: state the expected behavior and condition without
   duplicating user stories (put those in Use cases) or concrete test scenarios (put those in Section III).
   - Weak: "Support live migration." — too vague to verify
-  - Strong: "Live migration causes minimal network disruption to running VMs."
+  - Strong: "Running VMs live-migrate during node maintenance without dropping active network connections."
   - Strong: "A VM keeps running when its guest agent is unavailable and its liveness probe is paused."
 
   Do not restate the Feature Overview or describe internal implementation.
@@ -126,8 +129,8 @@ before testing starts, so reviewers should check it against their own understand
 - [ ] **Testability**
   <!-- Confirm requirements are testable and unambiguous. List any requirement that cannot be tested
   as written and why — or write "None — all requirements are testable and unambiguous".
-  Example: "Integration with third-party app X — cannot be validated due to missing test hardware or
-  licensing." -->
+  Example: '"Live migration should be fast" — no measurable latency/downtime threshold or workload
+  condition defined; needs a concrete target before testing.' -->
   - *Unclear or untestable requirements:* [Requirement and why, or "None — all requirements are testable and unambiguous"]
 
 - [ ] **Acceptance Criteria**
@@ -162,7 +165,8 @@ before testing starts, so reviewers should check it against their own understand
     - Security: [Target, or move below with reason]
     - Scalability: [Target, or move below with reason]
     - Portability: [Target, or move below with reason]
-    - Downtime/Connectivity: [Target, or move below with reason]
+    - Downtime: [Target, or move below with reason]
+    - Connectivity: [Target, or move below with reason]
   - *Non-applicable or uncovered NFRs:*
     - [NFR category and why it does not apply or is not covered, or "None — all listed NFRs apply and are covered"]
 
@@ -185,7 +189,7 @@ Example: "Feature does not support IPv6" is a **limitation** (known, confirmed, 
 - The feature is incompatible with ZZZ feature
 
 If there are no feature limitations, replace the placeholder item below with
-"None — reviewed and confirmed with [Name] that no feature limitations apply for this release." and
+"None — reviewed and confirmed that no feature limitations apply for this release." and
 keep its `*Sign-off:*` line — only a risk category's supplemental and `Sign-off` lines may be
 dropped. Repeat the two-line entry once per limitation. -->
 
@@ -249,16 +253,21 @@ Section III's concrete test scenarios or repeating numeric thresholds already sp
 Acceptance Criteria / NFRs.
 
 - List one goal per bullet, ordered **P0 first, then P1, then P2**. Omit priority levels that do not apply.
-- Pair each **P0 functional goal** with a **negative/failure-path goal** (and matching Section III
-  scenario) — e.g., operation fails, VM starts mid-operation, or invalid input.
-- If a P0 negative path is not tested, record it in **Out of Scope** with Quality Owner or Product
-  Manager sign-off — unless it is also an Acceptance Criterion, which cannot be moved to Out of Scope
-  and must be covered by a Section III scenario (or, when already covered by an existing suite, by
-  named regression coverage in Test Strategy (II.2)).
-- Paths already covered by existing regression suites are not Out of Scope — record them under
-  **Regression Testing** in Test Strategy (II.2) instead of repeating them in Section III.
+- Handle every **P0 negative/failure path** (e.g., operation fails, VM starts mid-operation, or invalid
+  input) using one of three mutually exclusive cases:
+  - **New test:** pair the P0 functional goal with a negative/failure-path goal and a matching
+    Section III scenario.
+  - **Already covered by an existing regression suite:** name the suite under **Regression Testing**
+    in Test Strategy (II.2) instead of repeating it in Section III — never mark existing coverage as
+    Out of Scope. If a regression Testing Goal is included here, name the existing SIG test suite
+    and refer to Test Strategy (II.2) rather than Section III.
+  - **Genuinely untested:** record it in **Out of Scope** (QE decision, with Quality Owner or
+    Product Manager sign-off) or **Test Limitations** (constraint imposed on QE, with sign-off) —
+    unless it is also an Acceptance Criterion, which cannot be moved to Out of Scope or Test
+    Limitations and must be tested (either via a Section III scenario or named existing regression
+    coverage in Test Strategy (II.2)).
 
-Define each goal using **SMART criteria** tied back to Section I requirements:
+Define each goal tied back to Section I requirements so it is:
 - **Specific**: Clearly state what capability or property is verified (not "test the feature" but
   "validate VM live migration with SR-IOV networks")
 - **Measurable**: Reference clear pass/fail criteria or Section I.1 Acceptance Criteria / NFR targets
@@ -311,14 +320,17 @@ Example: "MultiArch cluster might not be available" is a **risk**. "We will not 
 not Out of Scope; record them under Regression Testing in Test Strategy (II.2).
 
 **Examples:**
-- **Interface settings independent of the new network binding (e.g., NIC model)** — Rationale: feature
-  is agnostic to vNIC emulation towards the guest, so no feature-specific test is planned.
-- **Special guest OS coverage (e.g., Windows)** — Rationale: feature is expected to work with Windows
-  guests, but validation uses Fedora-based guests this cycle.
+- **Interface settings independent of the new network binding (e.g., NIC model)**
+  - *Rationale:* Feature is agnostic to vNIC emulation towards the guest, so no feature-specific test is planned.
+  - *Sign-off (Quality Owner or Product Manager):* [Name]
+- **Special guest OS coverage (e.g., Windows)**
+  - *Rationale:* Feature is expected to work with Windows guests, but validation uses Fedora-based guests this cycle.
+  - *Sign-off (Quality Owner or Product Manager):* [Name]
 
 **Note:** Repeat the three-line entry below once per out-of-scope item. If there are none, replace the
 placeholder item with "None — reviewed and confirmed that all supported product functionality will
-be tested this cycle." and keep its `*Rationale:*` and `*Sign-off (Quality Owner or Product Manager):*` lines. -->
+be tested this cycle.", set `*Rationale:*` to "Not applicable — all supported product functionality
+is in scope this cycle", and keep the `*Sign-off (Quality Owner or Product Manager):*` line. -->
 
 - **[Out-of-scope item]**
   - *Rationale:* [Why QE decided not to test this item this cycle]
@@ -425,10 +437,9 @@ Example: Strategy says "Performance testing is applicable — we will measure mi
 
 #### **3. Test Environment**
 
-<!-- **Note:** "N/A" means explicitly not applicable. All items must be filled or marked N/A.
-Keep every field below — none may be added, removed, or renamed. Replace each value with the actual
-value for this feature, or write the value followed by how it differs from the default shown.
-A field that truly does not apply keeps its line and reads `N/A` plus the reason. -->
+<!-- **Note:** Keep every field below — none may be added, removed, or renamed. Keep a shown default
+as-is when it applies, replace it with the actual value when it differs, and for any field that does
+not apply write `N/A — [reason]`. -->
 
 - **Cluster Topology:** 3-master/3-worker bare-metal
   <!-- Change if different, e.g., SNO, Compact Cluster, HCP -->
@@ -479,9 +490,9 @@ The following conditions must be met before testing can begin:
 
 <!-- Add feature-specific entry criteria as needed, and mark each item [x] when it holds. At STP
 approval time, unchecked environment criteria are expected — but a checked item must not contradict
-a listed dependency or test limitation. When no feature-specific criterion applies, write "None —
-the two criteria above cover this feature" in the third line and mark it [x]: the box records that
-the question was answered, and "None" is a complete answer. -->
+a listed dependency or test limitation. When no feature-specific criterion applies, use the "None"
+form in the third line and mark it [x]: the box records that the question was answered, and "None"
+is a complete answer. -->
 
 - [ ] Requirements and design documents are **approved and merged**
 - [ ] Test environment can be **set up and configured** (see Section II.3 - Test Environment)
@@ -565,12 +576,12 @@ fallback strategy, or stub implementation. -->
 
 **Other**
 
-<!-- Only for risks that do not fit the six categories above. If none apply, keep this category,
-write `None — [why]` in the `Risk` line, write `Not applicable — [same reason]` in the `Mitigation`
-line, and drop the `Sign-off` line — do not delete the category. Add any context the entry needs. -->
+<!-- Only for risks that do not fit the six categories above. If none apply, keep this category
+(do not delete it) and use the no-risk form shown at the top of Section II.5. Add any context the
+entry needs. -->
 
-- **Risk:** [Risk not covered above — or write: None — <reason>]
-  - **Mitigation:** [Specific plan to reduce or eliminate this risk, or "Not applicable — <same reason>"]
+- **Risk:** [Risk not covered above, or "None — [reason]"]
+  - **Mitigation:** [Specific plan to reduce or eliminate this risk, or "Not applicable — [same reason]"]
   - *Sign-off:* [Name — confirms awareness and acceptance of this risk]
 
 ---
@@ -593,28 +604,30 @@ tests (covered in Test Strategy).
 - **Traceability:** every non-regression Testing Goal (II.1) has a matching scenario here (regression
   goals refer to Test Strategy (II.2)); every Acceptance Criterion (I.1) is covered here or by named
   existing regression coverage in Test Strategy (II.2).
+- **Brackets:** `[Jira-ID]`, `[Tier N]`, and optional phase tags (e.g., `P0 [TP]`) keep their
+  brackets; drop the brackets from all other placeholders.
 
 Examples (repeat the entry below the comment once per scenario):
 
 - **[Jira-123]** — As a cluster admin, I want to create a VM with feature X, so that VM workloads start without a separate configuration step
-  - *Test Scenario:* [Tier 1] Verify VM can be created with new feature X
+  - *Test Scenario:* [Tier 1] Create a VM with feature X configured and verify it reaches Running state with feature X active without separate configuration steps
   - *Priority:* P0
 - **[Jira-124]** — As a VM owner, I want the feature X API to reject invalid input, so that a bad request fails fast instead of corrupting a VM
-  - *Test Scenario:* [Tier 1] Verify API for feature X rejects invalid field values
+  - *Test Scenario:* [Tier 1] Submit an invalid feature X configuration and verify the API rejects it with a validation error while leaving the VM unchanged
   - *Priority:* P0
 - **[Jira-125]** — As a cluster admin, I want non-admin users blocked from deleting VMs, so that a single tenant cannot remove another tenant's workload
-  - *Test Scenario:* [Tier 2] Verify non-admin user cannot delete a VM
+  - *Test Scenario:* [Tier 2] Attempt to delete a running VM as a namespace-scoped non-admin user; API returns Forbidden and the VM remains Running
   - *Priority:* P1
 - **[Jira-126]** — As a cluster admin, I want an upgrade to preserve feature X state, so that maintenance does not require reconfiguring running VMs
-  - *Test Scenario:* [Tier 2] Verify upgrade from version X to Y preserves feature state
+  - *Test Scenario:* [Tier 2] Upgrade the cluster from version X to Y with a running feature-X VM and verify the VM remains Running with feature X configuration intact and functional without reconfiguration
   - *Priority:* P2
 - **[Jira-127]** — As a Windows VM owner, I want feature X to work on NTFS guests, so that existing Windows workloads can adopt the feature
-  - *Test Scenario:* [Tier 3] Verify feature X works on Windows guest with NTFS filesystem
+  - *Test Scenario:* [Tier 3] Verify a Windows VM with an NTFS disk completes feature X with expected guest output and no filesystem errors
   - *Priority:* P1 -->
 
 - **[Jira-ID]** — As a [role], I want [action], so that [benefit]
   - *Test Scenario:* [Tier N] [scenario, with an observable pass criterion]
-  - *Priority:* [P0/P1/P2]
+  - *Priority:* [P0/P1/P2; add phase tag such as P0 [TP] only if needed]
 
 ---
 
