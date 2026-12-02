@@ -31,7 +31,7 @@ divergence there is CRITICAL (see Template Structure Compliance).
    are distinct concepts. Never mix them.
    See the "Constraint Categories" section of `docs/stp-guide.md` for definitions.
 4. **Traceability is mandatory** — every requirement in I.1 carries an identifier (`[req-N]`), and every
-   test scenario references one, with its tier and priority.
+   test scenario references one (or `[parent:req-N]` in a child STP), with its tier and priority.
 5. **Concise and actionable** — no walls of text, no template boilerplate left in, no vague statements.
 6. **The template structure is fixed** — an STP fills the existing template; it never extends it.
    New sections, fields, or per-scenario keys require a separate PR that changes the template.
@@ -63,13 +63,14 @@ An STP **fills** the template — it does not change it.
   comments excepted).
 
 The bracketed *labels* the template itself defines stay in a filled field: `[req-N]` on a
-Section III entry, `[P0]`/`[P1]`/`[P2]` on a Testing Goal, the optional phase tag on a goal as
-`[P0][TP]` or on a scenario as `- *Priority:* P0 [TP]`, and `[Tier N]` at the start of
-`Test Scenario`. Also sanctioned, because the template itself writes them: markdown link labels
-(`[sig-network](./network.md)`, `([Risks](./stp.md#5-risks))`), the checklist markers `[ ]`/`[x]`,
-the `Document Conventions` term line, and bracketed placeholders such as `[version or N/A]` or
-`[Name]`, which are replaced when the field is filled. Any other bracketed *token acting as a
-key or label* is a new field.
+Section I.1 requirement and on a Section III entry, `[parent:req-N]` on a child STP Section III
+entry that traces to a parent STP requirement, `[P0]`/`[P1]`/`[P2]` on a Testing Goal, the optional
+phase tag on a goal as `[P0][TP]` or on a scenario as `- *Priority:* P0 [TP]`, and `[Tier N]` at
+the start of `Test Scenario`. Also sanctioned, because the template itself writes them: markdown
+link labels (`[sig-network](./network.md)`, `([Risks](./stp.md#5-risks))`), the checklist markers
+`[ ]`/`[x]`, the `Document Conventions` term line, and bracketed placeholders such as
+`[version or N/A]` or `[Name]`, which are replaced when the field is filled. Any other bracketed
+*token acting as a key or label* is a new field.
 
 **Repeating a template line is content, not structure.** Extra entry criteria, extra risk entries
 inside one category, extra scenarios, and extra requirements, criteria, NFRs, or limitations all
@@ -98,16 +99,18 @@ Section I.1 in bold, then two keys — tier inline as the first token of `Test S
   - *Priority:* P0
 ```
 
-A child STP uses the same shape. `Test ID`, `Upstream coverage`, `Downstream required`,
-`Covered upstream`, `Pending (Tier 2 downstream)`, `Gap resolution`, and a separate `Tier` key are
-new fields.
+A child STP uses the same shape, using `[req-N]` for a SIG-specific requirement in its own
+Section I.1 and `[parent:req-N]` for a requirement owned by the parent STP. `Test ID`,
+`Upstream coverage`, `Downstream required`, `Covered upstream`, `Pending (Tier 2 downstream)`,
+`Gap resolution`, and a separate `Tier` key are new fields.
 
 **HTML comments are not part of a filled STP.** They carry guidance only — never a field, value, or
 key the visible document does not show. A comment carrying a field, key, or value is CRITICAL
 structure smuggling; any other surviving comment is HIGH. This does not apply to the templates under
-`stps/stp-template/`, to `AGENTS.md`, or to `docs/*.md` — that is the guidance
-material rather than a filled STP, so a comment there is
-never a finding.
+`stps/stp-template/`, to `AGENTS.md`, or to `docs/*.md` — that is the guidance material rather than
+a filled STP, so a comment there is never a finding — nor to moved-STP stubs
+(`<!-- STP-MOVED-TO: ... -->` / `# MOVED`), which are exempt from both the fixed-structure and
+HTML-comment rules (see "Moving an STP" in `docs/stp-guide.md`).
 
 **Common rejection reasons:**
 
@@ -221,7 +224,8 @@ CRITICAL. Only divergence from the **current** template counts.
   paid-for workaround) — not a list of product capabilities
 - [ ] Customer use cases are in user story format ("As a [role], I want [action], so that [benefit]")
 - [ ] Use cases name a concrete role a customer would recognize (VM owner, cluster admin, SRE),
-  not a generic "user", and each maps to a Section III scenario
+  not a generic "user", and each maps to a Section III scenario or named existing regression
+  coverage in Test Strategy
 - [ ] Acceptance criteria are individual list items — each is a specific, verifiable pass/fail condition
 - [ ] Acceptance criteria describe observable user outcomes, not internal system behavior
 - [ ] For features claiming seamless or non-disruptive behavior, acceptance criteria must include
@@ -249,7 +253,8 @@ CRITICAL. Only divergence from the **current** template counts.
 - Requirements are one generic sentence that could describe any feature, with no behavior and no
   condition to test against
 - *Value* or use cases list product capabilities instead of customer consequence, or use cases are
-  written for an unnamed "user" and trace to no scenario
+  written for an unnamed "user" and trace to neither a scenario nor named existing regression
+  coverage in Test Strategy
 - NFRs section says "N/A" without explaining why each NFR category doesn't apply
 - Scalability NFR dismissed as "no new requirements" when the feature depends on a mechanism with
   existing cluster-level scale limits
@@ -430,11 +435,15 @@ Reviewers must verify these cross-references between sections:
 ### III — Test Scenarios & Traceability
 
 - [ ] Every requirement in I.1 carries an identifier — `[req-1]`, `[req-2]`, … — local to the STP, and
-  not a Jira key
-- [ ] Every scenario references one of those identifiers (never "[TBD]"); several scenarios may
-  reference the same requirement, but the Section III structure must follow the template
-- [ ] Every requirement has at least one scenario, or its absence is covered by a Testing Goal that
-  points at an Out of Scope entry
+  not a Jira key (in a child STP where all requirements live in the parent STP, write
+  `None — all requirements are in the parent STP` without a `[req-1]` label)
+- [ ] Every scenario references one of those identifiers — or `[parent:req-N]` in a child STP when
+  tracing to a parent STP requirement (never "[TBD]"); several scenarios may reference the same
+  requirement, but the Section III structure must follow the template
+- [ ] Every requirement has at least one scenario (here, or via `[parent:req-N]` in a child STP for
+  a parent STP), or is covered by named existing regression coverage in Test Strategy (II.2), or is
+  explicitly excluded in Out of Scope with Rationale and sign-off (or recorded in Test Limitations
+  with sign-off)
 - [ ] The requirement behind each scenario is readable from I.1 — the scenario itself carries only the
   identifier, not the requirement wording
 - [ ] Each scenario states its Tier (1, 2, or 3) in the scenario line, as in the template, and a Priority
@@ -546,7 +555,7 @@ SIG the child covers.
 - Write from the user's perspective ("As a VM admin, I want to...")
 - Use specific, verifiable language in acceptance criteria
 - Provide rationale for every out-of-scope item
-- Link every test scenario to a requirement identifier from Section I.1
+- Link every test scenario to a requirement identifier from Section I.1 (or `[parent:req-N]` in a child STP)
 - Clearly separate: Feature Limitations | Test Limitations | Out of Scope | Risks
 - Use the current template format for STPs being added or modified in the PR
   (do not retroactively enforce on already-merged STPs — see Template Structure Compliance)
@@ -570,7 +579,8 @@ SIG the child covers.
 - List standard tools in Testing Tools section
 - Define standard acronyms in Document Conventions (VM, PVC, CDI are known)
 - Repeat the Feature Overview in the Requirements section
-- Leave checklist items unchecked when content is filled in
+- Leave completed or applicable checklist items unchecked (leaving `[ ]` is only valid when the
+  item's lines explain why it is N/A, incomplete, or pending)
 - List items as "Out of Scope" when they are already covered by existing tests or other teams
 - Describe Topology Considerations in terms of internal resource creation — use cluster/network topology only
 - Include QE internal process language in Test Strategy (triage, bug filing, defect classification)
@@ -588,7 +598,8 @@ SIG the child covers.
 - No multiple consecutive blank lines
 - Trailing whitespace will be removed by pre-commit hooks
 - Files must end with a newline
-- Inline HTML is allowed for complex formatting
+- Inline HTML is allowed for complex formatting in general repository docs, but NOT content-bearing
+  HTML elements inside filled STP fields (see [Template Structure Compliance](#template-structure-compliance))
 
 ---
 

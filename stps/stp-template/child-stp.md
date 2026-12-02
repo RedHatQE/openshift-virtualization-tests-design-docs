@@ -53,8 +53,11 @@ Feature-wide requirements, acceptance criteria, and NFRs are defined in the pare
 - [ ] **Review Requirements**
   <!-- List the requirements this SIG owns, or "None — all requirements are in the parent STP".
   A requirement states a behavior and the condition it must hold under, so a test can pass or fail
-  on it. Repeat the line per requirement — content lines, not new fields. -->
-  - **[req-1]** [SIG-specific requirement, or "None — all requirements are in the parent STP"]
+  on it. Give each SIG-specific requirement an identifier — `[req-1]`, `[req-2]`, … — local to this
+  child STP (not a Jira key), and repeat the bullet per requirement — content lines, not new fields.
+  When all requirements live in the parent STP, write `- None — all requirements are in the parent STP`
+  without `**[req-1]**` (do not label a `None` line as `[req-1]`). -->
+  - **[req-1]** [SIG-specific requirement; or write "None — all requirements are in the parent STP" without a req label]
 
 - [ ] **Acceptance Criteria**
   <!-- Only list acceptance criteria specific to this SIG's scope, each an observable pass/fail
@@ -70,7 +73,7 @@ Feature-wide requirements, acceptance criteria, and NFRs are defined in the pare
   that. Repeat the first line once per NFR, and fill the second once — these are content lines, not
   new fields. -->
   - [SIG-specific NFR and its target, or "None — all NFRs are covered by the parent STP"]
-  - [SIG-specific NFR not covered and why, or "None"]
+  - *NFRs not covered and why:* [SIG-specific NFR not covered and why, or "None"]
 
 #### **2. Feature Limitations**
 
@@ -286,12 +289,17 @@ Sign-off line is needed. -->
 
 ### **III. Test Scenarios & Traceability**
 
-<!-- List only this SIG's NEW test scenarios. Each scenario points at one of this STP's requirement
-identifiers from Section I.1 (`[req-1]`, `[req-2]`, …); the numbering is local to this child STP.
-Every non-regression Testing Goal above has a matching scenario here. Every SIG-specific Acceptance Criterion is
-covered by a scenario here, or by named existing regression coverage in Test Strategy (II.2). Regression tests are
-documented in Test Strategy (II.2), not in this section. The entry shape is the parent's: the tier is inline in
-`Test Scenario`. -->
+<!-- List only this SIG's NEW test scenarios. Each scenario points at either a SIG-specific
+requirement from this child STP's Section I.1 (`[req-1]`, `[req-2]`, …) or a feature-wide
+requirement owned by the parent STP (`[parent:req-1]`, `[parent:req-2]`, …). Use `[req-N]` for
+local child requirements and `[parent:req-N]` for parent requirements.
+Every `[req-N]` in this child STP's Section I.1 is covered by at least one scenario here, by named
+existing regression coverage in Test Strategy (II.2), or by a signed-off Out of Scope or Test
+Limitation entry in II.1 (parent STP `[req-N]` entries may be covered via `[parent:req-N]` here).
+Every non-regression Testing Goal above has a matching scenario here. Every SIG-specific Acceptance
+Criterion is covered by a scenario here, or by named existing regression coverage in Test Strategy
+(II.2). Regression tests are documented in Test Strategy (II.2), not in this section. The entry
+shape is the parent's: the tier is inline in `Test Scenario`. -->
 
 - **[req-N]**
   - *Test Scenario:* [Tier N] [Description, with an observable pass criterion]

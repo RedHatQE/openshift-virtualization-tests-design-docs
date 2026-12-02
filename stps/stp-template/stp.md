@@ -54,15 +54,14 @@ their approved shape. -->
 - **QE Owner(s):** [Name(s)]
 - **Owning SIG:** [sig-xyz]
 - **Participating SIGs:** [sig-abc, sig-def]
-- **Child STPs:** [child STP links, or "None — single-SIG feature"]
-  <!-- For parent STPs in multi-SIG features only: list all child STPs in the feature directory.
+- **Child STPs:** [comma-separated child STP links, or "None — single-SIG feature"]
+  <!-- For parent STPs in multi-SIG features only: list all child STPs in the feature directory
+  inline on this line as comma-separated links.
   A single-SIG feature keeps this field and writes "None — single-SIG feature" — do not delete the
   field. Child STPs have no such field in their own template.
 
   Example:
-  - [sig-network](./network.md)
-  - [sig-storage](./storage.md)
-  - [sig-virt](./virt.md) -->
+  - **Child STPs:** [sig-network](./network.md), [sig-storage](./storage.md), [sig-virt](./virt.md) -->
 
 **Document Conventions (if applicable):**
 <!-- One term per line — keep this label and its bullet, and repeat the bullet once per term. Both
@@ -161,7 +160,7 @@ before testing starts, so reviewers should check it against their own understand
   Repeat the first line once per NFR, and fill the second once — these are content lines, not new
   fields. -->
   - [Applicable NFR and its target]
-  - [NFR not covered and why, or "None"]
+  - *NFRs not covered and why:* [NFR not covered and why, or "None"]
 
 #### **2. Feature Limitations**
 
@@ -581,8 +580,9 @@ not delete the category. Add any context the entry needs. -->
 requirements are tested.
 
 **What goes here:** New test scenarios specific to this feature. Each scenario points at one of this
-STP's requirement identifiers from Section I.1 ("req-1", "req-2", …), which is what ties it to the D/S
-Jira requirement behind that identifier. **Granularity:** if one scenario can fail while another passes, they are separate
+STP's requirement identifiers from Section I.1 (`[req-1]`, `[req-2]`, …), which ties the scenario back
+to the corresponding Section I.1 requirement (feature/epic Jira tracking lives in Metadata, not as
+per-scenario Jira keys). **Granularity:** if one scenario can fail while another passes, they are separate
 entries (VMs with feature X vs without, feature gate on/off, alerts with different trigger
 conditions). **What does NOT go here:** regression tests (covered in Test Strategy).
 
@@ -591,9 +591,12 @@ The entry shape is fixed — the requirement identifier in bold, then exactly tw
 Section I.1 assigns, so a scenario points at a requirement instead of repeating its wording; one
 requirement may have several scenarios. The same inline tier is used in a child STP.
 
-Every non-regression Testing Goal (II.1) has a matching scenario here; a regression goal refers to
-its coverage in Test Strategy (II.2). Every Acceptance Criterion (I.1) is covered by a scenario here,
-or by named existing regression coverage in Test Strategy (II.2).
+Every `[req-N]` in Section I.1 is covered by at least one scenario here (or, for a parent STP, via
+`[parent:req-N]` in a child STP), by named existing regression coverage in Test Strategy (II.2), or
+by a signed-off Out of Scope or Test Limitation entry in II.1. Every non-regression Testing Goal
+(II.1) has a matching scenario here; a regression goal refers to its coverage in Test Strategy
+(II.2). Every Acceptance Criterion (I.1) is covered by a scenario here, or by named existing
+regression coverage in Test Strategy (II.2).
 
 Copy the entry below once per scenario. The bracketed text is replaced — except the labels that keep
 their brackets: `[req-N]` keeps its brackets and takes the requirement number, `[Tier N]` keeps its
