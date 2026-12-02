@@ -49,12 +49,19 @@ Where a persona's `## Output` paragraph states a level for a check it owns, that
 contract's is a floor: a persona may raise one for its own checks and may never lower one. An empty
 sign-off cell is CRITICAL in every persona that touches one, stated or not.
 
+## Which template is in force
+
+Applies to every persona (`AGENTS.md`, opening rule). Evaluate new and edited STPs against the
+current template and guide. An STP already merged before a template or guideline update is not
+retroactively held to the updated rules: for a merged STP still under refinement, flag only what the
+PR touches, and recommend adopting the current format at LOW rather than requiring it.
+
 ## Disposition — a separate axis from severity
 
 | Disposition | Meaning | Emitted by | Answered by |
 |---|---|---|---|
 | DECISION | A named human must answer before approval. Not resolved by editing text. | section personas and roles | The role named in the finding — Product Manager, Feature Owner or Quality Owner — never the persona runner and never the STP author as such |
-| SIGN-OFF | A sign-off cell whose owner must sign it. The row states the cell and **the question that owner has to answer** — never a claim that something was verified. Never pre-filled. | roles only | That owner. Where two roles sign the same cell, both names go in it |
+| SIGN-OFF | A sign-off cell whose owner must sign it. The row states the cell and **the question that owner has to answer** — never a claim that something was verified. Never pre-filled. | roles only | That owner. Where more than one role signs the same cell, every exposed role's name goes in it |
 
 A sign-off cell left as `[Name/Date]` is CRITICAL because it is a missing signature, not HIGH because it
 is a placeholder. Where two personas could assign different levels to the same text, the owner files it
@@ -81,12 +88,13 @@ plus one name per sign-off function in `IV`. Each cell has an owning persona for
 | I.2 limitation `*Sign-off:*` | [`constraints`](./sections/constraints.md) | [`feature-owner`](./roles/feature-owner.md) for the technical exposure, [`product-manager`](./roles/product-manager.md) for the business one |
 | II.1 Out of Scope `*Sign-off (Quality Owner or Product Manager)*` | [`constraints`](./sections/constraints.md) | one of them, never both: [`quality-owner`](./roles/quality-owner.md) when it is a coverage call QE makes, [`product-manager`](./roles/product-manager.md) when it is a product decision |
 | II.1 Test Limitation `*Sign-off:*` | [`constraints`](./sections/constraints.md) | [`quality-owner`](./roles/quality-owner.md) |
-| II.5 risk `*Sign-off:*` | [`constraints`](./sections/constraints.md) | whichever roles carry the exposure the risk names — often both |
+| II.5 risk `*Sign-off:*` | [`constraints`](./sections/constraints.md) | [`feature-owner`](./roles/feature-owner.md) for technical and dependency exposure, [`product-manager`](./roles/product-manager.md) for business and schedule exposure, and [`quality-owner`](./roles/quality-owner.md) for QE coverage, environment, and capacity exposure (`Test Coverage`, `Test Environment`, `Untestable Aspects`, `Resource Constraints`) — every role whose exposure the risk names |
 | `IV` sign-off function name | [`multi-sig`](./sections/multi-sig.md) | the role for that function, for its own name |
 
 The `or` in the template's Out of Scope label is exclusive: one signer per item, chosen by whose decision it is.
-For every other cell the table names who *may* sign, not how many. A risk describing both a technical and a business
-exposure is signed by both roles in the one cell the template renders — that is why each role states
+For every other cell the table names who *may* sign, not how many. A risk describing more than one
+exposure — for example, both technical and business, or technical and QE environment — is signed by every
+exposed role in the one cell the template renders — that is why each role states
 which exposure it signs. A function with no named person is `multi-sig`'s check; only the functions
 in the template carry a signature.
 
@@ -105,7 +113,7 @@ below are the format, so copy their citation style:
 
 | Severity | Disposition | Rule violated | Location | Evidence | Fix | Owner |
 |---|---|---|---|---|---|---|
-| CRITICAL | DECISION | `AGENTS.md` II.1 — Scope of Testing (partial: Out of Scope) | `II.1 Out of Scope`, item 2 | "Upgrade from 4.21 not tested this cycle" — *Sign-off (Quality Owner or Product Manager):* carries no name or date | The Quality Owner or the PM confirms it, or the item moves into scope | Quality Owner or Product Manager — whoever owns the decision |
+| CRITICAL | DECISION | `AGENTS.md` II.1 — Scope of Testing (partial: Out of Scope) | `II.1 Out of Scope`, item 2 | "Upgrade from 4.21 not tested this cycle" — *Sign-off (Quality Owner or Product Manager):* `absent:` name and date | The Quality Owner or the PM confirms it, or the item moves into scope | Quality Owner or Product Manager — whoever owns the decision |
 | HIGH | — | `AGENTS.md` II.1 — Scope of Testing (partial: Testing Goals) | `II.1 Testing Goals`, goal 3 | "Deploy a VM from each available boot source and verify it boots" — under it, `absent:` a failure-path goal for this P0 goal | Add a P0 negative goal | QE author |
 | — | SIGN-OFF | `AGENTS.md` IV — Sign-off and Approval | `IV`, Product Manager | Is the scope this STP drops one you would defend to a customer? | PM writes their name against the row | Product Manager |
 

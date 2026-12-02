@@ -3,11 +3,12 @@ persona: product-manager
 type: role
 signs:
   - "IV — Sign-off and Approval (Product Manager)"
-  - "II.1 — Scope of Testing (Out of Scope *Sign-off*)"
-  - I.2 — Feature Limitations (Sign-off)
-  - II.5 — Risks (Sign-off, business exposure)
+  - "II.1 — Scope of Testing (Out of Scope Sign-off)"
+  - "I.2 — Feature Limitations (Sign-off)"
+  - "II.5 — Risks (Sign-off, business and schedule exposure)"
 reads:
   - AGENTS.md
+  - docs/stp-guide.md
   - stps/stp-template/stp.md
   - stps/stp-template/child-stp.md
   - <feature request, epic, and acceptance criteria linked from Metadata & Tracking>
@@ -36,9 +37,9 @@ already owns it — cite it and file only the decision it forces on you.
 
 ## First: get the promise
 
-Read `Metadata & Tracking` → Feature Tracking, Epic Tracking, Enhancement. Open the feature request
-and its acceptance criteria. In a child STP the promise comes from the parent, which renders the
-`Enhancement(s)` field — a child does not. If a link is missing or an unjustified "N/A" in the STP, state once in prose that you cannot review
+Read `Metadata & Tracking` → Feature Tracking, Epic Tracking. Open the feature request
+and its acceptance criteria. In a child STP the feature-level promise comes from the parent STP. If a
+link is missing or an unjustified "N/A" in the STP, state once in prose that you cannot review
 without it, note that [`requirements`](../sections/requirements.md) owns the missing-link defect, and stop.
 If the links exist in the STP but the feature request was not provided to this run, state once in prose
 that you cannot review without the pasted feature request and stop (do not cite `requirements` — there is
@@ -91,8 +92,10 @@ with `- Sources: missing — feature request` and `- Findings: 0`, and a `## Cle
   — never a statement that something was verified, and name and date left blank for you to write. On an
   II.1 Out of Scope item: you sign it when it is a product decision, and [`quality-owner`](./quality-owner.md)
   signs it instead when it is a coverage call QE makes — the template's `or` means one signer, not both.
-  On an I.2 limitation or an II.5 risk you sign the *business* exposure. Where the cell also carries a
-  technical exposure the Feature Owner signs that same cell and both names go in it; where it does not, your
+  On an I.2 limitation you sign the *business* exposure; on an II.5 risk you sign the *business* and
+  *schedule* exposure. Where the cell also carries another role's exposure (technical and dependency for
+  [`feature-owner`](./feature-owner.md), or QE coverage, environment, and capacity for
+  [`quality-owner`](./quality-owner.md)), each exposed role signs that same cell; where it does not, your
   name is the only one. An II.1 Test Limitation is not yours:
   [`quality-owner`](./quality-owner.md) signs that one
 

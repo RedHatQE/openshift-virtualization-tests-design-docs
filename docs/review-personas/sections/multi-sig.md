@@ -92,7 +92,8 @@ multi-SIG feature where nobody from a participating SIG appears anywhere.
   [`constraints`](./constraints.md) checks the cells; you check that the right people are named in the
   right roles
 - Whether each role's questions were answered — the
-  [`product-manager`](../roles/product-manager.md) and [`feature-owner`](../roles/feature-owner.md) roles
+  [`product-manager`](../roles/product-manager.md), [`feature-owner`](../roles/feature-owner.md) and
+  [`quality-owner`](../roles/quality-owner.md) roles
 - Wording, formatting — [`language-hygiene`](./language-hygiene.md)
 
 ## Output
