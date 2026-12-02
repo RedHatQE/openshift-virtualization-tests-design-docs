@@ -69,7 +69,7 @@ This review records the source requirements and the decisions requiring confirma
     - Performance and downtime: measure the below-100-ms frozen interval separately from filesystem freezing, unfreezing and overall storage completion.
     - Observability: success, guest quiesce errors and storage failures remain distinguishable to the requesting user.
     - Scalability: verify multi-disk capture and scratch-capacity boundaries, acknowledging storage throughput, provisioner capacity and API rate limits.
-    - Documentation: validate mode selection, prerequisites, errors, limitations, backup guidance and release notes against the preview behavior.
+    - Documentation: Before Dev Preview release, manually review the published documentation and release notes against the implemented behavior. Confirm they cover mode selection, prerequisites, errors, recovery, limitations and backup guidance. Tracked by [VIRTSTRAT-758](https://redhat.atlassian.net/browse/VIRTSTRAT-758); review owner to be confirmed.
   - *Note any NFRs not covered and why:*
     - Security introduces no new authorization model; existing snapshot permission tests remain regression coverage.
     - Monitoring has no new metric or alert contract in the sources; user-facing status and errors are covered as functional observability.
@@ -139,7 +139,6 @@ This Dev Preview plan covers API-selected online snapshots, guest capture latenc
 - **[P1]** As a VM owner, verify stopping or deleting a VM during capture and sustained guest writes preserve acknowledged data through recovery.
 - **[P1]** As a VM owner, verify External mode rejects a snapshot of a stopped VM, captures persistent snapshot-capable hotplugged disks on a running VM, and excludes ephemeral disks.
 - **[P1]** As a Windows application owner, verify VSS multi-disk restore consistency and distinguish VSS failures from storage delay.
-- **[P2]** As an administrator, verify preview documentation accurately describes selectable modes, recovery and limitations.
 
 **Out of Scope (Testing Scope Exclusions)**
 
@@ -167,7 +166,7 @@ None identified from the supplied lab information; environment readiness must be
   - *Details:* Validate the External snapshot lifecycle and user-visible failures. Snapshot consistency depends on whether the guest filesystem is quiesced, including in Direct mode.
 
 - [x] **Automation Testing** — Confirms test automation plan is in place for CI and regression coverage
-  - *Details:* Storage QE automates Tier 1 and Tier 2 functional scenarios in openshift-virtualization-tests. Plan to use the scheduled Tier 2 runs on OCS and HPP. Use OCS for scenarios requiring successful volume snapshots or shared storage. Run applicable checks on HPP where they can complete with node-local storage and without a successful volume snapshot. Windows Tier 3 runs in a dedicated cycle. TS-30 is a manual documentation review outside the automation plan.
+  - *Details:* Storage QE automates Tier 1 and Tier 2 functional scenarios in openshift-virtualization-tests. Plan to use the scheduled Tier 2 runs on OCS and HPP. Use OCS for scenarios requiring successful volume snapshots or shared storage. Run applicable checks on HPP where they can complete with node-local storage and without a successful volume snapshot. Windows Tier 3 runs in a dedicated cycle.
 
 - [x] **Regression Testing** — Verifies that new changes do not break existing functionality
   - *Details:* Run the Storage SIG's existing Direct snapshot creation, restore, deletion, permission, Windows and snapshot-upgrade suites on the feature-enabled build, including offline snapshot coverage. They must retain their existing outcomes. The existing-test duplicate check ran; inspected tests do not explicitly select External mode, so they do not replace this feature's scenarios.
@@ -357,10 +356,6 @@ None identified from the supplied lab information; environment readiness must be
     - *Priority:* P1
   - *Test Scenario:* **TS-29**: [Tier 3] Verify a failed VSS filesystem freeze yields a crash-consistent snapshot that reports its consistency
     - *Priority:* P1
-
-- **[VIRTSTRAT-758]** — As an administrator, I want documentation that matches the preview behavior
-  - *Test Scenario:* **TS-30**: [Tier 1] Manually verify documentation covers mode selection, prerequisites, errors, recovery, limitations, backup guidance and release notes
-    - *Priority:* P2
 
 - **[CNV-97387]** — As a VM owner, I want capture to handle VM lifecycle and disk configuration
   - *Test Scenario:* **TS-31**: [Tier 1] Verify an explicit External snapshot request for a stopped VM is rejected with a message that the VM must be running
