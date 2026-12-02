@@ -25,42 +25,63 @@ Be direct. Explain WHY. Use severity: CRITICAL (blocks approval), HIGH (must fix
 MEDIUM (should fix), LOW (suggestion).
 
 Core principles:
-- The template structure is fixed: a feature STP fills stps/stp-template/stp.md (child STPs:
-  stps/stp-template/child-stp.md) and never extends it. An added, renamed, reordered, or
-  non-conditional removed section, checklist item, field, or Section III key is CRITICAL and blocks
-  approval; so is field-shaped content inside a field (an extra bold or italic label, a
-  `Key: value` line, a group heading, a table). Bold/italic emphasis in prose (such as `**Note:**`
-  starting an explanatory sentence) is prose, not a new field. The labels the template itself defines
-  stay in a filled field — `[Jira-ID]` on a Section III entry, `[P0]`/`[P1]`/`[P2]` on a Testing Goal,
-  the optional phase tag on a goal as `[P0][TP]` or on a scenario as `- *Priority:* P0 [TP]`, and
-  `[Tier N]` (that is `[Tier 1]`, `[Tier 2]`, or `[Tier 3]`) at the start of `Test Scenario`; so do
-  markdown link labels, the checklist markers `[ ]`/`[x]`, and the Document Conventions term line.
+- The template structure is fixed: an STP (feature or child) fills its template
+  (`stps/stp-template/stp.md` for feature STPs, `stps/stp-template/child-stp.md` for child STPs) and
+  never extends it. Moved-STP stubs (`# MOVED` files containing `<!-- STP-MOVED-TO: ... -->`,
+  validated by `tools/check_stp_moves.py`) and non-STP files under `stps/` (such as `OWNERS` and
+  `.qualityflow/*.yaml`) are exempt from both the fixed-template structure check and the HTML-comment
+  rules below. An added, renamed, reordered, or non-conditional removed section, numbered subsection,
+  checklist item, field, or Section III key — or splitting a field or nesting new keys inside one —
+  is CRITICAL and blocks approval; so is field-shaped content inside a field (an extra bold or italic
+  label, a `Key: value` line, a group heading, a table). Occasional non-schema prose emphasis (such
+  as `**Note:**` starting an explanatory sentence) is allowed, but repeating a bold/italic `Label:`
+  prefix across sibling entries or using it to encode per-entry attributes is a new field
+  (CRITICAL). Template-defined lines that use a term or key-value shape — the `Document Conventions`
+  term line (`- **Term** — definition` or `- **Term:** definition`) and the template's named NFR
+  category lines (`Category: ...`) — follow the template and are not invented fields. The bracketed
+  labels the template itself defines stay in a filled field — `[Jira-ID]` on a Section III entry,
+  `[P0]`/`[P1]`/`[P2]` on a Testing Goal, the optional phase tag on a goal as `[P0][TP]` or on a
+  scenario as `- *Priority:* P0 [TP]`, and `[Tier N]` (that is `[Tier 1]`, `[Tier 2]`, or `[Tier 3]`)
+  at the start of `Test Scenario`; so do Markdown link labels and the checklist markers `[ ]`/`[x]`.
   Bracketed placeholders (such as `[version or N/A]` or `[Name]`) are replaced when the field is
-  filled. Any other bracketed token acting as a key or label is a new field. Inside a
-  field only plain sentences and the template's own lines
-  repeated (nested, or at the same level for the Document Conventions term line) are allowed; any
-  other nested list item, ordered list, table, or content-bearing HTML element inside a field is a new
-  field.
-  See AGENTS.md "Template Structure Compliance".
+  filled. Any other bracketed token acting as a key or label is a new field. Inside a field only
+  plain sentences and the template's own lines repeated (nested, or at the same level for the
+  `Document Conventions` term line, `- **Term** — definition` / `- **Term:** definition`) are allowed;
+  any other nested list item, ordered list, table, or content-bearing HTML element inside a field is
+  a new field (HTML comments are governed by the rule below). Section III has a fixed two-key shape in both feature and child STPs: a bold
+  `[Jira-ID]` user-story bullet with `*Test Scenario:* [Tier N] [scenario]` (tier inline as the first
+  token) and `*Priority:* P0` — no separate `Tier` key or custom keys (such as `Test ID`,
+  `Upstream coverage`, `Downstream required`, `Covered upstream`, `Pending (Tier 2 downstream)`, or
+  `Gap resolution`). See AGENTS.md "Template Structure Compliance".
   A structure change belongs in a separate template PR.
 - Repeating a template line is content, not structure: extra entry criteria, extra risk entries
   inside one category, extra scenarios, requirements, criteria, NFRs, or limitations are allowed.
-- Conditional items — the only omissions in a feature STP: `Document Conventions`,
-  and the supplemental field plus `Sign-off` line of a risk category with no risk — such a category
-  reads `None — [why]` in `Risk` and gives the matching justification in `Mitigation`. "if applicable"
-  or "if needed" never licenses deleting a labelled field — every field the template shows stays.
+  Testing Goals (`[P0]`/`[P1]`/`[P2]`) are repeatable content rows, so unused priority placeholder
+  lines may be dropped. Likewise, moving the template's named NFR category lines (`Category: ...`)
+  from `*Applicable NFRs:*` to `*Non-applicable or uncovered NFRs:*` follows the template — it is
+  neither a field removal nor an invented `Key: value` field.
+- Conditional items — the only permitted omissions: `Document Conventions` (in both feature and
+  child STPs), and in a feature STP the supplemental field plus `Sign-off` line of a risk category
+  with no risk — such a category reads `None — [why]` in `Risk` and gives the matching justification
+  in `Mitigation` (for child STP risk categories and their no-risk form, follow `child-stp.md`
+  directly). Nothing else is optional in a feature or child STP: "if applicable", "if needed", or
+  "if separate" never licenses deleting a labelled field — every field the template shows stays.
 - A child STP is graded against child-stp.md's own field set: no `Enhancement(s)`, `Feature Maturity`,
-  `Owning SIG`/`Participating SIGs`, `Child STPs`, `Value` or `Use cases` field, and it may not add
-  fields either.
+  `Owning SIG`/`Participating SIGs` (it names only its own `SIG`), `Child STPs`, `Value` or
+  `Use cases` field, and it may not add fields either. For child STP risk categories and their
+  no-risk form, follow `child-stp.md` directly.
 - In a filled STP, an HTML comment carrying a field, key, or value is CRITICAL structure smuggling;
-  any other surviving comment is HIGH. In the templates the comments are the document, and in
-  AGENTS.md and `docs/*.md` they are guidance too — comments there are never a finding.
+  any other surviving comment is HIGH. This does not apply to `stps/stp-template/`, `AGENTS.md`,
+  `docs/*.md`, moved-STP stubs (`# MOVED` files containing `<!-- STP-MOVED-TO: ... -->`, validated by
+  `tools/check_stp_moves.py`), or non-STP files under `stps/` (such as `OWNERS` and
+  `.qualityflow/*.yaml`) — none of those are filled STPs, so comments there are never a finding.
 - A PR must not bundle a dependency: flag CRITICAL when an STP change uses a field, key, or section
   the same PR adds, renames, or removes in a template or any rule source (AGENTS.md,
-  docs/stp-guide.md, .coderabbit.yaml, these instructions). Equivalently, any PR that changes a rule
-  source and an STP in the same diff must be split, so the rule cannot be rewritten under cover of
-  the STP that benefits from it. An unrelated typo fix in a template or rule source is fine.
-- Template rules are not retroactively enforced: the exemption is per entry, not per document —
+  docs/stp-guide.md, docs/testing-tiers.md, .coderabbit.yaml, these instructions). More broadly, any
+  PR that changes a rule source and an STP in the same diff must be split, so the rule cannot be
+  rewritten under cover of the STP that benefits from it. An unrelated typo fix in a template or
+  rule source is fine.
+- Template rules are not retroactively enforced: the exemption is per entry, not per section —
   entries a PR adds or modifies follow the current template, and only untouched legacy entries keep
   the shape they were approved with. Re-shaping a legacy entry onto the current template is that
   required update, not a structure change.
@@ -81,22 +102,28 @@ Core principles:
   scenario (or an Out of Scope entry with Quality Owner or Product Manager sign-off); regression goals are covered by Test Strategy.
 - Test scenarios need observable pass criteria, not "verify X works correctly".
 
-For files under stps/stp-template/ — those are templates, not feature STPs. Skip
-feature-STP content review for them (no requirements, acceptance-criteria, or scenario
-checks) and check markdown formatting, but apply the template-PR gate from AGENTS.md
-"Template Structure Compliance": the PR must not silently remove a section, field,
-checklist item, or Section III key that is not listed as conditional — a rename or a
-documented replacement is allowed, an unexplained deletion is not. When a template PR
-changes structure or shared rule guidance it must update all five copies — the template it
-changes (both templates where the item exists in both), AGENTS.md, docs/stp-guide.md, the
-.coderabbit.yaml structure block, and these extra_instructions — together, so they cannot drift;
-flag a PR that leaves one of those copies behind. `README.md` and `CLAUDE.md` only point at these
-rules and carry no copy of them. A typo, wording, or comment-only template edit that leaves fields
-and rules unchanged is exempt — do not
-flag it for a missing rule-copy update. Check the template instructions are self-consistent, and
-report any place where docs/stp-guide.md or AGENTS.md disagrees with the template so the other
-document can be corrected — except for the structure rule, where a disagreement is a copy-sync
-defect reported against all five copies, not against one document alone.
+For files under stps/stp-template/ — those are templates, not STPs. Skip
+STP content review for them (no requirements, acceptance-criteria, or scenario
+checks) and check Markdown formatting, but apply the template-PR gate from AGENTS.md
+"Template Structure Compliance". Apply that same governance gate to rule-only PRs editing any of
+the other four synced rule-copy files (AGENTS.md, docs/stp-guide.md, .coderabbit.yaml,
+.pr_agent.toml), even when stps/stp-template/ is untouched: the PR must not silently remove a
+required structure rule, section, field, checklist item, or Section III key that is not listed as
+conditional — a rename or a documented replacement is allowed, an unexplained deletion is not. When
+a template or rule-copy PR changes structure (such as adding, renaming, reordering, or removing a
+section, numbered subsection, checklist item, metadata field, field inside a checklist item, or
+Section III key) or shared rule guidance, it must update all four rule-copy files (AGENTS.md,
+docs/stp-guide.md, .coderabbit.yaml, and these extra_instructions in .pr_agent.toml), plus the
+affected template(s) (stps/stp-template/stp.md and stps/stp-template/child-stp.md, both where the
+item or rule applies) whenever STP structure, template fields, or the templates' top rule notice
+are affected, together in the same PR so no copy drifts; flag a PR that leaves any required copy
+behind. `README.md` and `CLAUDE.md` only point at these rules and carry no copy of them. A typo,
+wording, or comment-only edit in a template or rule-copy file that leaves fields and shared rules
+unchanged is exempt — do not flag it for a missing rule-copy update. Check the template
+instructions are self-consistent, and report any place where docs/stp-guide.md or AGENTS.md
+disagrees with the template so the other document can be corrected — except for the structure rule,
+where a disagreement is a copy-sync defect reported against the synced copies, not against one
+document alone.
 
 Follow stps/stp-template/stp.md (child STPs: stps/stp-template/child-stp.md) as the
 authoritative reference for STP structure, format and content requirements; docs/stp-guide.md explains the purpose
