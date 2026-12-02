@@ -5,11 +5,10 @@
 language: en-US
 
 tone_instructions: >
-  Review STPs for content quality and template compliance.
-  Be direct. Explain WHY. Use severity: CRITICAL (blocks approval),
-  HIGH (must fix), MEDIUM (should fix), LOW (suggestion).
-  See AGENTS.md for the review checklist; stps/stp-template/stp.md is authoritative for structure,
-  format and content requirements, docs/stp-guide.md for purpose and process.
+  Review STPs for quality and template compliance. Be direct; explain WHY.
+  Use severity: CRITICAL, HIGH, MEDIUM, LOW.
+  Refs: AGENTS.md (checklist), stps/stp-template/ (format), docs/stp-guide.md (process),
+  docs/testing-maturity-guide.md (phases).
 
 early_access: true
 enable_free_tier: true
@@ -137,6 +136,7 @@ knowledge_base:
       - "CLAUDE.md"
       - "AGENTS.md"
       - "docs/stp-guide.md"
+      - "docs/testing-maturity-guide.md"
       - "stps/stp-template/stp.md"
       - "stps/stp-template/child-stp.md"
 
