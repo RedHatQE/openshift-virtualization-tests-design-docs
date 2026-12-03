@@ -5,15 +5,15 @@
 ### **Metadata & Tracking**
 
 - **Enhancement(s):** [VEP #385: Guest Device Info Metrics](https://github.com/kubevirt/enhancements/blob/main/veps/sig-observability/385-guest-device-info/vep.md), [v1alpha2 minimum-build redesign](https://github.com/kubevirt/enhancements/pull/532)
-- **Feature Tracking:** [VIRTSTRAT-658](https://redhat.atlassian.net/browse/VIRTSTRAT-658)
+- **Feature Tracking:** [VIRTSTRAT-658](https://redhat.atlassian.net/browse/VIRTSTRAT-658) — parent feature covering both the observability backend (CNV-97975, this STP's scope) and UI notifications (CNV-92050, out of scope here)
 - **Epic Tracking:** [CNV-97975](https://redhat.atlassian.net/browse/CNV-97975)
 - **Feature Maturity:**
   - DP: N/A
   - TP: N/A
-  - GA: 5.1 (CNV v5.1.0)
+  - GA: 5.1 (CNV v5.1.0, contingent on CNV-93708 graduating to default-enabled)
 - **QE Owner(s):** Alex Barker (@albarker-rh)
 - **Owning SIG:** sig-iuo (Install, Upgrade, Operators)
-- **Participating SIGs:** N/A
+- **Participating SIGs:** sig-compute
 
 **Document Conventions (if applicable):**
 
@@ -83,7 +83,7 @@ technology, and testability before formal test planning.
     - Scalability: Series cardinality bounded at ~6-10 per Windows VM; Linux VMs contribute zero series
     - Performance: `guest-get-devices` uses 30-minute cache TTL; minimal impact on stats poll
   - *Note any NFRs not covered and why:*
-    - Usability: N/A — no direct UI component (labeled `no-ux`); future UI work tracked under CNV-92050
+    - Usability: N/A — deferred to CNV-92050, which carries its own STP; this STP covers the observability backend only
     - Portability: N/A — feature is platform-independent
 
 #### **2. Known Limitations**
@@ -113,7 +113,7 @@ The following are confirmed product constraints accepted before testing begins.
     - Feature builds on VEP #143's VMStatsCollector pipeline
     - Four repos involved: kubevirt/kubevirt (data path), kubevirt/kubevirt-observability-controller (metrics/alerts), kubevirt/monitoring (runbook), kubevirt/hyperconverged-cluster-operator (ConfigMap creation/loader, feature gate enablement)
     - HCO enables VMStatsCollector via `kvExposedAlphaFGs` and adds `--enable-vmstats` to the observability controller deployment
-    - ConfigMap `kubevirt-guest-device-drivers-config` is optional and typically distributor-supplied
+    - ConfigMap `kubevirt-guest-device-drivers-config` is managed by HCO from the shipped `drivers.yaml`; it is optional upstream but CNV ships it by default for out-of-the-box alerting
 
 - [x] **Technology Challenges**
   - *List identified challenges:*
@@ -152,8 +152,8 @@ This STP serves as the **overall roadmap for testing**, detailing the scope, app
 - **[P1]** Verify alert fires with the default `drivers.yaml` shipped by CNV when a device's build number is below the shipped minimum
 - **[P1]** Verify alert does not fire for devices not covered by the ConfigMap mapping
 - **[P1]** Verify alert does not fire when a device's driver build number equals or exceeds the ConfigMap-defined minimum
-- **[P2]** Verify device data appears after live-migration or restart for VMs running during upgrade
 - **[P1]** Verify no device metric series are produced for a Windows VM when the guest agent is not running, and existing VMStatsCollector metrics for that VM are unaffected
+- **[P2]** Verify device data appears after live-migration or restart for VMs running during upgrade
 
 **Out of Scope (Testing Scope Exclusions)**
 
@@ -161,19 +161,15 @@ The following items are explicitly Out of Scope for this test cycle and represen
 
 - **In-guest driver update operations**
   - *Rationale:* KubeVirt does not manage in-guest software; this feature is observability-only
-  - *PM/Lead Agreement:* [Name/Date]
+  - *PM/Lead Agreement:* Martin Tessun / @mtessun (Dec 2, 2026)
 
 - **UI banner/notification for outdated drivers**
   - *Rationale:* UI work tracked separately under CNV-92050 / CNV-84458; this STP covers observability backend only
-  - *PM/Lead Agreement:* [Name/Date]
+  - *PM/Lead Agreement:* Martin Tessun / @mtessun (Dec 2, 2026)
 
 - **Per-namespace or per-VM policy overrides for driver currency**
   - *Rationale:* Deferred per VEP #385 design; currency is a driver property, not a VM property
-  - *PM/Lead Agreement:* [Name/Date]
-
-- **Non-PCI device types (USB, etc.)**
-  - *Rationale:* QEMU guest agent only reports PCI devices; this is a known platform limitation
-  - *PM/Lead Agreement:* [Name/Date]
+  - *PM/Lead Agreement:* Martin Tessun / @mtessun (Dec 2, 2026)
 
 **Test Limitations**
 
@@ -186,7 +182,7 @@ The following items are explicitly Out of Scope for this test cycle and represen
 **Functional**
 
 - [x] **Functional Testing** — Validates that the feature works according to specified requirements and user stories
-  - *Details:* Core functional testing covers: metric emission from Windows VM guest agent data, ConfigMap-driven reference metric validation, recording rule evaluation, alert firing and resolution. Linux VM regression ensures no impact on existing metrics.
+  - *Details:* Core functional testing covers: metric emission from Windows VM guest agent data, ConfigMap-driven reference metric validation, recording rule evaluation, and alert firing. Alert resolution via in-guest driver update is covered by the Tier 3 alert resolution scenario (see Section III). Linux VM regression ensures no impact on existing metrics.
 
 - [x] **Automation Testing** — Confirms test automation plan is in place for CI and regression coverage
   - *Details:* Tier 1 scenarios covered by existing upstream unit and functional tests in kubevirt and kubevirt-observability-controller. Tier 3 scenarios to be automated.
@@ -203,13 +199,13 @@ The following items are explicitly Out of Scope for this test cycle and represen
   - *Details:* N/A for initial release. Response growth is ~1-2 KB per Windows VMI per poll (6-10 records of ~150 bytes). Cache TTL is 30 minutes for `guest-get-devices`.
 
 - [ ] **Scale Testing** — Validates feature behavior under increased load
-  - *Details:* N/A for initial release. Series cardinality bounded at ~6-10 per Windows VM. Scale impact documented in VEP.
+  - *Details:* N/A for initial release. Scale testing is deferred; see Risks section for the accepted scale risk with cardinality bounds.
 
 - [ ] **Security Testing** — Verifies security requirements
   - *Details:* N/A — ConfigMap write requires admin namespace permission (existing Kubernetes RBAC). No new RBAC roles introduced beyond ClusterRole `list`/`watch` additions for the controller.
 
 - [ ] **Usability Testing** — Validates user experience
-  - *Details:* N/A — labeled `no-ux`. No UI component in this epic. Future UI tracked under CNV-92050.
+  - *Details:* N/A — deferred to CNV-92050, which carries its own STP. This STP covers the observability backend only.
 
 - [x] **Monitoring** — Does the feature require metrics and/or alerts?
   - *Details:* Yes — this feature IS the monitoring/observability implementation. New metrics: `kubevirt_vmi_guest_device_driver_build_number`, `kubevirt_guest_device_driver_minimum_build_number`, `kubevirt_guest_device_driver_config_invalid`. New recording rule: `vmi:kubevirt_vmi_guest_device_driver_build_number:max`. New alert: `OutdatedGuestDeviceDrivers` (severity: warning, for: 1h). New runbook (CNV-97834).
@@ -316,6 +312,13 @@ The following conditions must be met before testing can begin:
   - *Dependent teams or components:* kubevirt/kubevirt (data path), kubevirt/kubevirt-observability-controller (metrics/alerts), kubevirt/monitoring (runbook), kubevirt/hyperconverged-cluster-operator (ConfigMap creation/loader, feature gate enablement)
   - *Sign-off:* [Name/Date — confirms awareness and acceptance of this risk]
 
+**Scale**
+
+- **Risk:** Series cardinality has not been validated at fleet scale.
+  - **Mitigation:** VEP #385 bounds cardinality at ~6-10 series per Windows VM; zero for Linux VMs. At 100 Windows VMs this equates to 600–1,000 series — well within typical Prometheus limits. Scale testing is deferred for the initial GA release based on this analysis.
+  - *Estimated impact on schedule:* None for initial release; can be revisited if fleet deployments report cardinality issues
+  - *Sign-off:* [Name/Date — confirms awareness and acceptance of this risk]
+
 **Other**
 
 - **Risk:** Invalid ConfigMap schema versions could cause unexpected behavior in production.
@@ -362,6 +365,10 @@ The following conditions must be met before testing can begin:
   - *Test Scenario:* [Tier 1] Verify the `OutdatedGuestDeviceDrivers` alert includes a valid runbook URL pointing to the merged runbook in kubevirt/monitoring
   - *Priority:* P1
 
+- **[CNV-97975](https://redhat.atlassian.net/browse/CNV-97975)** — As a cluster admin, I want driver alerting active out of the box after installing CNV without manual configuration
+  - *Test Scenario:* [Tier 2] Verify end-to-end that after CNV installation: HCO creates the `kubevirt-guest-device-drivers-config` ConfigMap from the shipped `drivers.yaml`, the observability controller populates `kubevirt_guest_device_driver_minimum_build_number` with entries matching the shipped configuration, and the recording rule `vmi:kubevirt_vmi_guest_device_driver_build_number:max` and alert `OutdatedGuestDeviceDrivers` are registered in Prometheus — completing the full install-to-monitor workflow without manual ConfigMap creation
+  - *Priority:* P1
+
 - **[CNV-95504](https://redhat.atlassian.net/browse/CNV-95504)** — As a cluster admin, I want to see the VirtIO driver version per device for each Windows VM via a Prometheus metric
   - *Test Scenario:* [Tier 3] Verify `kubevirt_vmi_guest_device_driver_build_number` metric is emitted for each VirtIO device on a running Windows VM with guest agent, with correct labels (driver_name, driver_version, device_id, guest_os_version_id) and value (build number from driver version)
   - *Priority:* P0
@@ -371,7 +378,7 @@ The following conditions must be met before testing can begin:
   - *Priority:* P1
 
 - **[CNV-97833](https://redhat.atlassian.net/browse/CNV-97833)** — As a VM owner, I want to receive an alert when any of my VMs have outdated VirtIO drivers
-  - *Test Scenario:* [Tier 3] Verify `OutdatedGuestDeviceDrivers` alert fires (severity: warning, for: 1h) when a Windows VM device's driver build number is below the ConfigMap-defined minimum for the VM's guest_os_version_id
+  - *Test Scenario:* [Tier 3] Verify `OutdatedGuestDeviceDrivers` alert fires (severity: warning, for: 1h) when a Windows VM device's driver build number is below the ConfigMap-defined minimum for the VM's guest_os_version_id, and carries the expected alert labels including `vm` (identifying the affected virtual machine)
   - *Priority:* P0
 
 - **[CNV-97833](https://redhat.atlassian.net/browse/CNV-97833)** — As a VM owner, I want no alert when my VMs have current or newer drivers
@@ -385,6 +392,10 @@ The following conditions must be met before testing can begin:
 - **[CNV-97975](https://redhat.atlassian.net/browse/CNV-97975)** — As a cluster admin, I want driver data to appear for VMs that were running during a cluster upgrade
   - *Test Scenario:* [Tier 3] Verify that a Windows VM running during cluster upgrade reports device data after live-migration or restart onto a new virt-launcher
   - *Priority:* P2
+
+- **[CNV-97833](https://redhat.atlassian.net/browse/CNV-97833)** — As a Windows VM owner who has updated VirtIO drivers, I want the outdated driver alert to clear
+  - *Test Scenario:* [Tier 3] Verify that after updating the VirtIO driver in a Windows guest to a build number at or above the ConfigMap-defined minimum, the `OutdatedGuestDeviceDrivers` alert resolves within the expected time window (accounting for the 30-minute `guest-get-devices` cache TTL plus the `for: 1h` alert pending duration)
+  - *Priority:* P1
 
 ---
 
