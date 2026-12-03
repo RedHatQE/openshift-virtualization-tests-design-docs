@@ -178,7 +178,7 @@ The following items are explicitly Out of Scope for this test cycle and represen
   - *Details:* Core functional testing covers: metric emission from Windows VM guest agent data, ConfigMap-driven reference metric validation, recording rule evaluation, and alert firing. Alert resolution via in-guest driver update is covered by the Tier 3 alert resolution scenario (see Section III). Linux VM regression ensures no impact on existing metrics.
 
 - [x] **Automation Testing** — Confirms test automation plan is in place for CI and regression coverage
-  - *Details:* Tier 1 scenarios covered by existing upstream unit and functional tests in kubevirt and kubevirt-observability-controller. Tier 3 scenarios to be automated.
+  - *Details:* Tier 1 scenarios covered by existing upstream unit and functional tests in kubevirt and kubevirt-observability-controller. Tier 2 install-to-monitor scenario to be automated as a downstream functional test verifying the full gate-to-monitor workflow. Tier 3 Windows VM scenarios to be automated in the downstream Windows test suite.
 
 - [x] **Regression Testing** — Verifies that new changes do not break existing functionality
   - *Details:* Verify existing VMStatsCollector metrics are unaffected by the new `guest-get-devices` category. Verify unsupported agent commands (Linux VMs) do not fail entire VMI stats responses.
@@ -386,7 +386,7 @@ The following conditions must be met before testing can begin:
   - *Priority:* P2
 
 - **[CNV-97833](https://redhat.atlassian.net/browse/CNV-97833)** — As a Windows VM owner who has updated VirtIO drivers, I want the outdated driver alert to clear
-  - *Test Scenario:* [Tier 3] Verify that after updating the VirtIO driver in a Windows guest to a build number at or above the ConfigMap-defined minimum, the `OutdatedGuestDeviceDrivers` alert resolves within the expected time window (accounting for the 30-minute `guest-get-devices` cache TTL plus the `for: 1h` alert pending duration)
+  - *Test Scenario:* [Tier 3] Verify that after updating the VirtIO driver in a Windows guest to a build number at or above the ConfigMap-defined minimum, the `OutdatedGuestDeviceDrivers` alert resolves within the expected time window (cache refresh up to 30 minutes, plus scrape and rule-evaluation intervals of ~1 minute each; the `for: 1h` pending duration applies only to firing, not to resolution)
   - *Priority:* P1
 
 ---
