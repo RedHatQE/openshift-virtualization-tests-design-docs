@@ -25,12 +25,12 @@
 - **`DeclarativeVMState`:** Feature gate that allows a VM to reference an existing VMState PVC or request a new PVC through a volume claim template.
 - **`IncrementalBackup`:** Feature gate that makes full and incremental VM backups available.
 - **Declarative and implicit VMState:** With declarative VMState, the VM owner references or requests a PVC in the VM configuration. With implicit VMState, OpenShift Virtualization creates the PVC automatically.
-- **MTC:** Migration Toolkit for Containers.
+- **Declarative-source snapshot:** A snapshot taken from a VM that explicitly references an existing VMState PVC or requests one through a volume claim template.
 - **Source storage:** The storage class or volume used before a clone or migration operation.
 
 ### **Feature Overview**
 
-OpenShift Virtualization will preserve captured vTPM and EFI state when users clone a virtual machine or migrate its storage. Guests depend on this state for security and boot continuity. The feature covers independent clone storage, state storage migration, and continued use of the target volume, including during Windows live storage migration. CBT history follows the same VM when its VMState PVC moves and is cleared when a different VM adopts the PVC. Feature Limitations describes what happens when a snapshot lacks captured state. The plan targets GA and marks checks also required for the CNV v5.1.0 Developer Preview with [DP].
+OpenShift Virtualization will preserve captured vTPM and EFI state when users clone a virtual machine or migrate its storage. Guests depend on this state for security and boot continuity. The feature covers independent clone storage, state storage migration, and continued use of the target volume, including during Windows live storage migration. CBT history follows the same VM when its VMState PVC moves and is cleared when a different VM adopts the PVC. Feature Limitations describes what happens when a snapshot lacks captured state. The plan targets GA and marks checks also required at Tech Preview with [TP].
 
 ---
 
@@ -45,14 +45,12 @@ QE interprets the clone and migration requirements as preserving usable guest st
     - [CNV-98256](https://redhat.atlassian.net/browse/CNV-98256): Clone captured VMState, adopt released VMState, move RWO VMState using a claim template, and report the active PVC. Preserve the VM's backup history when moving its storage and clear that history when a different VM adopts the PVC. See the [merged implementation](https://github.com/kubevirt/kubevirt/pull/19173) for the behavior contract.
     - [CNV-100645](https://redhat.atlassian.net/browse/CNV-100645): Clone VMs from implicit VMState sources into declarative targets once the tested build contains the fix.
     - [CNV-79312](https://redhat.atlassian.net/browse/CNV-79312): Tracks upgrade consideration. QE proposes verifying that pre-upgrade guest state remains usable on the same VM and PVC. The supported release pair still needs confirmation.
-    - [CNV-83112](https://redhat.atlassian.net/browse/CNV-83112): Records the Windows split-storage failure in legacy MTC storage migration. It informs the acceptance criteria for the supported live storage migration workflow under CNV-98256.
 
 - [x] **Understand Value and Customer Use Cases**
   - *Describe the feature's value to customers:* Customers can clone captured security/boot state or migrate persistent state without losing it or accidentally sharing it between VMs; uncaptured-state snapshots report the limitation instead of silently reusing the source.
   - *List the customer use cases identified:*
     - As a VM owner, I want my clone to retain any captured vTPM state and EFI variables from the source VM so that its security and boot settings carry over.
-    - As a VM owner, I want to move a VM to another storage class so that all of its volumes, including VMState PVC, move together.
-    - As a cluster administrator, I want live storage migration to move Windows guest disks and VMState to the target storage class so that the VM can continue using its saved state there.
+    - As a VM owner, I want to move my VM's guest disks and VMState PVC to a different storage class and keep using its saved vTPM state and EFI variables.
 
 - [x] **Testability**
   - *Note any requirements that are unclear or untestable:* The acceptance criteria require new end-to-end checks and extensions to the existing Windows storage migration and CBT tests. Legacy clone, GA upgrade, and source-independence execution depend on their criteria in II.4.
@@ -63,7 +61,7 @@ QE interprets the clone and migration requirements as preserving usable guest st
     - After storage migration, the VM reports the target VMState PVC as active and can read the vTPM-protected data and EFI variables saved before the move.
     - After Windows live storage migration, all guest disks and the active VMState PVC use the target storage class.
     - During Windows live storage migration, the VM stays running from start to completion without a stop or restart.
-    - After Windows live storage migration, the VM starts from the same target VMState PVC and reads the saved vTPM-protected data and EFI variable while the original VMState volume cannot be mounted.
+    - After storage migration, the VM can start from the same target VMState PVC and read its saved vTPM-protected data and EFI variables while the original VMState volume cannot be mounted.
     - A clone from a declarative-source snapshot without captured VMState reports the missing state. With a claim template inherited from the snapshot, the clone warns and starts with fresh independent state. Without an inherited template, the clone is rejected.
     - The same VM can take an incremental backup from its pre-migration checkpoint after RWO VMState storage migration.
     - A different VM adopting the released PVC takes a full backup of the tracked disk.
@@ -130,13 +128,13 @@ QE interprets the clone and migration requirements as preserving usable guest st
 
 **Testing Goals**
 
-- **[P0] [DP]** Verify that Linux and Windows direct and snapshot clones with captured state use independent storage and preserve vTPM and EFI state. Exercise declarative sources on both milestones. Run the legacy-source variants at each milestone when the build meets the CNV-100645 entry criterion in II.4.
-- **[P0] [DP]** Verify that native RWO storage migration and Windows live storage migration use the target storage class and preserve saved vTPM and EFI state. Verify that Windows live storage migration keeps the guest running throughout.
-- **[P1] [DP]** Verify that a failed clone leaves original state usable. For a declarative-source snapshot without captured state, verify rejection without an inherited claim template and a warning with fresh, independent state when the clone inherits a template.
-- **[P1] [DP]** Verify that failed native storage migration or Windows live storage migration leaves the original vTPM and EFI state usable.
-- **[P1] [DP]** Verify that a VM with a source-only RWO VMState PVC reports why live migration is blocked and can migrate after the owner adds a volume claim template and restarts the VM.
-- **[P1] [DP]** Verify that after native RWO storage migration or Windows live storage migration, the VM can start from the migrated VMState PVC and use saved vTPM and EFI state while the original VMState volume cannot be mounted.
-- **[P1] [DP]** Verify that Windows can adopt released state and retain saved vTPM and EFI state across reboot. Run the existing Linux adoption and startup-error checks in II.2.
+- **[P0] [TP]** Verify that Linux and Windows direct and snapshot clones with captured state use independent storage and preserve vTPM and EFI state. Exercise declarative sources on both milestones. Run the legacy-source variants at each milestone when the build meets the CNV-100645 entry criterion in II.4.
+- **[P0] [TP]** Verify that native RWO storage migration and Windows live storage migration use the target storage class and preserve saved vTPM and EFI state. Verify that Windows live storage migration keeps the guest running throughout.
+- **[P1] [TP]** Verify that a failed clone leaves original state usable. For a declarative-source snapshot without captured state, verify rejection without an inherited claim template and a warning with fresh, independent state when the clone inherits a template.
+- **[P1] [TP]** Verify that failed native storage migration or Windows live storage migration leaves the original vTPM and EFI state usable.
+- **[P1] [TP]** Verify that a VM with a source-only RWO VMState PVC reports why live migration is blocked and can migrate after the owner adds a volume claim template and restarts the VM.
+- **[P1] [TP]** Verify that after native RWO storage migration or Windows live storage migration, the VM can start from the migrated VMState PVC and use saved vTPM and EFI state while the original VMState volume cannot be mounted.
+- **[P1] [TP]** Verify that Windows can adopt released state and retain saved vTPM and EFI state across reboot. Run the existing Linux adoption and startup-error checks in II.2.
 - **[P1]** Verify that a different VM adopting a released VMState PVC starts its own backup chain with a full backup. The ownership regression in II.2 verifies that adoption clears the previous VM's CBT data.
 - **[P1]** Verify that the same VM retains its CBT checkpoint and can continue incremental backups after its RWO VMState PVC moves to the target storage class.
 - **[P1]** Verify that Linux and Windows still use their previously migrated VMState PVCs and can read saved vTPM and EFI state after a supported upgrade to GA.
@@ -158,10 +156,6 @@ QE interprets the clone and migration requirements as preserving usable guest st
   - *Rationale:* The API exposes the active-volume status and actionable rejection and fallback feedback needed for these workflows. The QE owner will ask PM or UX whether testing the console and its accessibility would add customer value and record the approach here before accepting this exclusion.
   - *Sign-off (Quality Owner or Product Manager):* [Name/Date]
 
-- **Legacy MTC storage-migration reproduction**
-  - *Rationale:* [CNV-83112](https://redhat.atlassian.net/browse/CNV-83112) is now Closed as Won't Do for the legacy MTC workflow. TS-017 checks the analogous split-storage outcome using the supported Windows live storage migration workflow.
-  - *Sign-off (Quality Owner or Product Manager):* [Name/Date]
-
 **Test Limitations**
 
 - **Source-storage fault injection is restricted to isolated, disposable storage**
@@ -176,7 +170,7 @@ QE interprets the clone and migration requirements as preserving usable guest st
   - *Details:* Cover VM clone, native storage migration, Windows live storage migration, persistent-state usability, target-volume reference, and source-storage independence. Exercise direct and snapshot clones with captured state from declarative sources on Linux and Windows. Repeat with legacy sources when the build includes the fix in I.2.
 
 - [x] **Automation Testing** — Confirms test automation plan is in place for CI and regression coverage (all tests are expected to be automated)
-  - *Details:* Run the existing Tier 1 contracts listed under Regression Testing. Automate Tier 2 Linux workflows and Tier 3 Windows workflows in RedHatQE/openshift-virtualization-tests. Run the DP-tagged cases at Developer Preview and GA. Run the Linux and Windows upgrade cases for GA. Partial-coverage tags identify existing assertions to reuse in the feature-specific cases in III.
+  - *Details:* Run the existing Tier 1 contracts listed under Regression Testing. Automate Tier 2 Linux workflows and Tier 3 Windows workflows in RedHatQE/openshift-virtualization-tests. Run the TP-tagged cases at Tech Preview and GA. Run the Linux and Windows upgrade cases for GA. Partial-coverage tags identify existing assertions to reuse in the feature-specific cases in III.
 
 - [x] **Regression Testing** — Verifies that new changes do not break existing functionality
   - *Details:* Run these existing SIG Storage checks on the feature build.
@@ -233,27 +227,29 @@ QE interprets the clone and migration requirements as preserving usable guest st
 #### **3. Test Environment**
 
 - **Cluster Topology:** Planned three control-plane nodes and three worker nodes, with at least two schedulable workers for live migration.
-- **OCP & OpenShift Virtualization Version(s):** Use OCP 5.1 with OpenShift Virtualization 5.1.0 for Developer Preview. [CNV-101545](https://redhat.atlassian.net/browse/CNV-101545) tracks CI targeting this pair. For GA upgrade testing, the proposed path is OCP 5.2 with CNV 5.2.0 to OCP 5.3 with CNV 5.3.0. Before scheduling, the QE owner confirms the exact builds and supported upgrade path in [CNV-79312](https://redhat.atlassian.net/browse/CNV-79312). Use a source build that supports declarative VMState.
+- **OCP & OpenShift Virtualization Version(s):** Developer Preview targets OCP 5.1 with OpenShift Virtualization 5.1.0. [CNV-101545](https://redhat.atlassian.net/browse/CNV-101545) tracks CI targeting this pair. The proposed Tech Preview test environment is OCP 5.2 with CNV 5.2.0. For GA upgrade testing, the proposed path goes from that pair to OCP 5.3 with CNV 5.3.0. Before scheduling, the QE owner confirms the exact builds and supported upgrade path in [CNV-79312](https://redhat.atlassian.net/browse/CNV-79312). Use a source build that supports declarative VMState.
 - **CPU Virtualization:** VT-x (Intel) or AMD-V enabled
 - **Compute Resources:** Minimum per worker node: 8 vCPUs, 32GB RAM
 - **Special Hardware:** N/A - no special hardware needed.
-- **Storage:** Plan to use ODF classes `ocs-storagecluster-ceph-rbd-virtualization` (source) and `ocs-storagecluster-ceph-rbd` (target) with the `openshift-storage.rbd.csi.ceph.com` provisioner. Qualify both classes for RWO Filesystem VMState, capacity, binding, and live storage migration. Confirm that captured-state clone snapshots include VMState. For TS-004 and TS-005, qualify a separate source VMState storage class without snapshot support and confirm that the snapshot is ready with all guest disk PVCs captured and VMState omitted. If the planned pair cannot support both captured-state cloning and storage migration, qualify separate pairs and record their names and provisioners before running the affected scenarios.
+- **Storage:**
+  - **Live storage migration:** Use `hostpath-csi-basic` (`kubevirt.io.hostpath-provisioner`) as the source and `ocs-storagecluster-ceph-rbd-virtualization` (`openshift-storage.rbd.csi.ceph.com`) as the target for both Linux and Windows.
+  - **Clone snapshots:** Use `ocs-storagecluster-ceph-rbd-virtualization` for the guest disks and VMState when verifying captured state. For TS-004 and TS-005, qualify a separate VMState storage class without snapshot support. Confirm that the snapshot is ready with all guest disk PVCs captured and VMState omitted.
 - **Network:** OVN-Kubernetes, IPv4
 - **Required Operators:** For Windows live storage migration, use an OpenShift Virtualization build with the KubeVirt Migration Operator, its controller, and the storage migration plan API.
-- **Platform:** Planned bare-metal OpenShift cluster with ODF. Confirm the lab against the storage and migration requirements in II.4.
-- **Special Configurations:** Enable `DeclarativeVMState` on the gated build. Use Fedora and Windows Server 2022 guests with persistent vTPM and EFI, reusing the guest setup in II.2. For RWO storage migration, adopt a VMState PVC from the source class and set the target class in the volume claim template. Use a [KubeVirt storage migration plan](https://github.com/kubevirt/kubevirt-migration-controller/blob/main/api/migrationcontroller/v1alpha1/virtualmachinestoragemigrationplan_types.go) to map the Windows guest disks to the target class. Enable BitLocker in the Windows guest for TS-006 and TS-021. [Existing Tier 3 BitLocker setup](https://github.com/RedHatQE/openshift-virtualization-tests/blob/73ff32cd33af8d45f19b46d9cfbcf22d19ef2f0d/tests/virt/node/general/test_windows_vtpm_bitlocker.py#L48-L85)
+- **Platform:** Planned bare-metal OpenShift cluster with ODF and HPP. Confirm the lab against the storage and migration requirements in II.4.
+- **Special Configurations:** On gated downstream builds, verify that `DeclarativeVMState` is enabled through HCO before creating declarative VM fixtures. [CNV-102716](https://redhat.atlassian.net/browse/CNV-102716) tracks HCO support. Use Fedora and Windows Server 2022 guests with persistent vTPM and EFI, reusing the guest setup in II.2. For RWO storage migration, adopt a VMState PVC from the source class and set the target class in the volume claim template. Use a [KubeVirt storage migration plan](https://github.com/kubevirt/kubevirt-migration-controller/blob/main/api/migrationcontroller/v1alpha1/virtualmachinestoragemigrationplan_types.go) to map the Windows guest disks to the target class. Enable BitLocker in the Windows guest for TS-006 and TS-021. [Existing Tier 3 BitLocker setup](https://github.com/RedHatQE/openshift-virtualization-tests/blob/73ff32cd33af8d45f19b46d9cfbcf22d19ef2f0d/tests/virt/node/general/test_windows_vtpm_bitlocker.py#L48-L85)
 - **CBT Configurations:** Enable `IncrementalBackup` and VM-level CBT on both source and adopter. Qualify the CBT test disk with a successful incremental backup before the VMState operation. Provision backup destination storage.
 
 #### **3.1. Testing Tools & Frameworks**
 
 - **Test Framework:** Standard
-- **CI/CD:** N/A - no specific consideration on CI/CD.
+- **CI/CD:** Run Tier 2 and Tier 3 tests in the existing Jenkins OCS and HPP storage lanes according to each scenario's storage requirements. Run cross-class migration on a cluster with both StorageClasses listed in II.3.
 - **Other Tools:** N/A - no specific tools involved.
 
 #### **4. Entry Criteria**
 
 - [x] Requirements and design documents are **approved and merged**
-- [ ] The QE owner qualifies the OCP/CNV build for each test milestone, the planned storage classes, guest images, snapshot support, and Windows live storage migration with declarative RWO VMState.
+- [ ] The QE owner qualifies the OCP/CNV build for each test milestone, confirms feature-gate setup where required, and qualifies the guest images, snapshot support, and shared storage pair for Linux and Windows live migration with declarative RWO VMState.
 - [ ] For legacy-source clone variants only, confirm that the tested build for the milestone includes [CNV-100645](https://redhat.atlassian.net/browse/CNV-100645).
 - [ ] For TS-011 and TS-024, the QE owner qualifies a disposable setup that keeps the original VMState volume inaccessible and target storage available through a VM stop and start.
 - [ ] For TS-020 and TS-021, PM confirms the GA target and the QE owner records the supported source and target OCP/CNV builds in [CNV-79312](https://redhat.atlassian.net/browse/CNV-79312).
@@ -274,7 +270,7 @@ QE interprets the clone and migration requirements as preserving usable guest st
 **Test Environment**
 
 - **Risk:** Differences in storage and snapshot capabilities across the selected configurations could produce unsupported clone or migration results.
-  - **Mitigation:** The QE owner qualifies snapshot capture and RWO cross-class storage migration before execution. Use separate qualified storage pairs if the planned pair cannot meet both needs.
+  - **Mitigation:** The QE owner verifies VMState snapshot capture on the clone fixture and qualifies the shared live migration pair for Linux and Windows before execution.
   - *Missing resources or infrastructure:* The lab, storage pairs, and guest images still require qualification as listed in II.3.
   - *Sign-off:* [Alvaro Romero](https://github.com/alromeros)/2026-11-25
 
@@ -296,8 +292,8 @@ QE interprets the clone and migration requirements as preserving usable guest st
 
 **Dependencies**
 
-- **Risk:** The legacy-clone fix may miss the CNV v5.1.0 build selected for validation. See the product constraint in I.2.
-  - **Mitigation:** Confirm fix inclusion before legacy-source clone execution. If the fix misses the DP build, run the declarative-source cases and carry the unexecuted legacy variants forward to a build with the fix. If the fix misses GA, record the blocked variants and obtain a Quality Owner or Product Manager scope decision before GA sign-off.
+- **Risk:** The legacy-clone fix may miss the build selected for Tech Preview validation. See the product constraint in I.2.
+  - **Mitigation:** Confirm fix inclusion before legacy-source clone execution. If the fix misses the TP build, run the declarative-source cases and carry the unexecuted legacy variants forward to a build with the fix. If the fix misses GA, record the blocked variants and obtain a Quality Owner or Product Manager scope decision before GA sign-off.
   - *Dependent teams or components:* CNV-100645 delivery in the selected build
   - *Sign-off:* [Alvaro Romero](https://github.com/alromeros)/2026-11-25
 
@@ -308,67 +304,67 @@ QE interprets the clone and migration requirements as preserving usable guest st
 - **[CNV-98256](https://redhat.atlassian.net/browse/CNV-98256)** — As a VM owner, I want to clone a VM with usable and independent vTPM and EFI state.
   - *Shared setup* — For TS-001, TS-002, TS-006, and TS-008, clone declarative sources directly and from snapshots with captured VMState. Repeat both methods from implicit sources to declarative targets when the build includes [CNV-100645](https://redhat.atlassian.net/browse/CNV-100645). TS-003–TS-005 use ready declarative-source snapshots with all guest disk PVCs captured and VMState omitted.
   - *Test Scenario:* **TS-001**: [Tier 2] [PARTIAL_COVERAGE] Verify Linux clones retain saved vTPM and EFI state
-    - *Priority:* P0 [DP]
+    - *Priority:* P0 [TP]
     - *Check* — The booted clone reads the source's saved vTPM-protected data and EFI variable.
   - *Test Scenario:* **TS-002**: [Tier 2] [PARTIAL_COVERAGE] Verify Linux clones report a distinct active VMState PVC
-    - *Priority:* P0 [DP]
+    - *Priority:* P0 [TP]
   - *Test Scenario:* **TS-003**: [Tier 2] Verify rejected Linux clone leaves source VMState usable
-    - *Priority:* P1 [DP]
+    - *Priority:* P1 [TP]
     - *Check* — After the TS-004 rejection, the source still reads its original vTPM and EFI values.
   - *Test Scenario:* **TS-004**: [Tier 2] Verify clone restore rejects uncaptured VMState without a template
-    - *Priority:* P1 [DP]
+    - *Priority:* P1 [TP]
     - *Check* — The restore reports missing VMState and no inherited claim template.
   - *Test Scenario:* **TS-005**: [Tier 2] Verify clone warns and starts fresh when VMState is uncaptured
-    - *Priority:* P1 [DP]
+    - *Priority:* P1 [TP]
     - *Check* — The restore warns about fresh state. The clone boots with a separate PVC from the inherited template and lacks the source's saved vTPM and EFI test values.
   - *Test Scenario:* **TS-006**: [Tier 3] Verify Windows clones unlock BitLocker and retain EFI variables
-    - *Priority:* P0 [DP]
+    - *Priority:* P0 [TP]
     - *Check* — The clone unlocks BitLocker automatically without recovery and reads the saved EFI variable.
   - *Test Scenario:* **TS-007**: [Tier 3] Verify Windows clone writes leave source VMState intact
     - *Priority:* P2
     - *Check* — Changes to the clone's vTPM-protected data and EFI variable leave the source values intact.
   - *Test Scenario:* **TS-008**: [Tier 3] Verify Windows clones report a distinct active VMState PVC
-    - *Priority:* P0 [DP]
+    - *Priority:* P0 [TP]
 
 - **[CNV-98256](https://redhat.atlassian.net/browse/CNV-98256)** — As a VM owner, I want to migrate RWO VMState storage and keep using saved state on the target.
-  - *Shared setup* — Use a declarative RWO source with a claim template for the target storage class. TS-013 starts without the template.
+  - *Shared setup* — Use the live migration pair in II.3 with a declarative RWO VMState source and a claim template for the target class. TS-013 starts without the template.
   - *Test Scenario:* **TS-009**: [Tier 2] [PARTIAL_COVERAGE] Verify RWO VMState storage migration preserves vTPM and EFI state
-    - *Priority:* P0 [DP]
+    - *Priority:* P0 [TP]
     - *Check* — The guest reads its pre-move vTPM and EFI values.
   - *Test Scenario:* **TS-010**: [Tier 2] Verify native RWO storage migration reports the active target VMState PVC
-    - *Priority:* P0 [DP]
+    - *Priority:* P0 [TP]
     - *Check* — VM status names a new active PVC on the target class.
   - *Test Scenario:* **TS-011**: [Tier 2] Verify fresh VM start with the original VMState PVC inaccessible
-    - *Priority:* P1 [DP]
+    - *Priority:* P1 [TP]
     - *Check* — After migration and a full stop, the VM starts while the original VMState PVC is absent from the VM's namespace or its backing volume is disconnected and cannot be mounted. The VM still reports the same target PVC as active, and the guest reads the vTPM-protected data and EFI variable saved before migration.
   - *Test Scenario:* **TS-012**: [Tier 2] Verify failed native storage migration leaves source VMState usable
-    - *Priority:* P1 [DP]
+    - *Priority:* P1 [TP]
     - *Check* — Failure before the target becomes active leaves the original PVC active and the saved vTPM and EFI values readable.
   - *Test Scenario:* **TS-013**: [Tier 2] Verify live migration of source-only RWO VMState is rejected
-    - *Priority:* P1 [DP]
+    - *Priority:* P1 [TP]
     - *Check* — The request is rejected and VM status reports `LiveMigratable=False` with reason `VirtualMachineStateNotLiveMigratable` and a message requiring a claim template.
   - *Test Scenario:* **TS-014**: [Tier 2] Verify adding a VMState claim template enables live migration
-    - *Priority:* P1 [DP]
+    - *Priority:* P1 [TP]
     - *Check* — After adding the template and restarting the TS-013 VM, live migration succeeds and VM status reports the active VMState PVC on the target class.
 
 - **[CNV-98256](https://redhat.atlassian.net/browse/CNV-98256)** — As a cluster administrator, I want live storage migration to move a running Windows VM's guest disks and VMState to target storage.
-  - *Shared setup* — Use declarative RWO VMState with the claim template and storage migration plan in II.3.
+  - *Shared setup* — Use the live migration pair in II.3. Set the same target class in the VMState claim template and the guest disk migration plan.
   - *Test Scenario:* **TS-015**: [Tier 3] Verify Windows live storage migration preserves vTPM and EFI state
-    - *Priority:* P0 [DP]
+    - *Priority:* P0 [TP]
     - *Check* — Windows reads the vTPM-protected data and EFI variable saved before storage migration.
   - *Test Scenario:* **TS-016**: [Tier 3] Verify failed Windows live storage migration preserves original VMState
-    - *Priority:* P1 [DP]
+    - *Priority:* P1 [TP]
     - *Check* — If storage migration fails before the target VMState PVC becomes active, the original PVC stays active and Windows can read both saved values.
   - *Test Scenario:* **TS-017**: [Tier 3] [PARTIAL_COVERAGE] Verify Windows live storage migration moves guest disks and VMState
-    - *Priority:* P0 [DP]
-    - *Check* — All guest disk PVCs and the active VMState PVC in VM status use the target class. [CNV-83112 split-storage symptom](https://redhat.atlassian.net/browse/CNV-83112)
+    - *Priority:* P0 [TP]
+    - *Check* — All guest disk PVCs and the active VMState PVC in VM status use the target class.
   - *Test Scenario:* **TS-018**: [Tier 3] [PARTIAL_COVERAGE] Verify Windows stays running throughout live storage migration
-    - *Priority:* P0 [DP]
+    - *Priority:* P0 [TP]
     - *Check* — The guest never stops or restarts during storage migration, and its boot time is unchanged.
 
 - **[CNV-98256](https://redhat.atlassian.net/browse/CNV-98256)** — As a VM owner, I want to keep using saved vTPM and EFI state when a Windows VM adopts released state storage.
   - *Test Scenario:* **TS-019**: [Tier 3] Verify Windows reads adopted vTPM and EFI state after reboot
-    - *Priority:* P1 [DP]
+    - *Priority:* P1 [TP]
     - *Check* — After reboot, the adopter reads the previous VM's vTPM-protected data and EFI variable from the released PVC.
 
 - **[CNV-79312](https://redhat.atlassian.net/browse/CNV-79312)** — As a cluster administrator, I want to keep using VMs' saved vTPM and EFI state after a supported upgrade.
@@ -392,7 +388,7 @@ QE interprets the clone and migration requirements as preserving usable guest st
 
 - **[CNV-98256](https://redhat.atlassian.net/browse/CNV-98256)** — As a VM owner, I want Windows to start using its saved state on the target after live storage migration.
   - *Test Scenario:* **TS-024**: [Tier 3] Verify Windows starts from the migrated VMState PVC with the original PVC inaccessible
-    - *Priority:* P1 [DP]
+    - *Priority:* P1 [TP]
     - *Check* — After live storage migration and a full stop, the VM starts while the original VMState PVC is absent from the VM's namespace or its backing volume is disconnected and cannot be mounted. The VM still reports the same target PVC as active, and Windows reads the vTPM-protected data and EFI variable saved before storage migration.
 
 ---
