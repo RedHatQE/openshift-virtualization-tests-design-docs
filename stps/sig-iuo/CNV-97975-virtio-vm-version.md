@@ -160,16 +160,8 @@ This STP serves as the **overall roadmap for testing**, detailing the scope, app
 
 The following items are explicitly Out of Scope for this test cycle and represent intentional exclusions.
 
-- **In-guest driver update operations**
-  - *Rationale:* KubeVirt does not manage in-guest software; this feature is observability-only
-  - *PM/Lead Agreement:* Martin Tessun / @mtessun (Dec 2, 2026)
-
 - **UI banner/notification for outdated drivers**
   - *Rationale:* UI work tracked separately under CNV-92050 / CNV-84458; this STP covers observability backend only
-  - *PM/Lead Agreement:* Martin Tessun / @mtessun (Dec 2, 2026)
-
-- **Per-namespace or per-VM policy overrides for driver currency**
-  - *Rationale:* Deferred per VEP #385 design; currency is a driver property, not a VM property
   - *PM/Lead Agreement:* Martin Tessun / @mtessun (Dec 2, 2026)
 
 **Test Limitations**
