@@ -1,0 +1,32 @@
+# Context repositories for sig-infra.
+#
+# Read together with central `config/projects/cnv/repositories.yaml` (tests
+# suite and design-docs repository), root `.qualityflow/repositories.yaml`
+# (shared `additional_repos`: Python client libraries, `kubevirt`, and
+# `enhancements`), and this SIG's tier files under `.qualityflow/`. Only the
+# product code, tests or fixtures specific to sig-infra belong here.
+
+additional_repos:
+  - name: "ssp-operator"
+    org: "kubevirt"
+    full_name: "kubevirt/ssp-operator"
+    url: "https://github.com/kubevirt/ssp-operator"
+    default_branch: "main"
+    language: "go"
+    local_path_env: "SSP_OPERATOR_REPO_PATH"
+
+  - name: "common-instancetypes"
+    org: "kubevirt"
+    full_name: "kubevirt/common-instancetypes"
+    url: "https://github.com/kubevirt/common-instancetypes"
+    default_branch: "main"
+    language: "go"
+    local_path_env: "COMMON_INSTANCETYPES_REPO_PATH"
+
+  - name: "common-templates"
+    org: "kubevirt"
+    full_name: "kubevirt/common-templates"
+    url: "https://github.com/kubevirt/common-templates"
+    default_branch: "master"
+    language: "shell"
+    local_path_env: "COMMON_TEMPLATES_REPO_PATH"
