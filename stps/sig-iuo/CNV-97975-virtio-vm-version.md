@@ -84,6 +84,7 @@ technology, and testability before formal test planning.
     - Performance: `guest-get-devices` uses 30-minute cache TTL; minimal impact on stats poll
   - *Note any NFRs not covered and why:*
     - Usability: N/A — deferred to CNV-92050, which carries its own STP; this STP covers the observability backend only
+    - Documentation: Metric and alert documentation is owned by the doc team under CNV-97845 and CNV-97849; no QE documentation deliverables for this STP
     - Portability: N/A — feature is platform-independent
 
 #### **2. Known Limitations**
@@ -123,16 +124,16 @@ The following are confirmed product constraints accepted before testing begins.
 
 - [x] **API Extensions**
   - *List new or modified APIs:*
-    - New ConfigMap: `kubevirt-guest-device-drivers-config` (schema version: v1alpha2), managed by HCO
-    - Modified: HCO feature gates (`VMStatsCollector`) and observability controller deployment args
-  - *Testing impact:* Tests must validate ConfigMap-driven reference metric and HCO deployment configuration
+    - New user-facing ConfigMap: `kubevirt-guest-device-drivers-config` (schema version: v1alpha2), created and managed by the operator from the shipped `drivers.yaml`; cluster admins can inspect or override it
+    - New Prometheus metrics, recording rule, and alert (all user-facing observability artifacts)
+  - *Testing impact:* Tests must validate ConfigMap-driven reference metric population, metric label correctness, recording rule evaluation, and alert firing/resolution
 
 - [x] **Test Environment Needs**
   - *See environment requirements in Section II.3 and testing tools in Section II.3.1*
 
 - [x] **Topology Considerations**
-  - *Describe topology requirements:* Feature is cluster-scoped and topology-independent. Observability controller runs alongside KubeVirt in its namespace.
-  - *Impact on test design:* Standard cluster topology sufficient. No multi-cluster or special topology requirements.
+  - *Describe topology requirements:* Feature is cluster-scoped and topology-independent. Standard 3-master/3-worker bare-metal topology is sufficient.
+  - *Impact on test design:* No multi-cluster or special topology requirements. Windows VM images with QEMU guest agent must be reachable from the cluster.
 
 ### **II. Software Test Plan (STP)**
 
@@ -216,7 +217,7 @@ The following items are explicitly Out of Scope for this test cycle and represen
   - *Details:* Feature depends on VEP #143 VMStatsCollector (CNV-93708) being available by default. Must verify backward compatibility: existing VMStatsCollector behavior unaffected.
 
 - [x] **Upgrade Testing** — Validates upgrade paths
-  - *Details:* HCO activates the VMStatsCollector feature gate automatically on upgrade. VMs running during upgrade report no device data until live-migrated or restarted. Verify no regressions in existing metrics post-upgrade.
+  - *Details:* HCO activates the VMStatsCollector feature gate automatically on upgrade. VMs running during upgrade report no device data until live-migrated or restarted onto a new virt-launcher; device data appears after the first migration or restart. Existing metric regression coverage is provided by the Tier 1 Linux VM baseline scenario.
 
 - [x] **Dependencies** — Blocked by deliverables from other components/products
   - *Details:* Blocked on CNV-93708 (VMStatsCollector/VEP #143) being available by default. Four repos involved: kubevirt/kubevirt, kubevirt/kubevirt-observability-controller, kubevirt/monitoring, kubevirt/hyperconverged-cluster-operator.
@@ -289,9 +290,8 @@ The following conditions must be met before testing can begin:
 **Test Environment**
 
 - **Risk:** N/A — standard cluster topology sufficient. No special hardware requirements beyond Windows guest images.
-  - **Mitigation:** N/A
+  - **Mitigation:** No environment risk; standard 3-master/3-worker bare-metal cluster meets all requirements. Windows VM images are tracked under the Test Coverage risk.
   - *Missing resources or infrastructure:* None
-  - *Sign-off:* N/A
 
 **Untestable Aspects**
 
@@ -302,8 +302,8 @@ The following conditions must be met before testing can begin:
 
 **Resource Constraints**
 
-- **Risk:** N/A
-  - **Mitigation:** N/A
+- **Risk:** N/A — no specialized hardware, large clusters, or dedicated infrastructure required beyond standard CI resources.
+  - **Mitigation:** Standard CI cluster topology is sufficient; no additional resource procurement needed.
 
 **Dependencies**
 
