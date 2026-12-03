@@ -8,9 +8,9 @@
 - **Feature Tracking:** [VIRTSTRAT-658](https://redhat.atlassian.net/browse/VIRTSTRAT-658) — parent feature covering both the observability backend (CNV-97975, this STP's scope) and UI notifications (CNV-92050, out of scope here)
 - **Epic Tracking:** [CNV-97975](https://redhat.atlassian.net/browse/CNV-97975)
 - **Feature Maturity:**
-  - DP: N/A
+  - DP: 5.1 (CNV v5.1.0; `observeVMStat` feature gate is alpha/Developer Preview — must be explicitly enabled by the cluster admin)
   - TP: N/A
-  - GA: 5.1 (CNV v5.1.0, contingent on CNV-93708 graduating to default-enabled)
+  - GA: N/A
 - **QE Owner(s):** Alex Barker (@albarker-rh)
 - **Owning SIG:** sig-iuo (Install, Upgrade, Operators)
 - **Participating SIGs:** sig-compute
@@ -27,10 +27,10 @@ Cluster administrators can query per-device driver information for every Windows
 and identify which VMs are running drivers below the defined minimum build — without opening sessions to individual guest machines.
 An alert notifies VM owners when any device is running a driver build number below the organization's
 defined minimum. The minimum build numbers are configurable at runtime via a ConfigMap managed by HCO.
-CNV ships a default `drivers.yaml` downstream, so alerting is active out of the box for devices
-covered by that configuration.
+CNV ships a default `drivers.yaml` downstream so no manual ConfigMap creation is needed once the feature is enabled.
 
-This is a GA feature for CNV v5.1.0 (GA: Feb 25, 2027, Feature Freeze: Nov 30, 2026).
+This is a Developer Preview feature in CNV v5.1.0 (DP: Feb 25, 2027, Feature Freeze: Nov 30, 2026).
+Cluster admins must explicitly enable the `observeVMStat` alpha feature gate in the HyperConverged CR to activate driver metric collection.
 
 ---
 
@@ -47,7 +47,7 @@ technology, and testability before formal test planning.
     - An alert must fire when a Windows VM device has a VirtIO driver build number below the defined minimum
     - Driver minimum build numbers must be configurable at runtime via ConfigMap without rebuilding KubeVirt
     - Linux VMs must produce no device series and suffer no impact to other metrics
-    - The feature is active out of the box in CNV (HCO ships default `drivers.yaml`)
+    - The feature is active after enabling the `observeVMStat` alpha feature gate; HCO ships a default `drivers.yaml` so no manual ConfigMap creation is needed once the gate is enabled
 
 - [x] **Understand Value and Customer Use Cases**
   - *Describe the feature's value to customers:* Checking Windows VM driver versions currently
@@ -149,7 +149,7 @@ This STP serves as the **overall roadmap for testing**, detailing the scope, app
 - **[P0]** Verify ConfigMap `kubevirt-guest-device-drivers-config` correctly populates `kubevirt_guest_device_driver_minimum_build_number` reference metric
 - **[P0]** Verify recording rule `vmi:kubevirt_vmi_guest_device_driver_build_number:max` correctly identifies (VMI, device) pairs with build numbers below the minimum
 - **[P1]** Verify `kubevirt_guest_device_driver_config_invalid` gauge is set to 1 when ConfigMap has unrecognized schema version, and previous valid mapping is retained
-- **[P1]** Verify driver monitoring capabilities are enabled automatically after installation
+- **[P1]** Verify driver monitoring capabilities are active after enabling the `observeVMStat` developer preview feature gate
 - **[P1]** Verify alert fires with the default `drivers.yaml` shipped by CNV when a device's build number is below the shipped minimum
 - **[P1]** Verify alert does not fire for devices not covered by the ConfigMap mapping
 - **[P1]** Verify alert does not fire when a device's driver build number equals or exceeds the ConfigMap-defined minimum
@@ -357,16 +357,16 @@ The following conditions must be met before testing can begin:
   - *Test Scenario:* [Tier 1] Verify the `OutdatedGuestDeviceDrivers` alert includes a valid runbook URL pointing to the merged runbook in kubevirt/monitoring
   - *Priority:* P1
 
-- **[CNV-97975](https://redhat.atlassian.net/browse/CNV-97975)** — As a cluster admin, I want driver alerting active out of the box after installing CNV without manual configuration
-  - *Test Scenario:* [Tier 2] Verify end-to-end that after CNV installation: HCO creates the `kubevirt-guest-device-drivers-config` ConfigMap from the shipped `drivers.yaml`, the observability controller populates `kubevirt_guest_device_driver_minimum_build_number` with entries matching the shipped configuration, and the recording rule `vmi:kubevirt_vmi_guest_device_driver_build_number:max` and alert `OutdatedGuestDeviceDrivers` are registered in Prometheus — completing the full install-to-monitor workflow without manual ConfigMap creation
+- **[CNV-97975](https://redhat.atlassian.net/browse/CNV-97975)** — As a cluster admin, I want the full driver alerting stack to be active after enabling the developer preview feature gate, without additional manual configuration
+  - *Test Scenario:* [Tier 2] Verify end-to-end that after enabling the `observeVMStat` alpha feature gate: HCO creates the `kubevirt-guest-device-drivers-config` ConfigMap from the shipped `drivers.yaml`, the observability controller populates `kubevirt_guest_device_driver_minimum_build_number` with entries matching the shipped configuration, and the recording rule `vmi:kubevirt_vmi_guest_device_driver_build_number:max` and alert `OutdatedGuestDeviceDrivers` are registered in Prometheus — no manual ConfigMap creation required
   - *Priority:* P1
 
 - **[CNV-95504](https://redhat.atlassian.net/browse/CNV-95504)** — As a cluster admin, I want to see the VirtIO driver version per device for each Windows VM via a Prometheus metric
   - *Test Scenario:* [Tier 3] Verify `kubevirt_vmi_guest_device_driver_build_number` metric is emitted for each VirtIO device on a running Windows VM with guest agent, with correct labels (driver_name, driver_version, device_id, guest_os_version_id) and value (build number from driver version)
   - *Priority:* P0
 
-- **[CNV-97833](https://redhat.atlassian.net/browse/CNV-97833)** — As a VM owner, I want outdated driver alerting to work out of the box without additional configuration
-  - *Test Scenario:* [Tier 3] Verify `OutdatedGuestDeviceDrivers` alert fires using the default `drivers.yaml` shipped by CNV when a Windows VM device's build number is below the shipped minimum, without manual ConfigMap creation
+- **[CNV-97833](https://redhat.atlassian.net/browse/CNV-97833)** — As a VM owner, I want outdated driver alerting to work with the default CNV configuration after the feature gate is enabled, without additional manual setup
+  - *Test Scenario:* [Tier 3] Verify `OutdatedGuestDeviceDrivers` alert fires using the default `drivers.yaml` shipped by CNV when a Windows VM device's build number is below the shipped minimum, without manual ConfigMap creation (gate enablement assumed)
   - *Priority:* P1
 
 - **[CNV-97833](https://redhat.atlassian.net/browse/CNV-97833)** — As a VM owner, I want to receive an alert when any of my VMs have outdated VirtIO drivers
