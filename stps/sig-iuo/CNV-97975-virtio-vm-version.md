@@ -8,9 +8,9 @@
 - **Feature Tracking:** [VIRTSTRAT-658](https://redhat.atlassian.net/browse/VIRTSTRAT-658) — parent feature covering both the observability backend (CNV-97975, this STP's scope) and UI notifications (CNV-92050, out of scope here)
 - **Epic Tracking:** [CNV-97975](https://redhat.atlassian.net/browse/CNV-97975)
 - **Feature Maturity:**
-  - DP: 5.1 (CNV v5.1.0; `observeVMStat` feature gate is alpha/Developer Preview — must be explicitly enabled by the cluster admin)
+  - DP: N/A
   - TP: N/A
-  - GA: N/A
+  - GA: 5.1 (CNV v5.1.0; cluster admins activate driver metric collection by enabling the `vmStatsCollector` feature gate in the HyperConverged CR — the underlying KubeVirt gate is alpha but this is accepted for GA)
 - **QE Owner(s):** Alex Barker (@albarker-rh)
 - **Owning SIG:** sig-iuo (Install, Upgrade, Operators)
 - **Participating SIGs:** sig-compute
@@ -29,8 +29,8 @@ An alert notifies VM owners when any device is running a driver build number bel
 defined minimum. The minimum build numbers are configurable at runtime via a ConfigMap managed by HCO.
 CNV ships a default `drivers.yaml` downstream so no manual ConfigMap creation is needed once the feature is enabled.
 
-This is a Developer Preview feature in CNV v5.1.0 (DP: Feb 25, 2027, Feature Freeze: Nov 30, 2026).
-Cluster admins must explicitly enable the `observeVMStat` alpha feature gate in the HyperConverged CR to activate driver metric collection.
+This is a GA feature in CNV v5.1.0 (GA: Feb 25, 2027, Feature Freeze: Nov 30, 2026).
+Cluster admins activate driver metric collection by enabling the `vmStatsCollector` feature gate in the HyperConverged CR.
 
 ---
 
@@ -47,7 +47,7 @@ technology, and testability before formal test planning.
     - An alert must fire when a Windows VM device has a VirtIO driver build number below the defined minimum
     - Driver minimum build numbers must be configurable at runtime via ConfigMap without rebuilding KubeVirt
     - Linux VMs must produce no device series and suffer no impact to other metrics
-    - The feature is active after enabling the `observeVMStat` alpha feature gate; HCO ships a default `drivers.yaml` so no manual ConfigMap creation is needed once the gate is enabled
+    - The feature is active after enabling the `vmStatsCollector` feature gate; HCO ships a default `drivers.yaml` so no manual ConfigMap creation is needed once the gate is enabled
 
 - [x] **Understand Value and Customer Use Cases**
   - *Describe the feature's value to customers:* Checking Windows VM driver versions currently
@@ -149,7 +149,7 @@ This STP serves as the **overall roadmap for testing**, detailing the scope, app
 - **[P0]** Verify ConfigMap `kubevirt-guest-device-drivers-config` correctly populates `kubevirt_guest_device_driver_minimum_build_number` reference metric
 - **[P0]** Verify recording rule `vmi:kubevirt_vmi_guest_device_driver_build_number:max` correctly identifies (VMI, device) pairs with build numbers below the minimum
 - **[P1]** Verify `kubevirt_guest_device_driver_config_invalid` gauge is set to 1 when ConfigMap has unrecognized schema version, and previous valid mapping is retained
-- **[P1]** Verify driver monitoring capabilities are active after enabling the `observeVMStat` developer preview feature gate
+- **[P1]** Verify driver monitoring capabilities are active after enabling the `vmStatsCollector` feature gate
 - **[P1]** Verify alert fires with the default `drivers.yaml` shipped by CNV when a device's build number is below the shipped minimum
 - **[P1]** Verify alert does not fire for devices not covered by the ConfigMap mapping
 - **[P1]** Verify alert does not fire when a device's driver build number equals or exceeds the ConfigMap-defined minimum
@@ -267,9 +267,9 @@ The following conditions must be met before testing can begin:
 
 **Timeline/Schedule**
 
-- **Risk:** Feature depends on CNV-93708 (VMStatsCollector/VEP #143) being available by default. If not ready by Feature Freeze (Nov 30, 2026), observability controller cannot collect device data.
-  - **Mitigation:** CNV-97975 status is GREEN per latest update (Nov 16, 2026) — work is on track. Monitor CNV-93708 dependency closely.
-  - *Estimated impact on schedule:* Could delay all end-to-end testing if VMStatsCollector is not available
+- **Risk:** Feature depends on CNV-93708 (VMStatsCollector/VEP #143) being available by default.
+  - **Mitigation:** CNV-93708 delivered by Feature Freeze (Nov 30, 2026) — dependency resolved.
+  - *Estimated impact on schedule:* None — dependency delivered on time
   - *Sign-off:* [Name/Date — confirms awareness and acceptance of this risk]
 
 **Test Coverage**
@@ -307,8 +307,8 @@ The following conditions must be met before testing can begin:
 **Scale**
 
 - **Risk:** Series cardinality has not been validated at fleet scale.
-  - **Mitigation:** VEP #385 bounds cardinality at ~6-10 series per Windows VM; zero for Linux VMs. At 100 Windows VMs this equates to 600–1,000 series — well within typical Prometheus limits. Scale testing is deferred for the initial GA release based on this analysis.
-  - *Estimated impact on schedule:* None for initial release; can be revisited if fleet deployments report cardinality issues
+  - **Mitigation:** VEP #385 bounds cardinality at ~6-10 series per Windows VM; zero for Linux VMs. At 100 Windows VMs this equates to 600–1,000 series — well within typical Prometheus limits. Scale testing is not planned for this release based on this cardinality analysis.
+  - *Estimated impact on schedule:* None; can be revisited in a future release if fleet deployments report cardinality issues
   - *Sign-off:* [Name/Date — confirms awareness and acceptance of this risk]
 
 **Other**
@@ -357,8 +357,8 @@ The following conditions must be met before testing can begin:
   - *Test Scenario:* [Tier 1] Verify the `OutdatedGuestDeviceDrivers` alert includes a valid runbook URL pointing to the merged runbook in kubevirt/monitoring
   - *Priority:* P1
 
-- **[CNV-97975](https://redhat.atlassian.net/browse/CNV-97975)** — As a cluster admin, I want the full driver alerting stack to be active after enabling the developer preview feature gate, without additional manual configuration
-  - *Test Scenario:* [Tier 2] Verify end-to-end that after enabling the `observeVMStat` alpha feature gate: HCO creates the `kubevirt-guest-device-drivers-config` ConfigMap from the shipped `drivers.yaml`, the observability controller populates `kubevirt_guest_device_driver_minimum_build_number` with entries matching the shipped configuration, and the recording rule `vmi:kubevirt_vmi_guest_device_driver_build_number:max` and alert `OutdatedGuestDeviceDrivers` are registered in Prometheus — no manual ConfigMap creation required
+- **[CNV-97975](https://redhat.atlassian.net/browse/CNV-97975)** — As a cluster admin, I want the full driver alerting stack to be active after enabling the feature gate, without additional manual configuration
+  - *Test Scenario:* [Tier 2] Verify end-to-end that after enabling the `vmStatsCollector` feature gate: HCO creates the `kubevirt-guest-device-drivers-config` ConfigMap from the shipped `drivers.yaml`, the observability controller populates `kubevirt_guest_device_driver_minimum_build_number` with entries matching the shipped configuration, and the recording rule `vmi:kubevirt_vmi_guest_device_driver_build_number:max` and alert `OutdatedGuestDeviceDrivers` are registered in Prometheus — no manual ConfigMap creation required
   - *Priority:* P1
 
 - **[CNV-95504](https://redhat.atlassian.net/browse/CNV-95504)** — As a cluster admin, I want to see the VirtIO driver version per device for each Windows VM via a Prometheus metric
