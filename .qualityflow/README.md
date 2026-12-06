@@ -1,9 +1,9 @@
 # CNV QualityFlow configuration
 
 The QualityFlow configuration for the STP and STD work, kept next to the STPs it applies to.
-QualityFlow reads a `.qualityflow/` directory from the root of each repo checkout and from the
-directories above whatever it is working on, so a file here applies to the `stps/` tree and a file
-under `stps/sig-<sig>/.qualityflow/` applies only to that SIG's plans. Rules and precedence are
+When working on a file, QualityFlow walks up from that file's directory to the repo root and loads
+every `.qualityflow/` directory it finds along the way, so files here apply to the whole `stps/`
+tree and files under `stps/sig-<sig>/.qualityflow/` apply only to that SIG's plans. Rules and precedence are
 documented upstream in [Repo config layers](https://github.com/redhat-community-ai-tools/qualityflow/blob/main/config/README.md#repo-config-layers-qualityflow).
 
 The QualityFlow deployment keeps the central project configuration in its own `config/projects/cnv/`
