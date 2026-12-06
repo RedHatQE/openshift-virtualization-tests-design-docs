@@ -108,11 +108,13 @@ how to run a review is restated here, because a second copy is a second thing to
 - [ ] Customer use cases are in user story format ("As a [role], I want to [action]")
 - [ ] Acceptance criteria are individual list items — each is a specific, verifiable pass/fail condition
 - [ ] Acceptance criteria describe observable user outcomes, not internal system behavior
-- [ ] For features claiming seamless or non-disruptive behavior, acceptance criteria must include
-  at least one condition that can *only* pass if disruption never occurred. A criterion that checks
-  end-state alone (e.g., "X is present after the operation") is insufficient — it would also pass
-  after a disruptive stop-and-restart cycle. The criterion must be one that *would fail* if a
-  disrupt-then-restore sequence happened instead of the claimed seamless path.
+- [ ] For features claiming seamless or non-disruptive behavior — unless the claim is documented in
+  Out of Scope with Rationale and Quality Owner or Product Manager sign-off, or covered by named
+  existing coverage elsewhere — acceptance criteria must include at least one condition that can
+  *only* pass if disruption never occurred. A criterion that checks end-state alone (e.g., "X is
+  present after the operation") is insufficient — it would also pass after a disruptive
+  stop-and-restart cycle. The criterion must be one that *would fail* if a disrupt-then-restore
+  sequence happened instead of the claimed seamless path.
 - [ ] NFRs explicitly address every NFR the template lists, including monitoring and observability, Usability,
   Downtime, Connectivity and Portability
 - [ ] NFRs not covered have justification
@@ -127,8 +129,10 @@ how to run a review is restated here, because a second copy is a second thing to
 
 **Common rejection reasons:**
 - Acceptance criteria say "feature works" instead of specifying HOW we know it works
-- Acceptance criteria for seamless/non-disruptive features only verify end-state — a disrupt-then-restore
-  sequence would produce the same passing result
+- Acceptance criteria for an in-scope seamless/non-disruptive claim only verify end-state (not
+  documented in Out of Scope with Rationale and Quality Owner or Product Manager sign-off, and not
+  covered by named existing coverage elsewhere) — a disrupt-then-restore sequence would produce the
+  same passing result
 - Requirements repeat the feature overview instead of listing actual D/S Jira requirements
 - NFRs section says "N/A" without explaining why each NFR category doesn't apply
 - Scalability NFR dismissed as "no new requirements" when the feature depends on a mechanism with
