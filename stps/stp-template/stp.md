@@ -263,11 +263,10 @@ Acceptance Criteria / NFRs.
     in Test Strategy (II.2) instead of repeating it in Section III — never mark existing coverage as
     Out of Scope. If a regression Testing Goal is included here, name the existing SIG test suite
     and refer to Test Strategy (II.2) rather than Section III.
-  - **Genuinely untested:** record it in **Out of Scope** (QE decision, with Quality Owner or
-    Product Manager sign-off) or **Test Limitations** (constraint imposed on QE, with sign-off) —
-    unless it is also an Acceptance Criterion, which cannot be moved to Out of Scope or Test
-    Limitations and must be tested (either via a Section III scenario or named existing regression
-    coverage in Test Strategy (II.2)).
+  - **Genuinely untested:** record it in **Out of Scope** (with Quality Owner or Product Manager
+    sign-off) — unless it is also an Acceptance Criterion, which cannot be moved to Out of Scope and
+    must be tested (either via a Section III scenario or named existing regression coverage in Test
+    Strategy (II.2)).
 
 Define each goal tied back to Section I requirements so it is:
 - **Specific**: Clearly state what capability or property is verified (not "test the feature" but
