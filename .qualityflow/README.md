@@ -15,8 +15,8 @@ Layers here deep-merge over that central configuration when the resolver runs.
 | Path | What it configures |
 |---|---|
 | `.qualityflow/project.yaml` | Identity marker (`version: 1`, `project_id: "cnv"`), feature toggles (including `test_strategy: "tier"`), and the STP header |
-| `.qualityflow/repositories.yaml` | Shared read-only `additional_repos`: the Python client libraries, `kubevirt`, and `kubevirt/enhancements` |
-| `.qualityflow/components.yaml` | Component (team directory) to test package, and the reverse path-to-feature map |
+| `.qualityflow/repositories.yaml` | Shared read-only `additional_repos`: the Python client libraries, `kubevirt`, `kubevirt/enhancements`, and `kubev2v/forklift` |
+| `.qualityflow/components.yaml` | Component (owning team) to test package and features, and the reverse path-to-feature map |
 | `.qualityflow/environment.yaml` | The platform the tests run against |
 | `.qualityflow/tier1.yaml` | Shared Tier 1 (Functional, Go/Ginkgo) tier definition with `enabled: false` (STP label only; no stub/test generation) |
 | `.qualityflow/tier2.yaml` | Shared Tier 2 (End-to-End, Python/pytest) tier definition with `enabled: true` |
@@ -28,8 +28,8 @@ Layers here deep-merge over that central configuration when the resolver runs.
 A repository is declared once its tests, or the product code a failure points at, need to be read.
 QualityFlow's central `config/projects/cnv/repositories.yaml` declares the QE test suite
 (`primary_repo`), this repository (`design_docs_repo`), `repo_files`, and `config_sources`.
-This root layer adds the shared Python client libraries, `kubevirt`, and `enhancements` via
-`additional_repos`, and each SIG layer adds the product repositories specific to its tier files.
+This root layer adds the shared Python client libraries, `kubevirt`, `enhancements`, and `forklift`
+via `additional_repos`, and each SIG layer adds the product repositories specific to its tier files.
 
 The variable named by `local_path_env` is how a checkout is found. Only `regression-analyzer` falls
 back to probing common directories (e.g. `~/src/<repo>`, `~/projects/<repo>`), checking each
@@ -70,6 +70,7 @@ OPENSHIFT_PYTHON_UTILITIES_REPO_PATH=
 PYTHON_RRMNGMNT_REPO_PATH=
 KUBEVIRT_REPO_PATH=
 KUBEVIRT_ENHANCEMENTS_REPO_PATH=
+FORKLIFT_REPO_PATH=
 
 # Per-SIG context repositories - sig-infra
 SSP_OPERATOR_REPO_PATH=
@@ -90,17 +91,17 @@ CDI_REPO_PATH=
 KUBEVIRT_VELERO_PLUGIN_REPO_PATH=
 OADP_OPERATOR_REPO_PATH=
 VM_FILE_RESTORE_OPERATOR_REPO_PATH=
+KUBEVIRT_MIGRATION_OPERATOR_REPO_PATH=
+KUBEVIRT_MIGRATION_CONTROLLER_REPO_PATH=
+HOSTPATH_PROVISIONER_OPERATOR_REPO_PATH=
+HOSTPATH_PROVISIONER_REPO_PATH=
 
 # sig-virt
-KUBEVIRT_MIGRATION_OPERATOR_REPO_PATH=
 NODE_HEALTHCHECK_OPERATOR_REPO_PATH=
 KUBEVIRT_PLUGIN_REPO_PATH=
 
 # Credentials - deliberately empty and never committed.
 GITHUB_PERSONAL_ACCESS_TOKEN=
-
-# Root layer, commented out there until a layer references it.
-# FORKLIFT_REPO_PATH=
 ```
 
 ## What a `.qualityflow/` may carry
@@ -124,10 +125,10 @@ tests land or where credentials are sent.
   `test_strategy: "tier"` CNV-wide (replacing `auto`).
 - Central `config/projects/cnv/repositories.yaml` must allowlist the non-central GitHub orgs used
   across `additional_repos` in `config_sources.layer_repo_orgs`:
-  `k8snetworkplumbingwg`, `kubevirt` (already implicitly allowed if central `repositories.yaml`
-  declares `kubevirt/kubevirt`), `kubevirt-ui`, `medik8s`, `nmstate`, `openshift`,
-  `openshift-virtualization`, and `rhevm-qe-automation` (`RedHatQE` is already allowed via central
-  `primary_repo` and `design_docs_repo`). Jira prefixes such as `VIRTSTRAT` remain managed centrally
-  in `config/projects/cnv/jira.yaml`.
+  `k8snetworkplumbingwg`, `kubev2v`, `kubevirt` (already implicitly allowed if central
+  `repositories.yaml` declares `kubevirt/kubevirt`), `kubevirt-ui`, `medik8s`, `nmstate`,
+  `openshift`, `openshift-virtualization`, and `rhevm-qe-automation` (`RedHatQE` is already allowed
+  via central `primary_repo` and `design_docs_repo`). Jira prefixes such as `VIRTSTRAT` remain
+  managed centrally in `config/projects/cnv/jira.yaml`.
 - A ticket overlay `paths:` entry only supplies a local checkout path for a single run; it does not
   configure `config_sources`.
