@@ -30,13 +30,14 @@ docs/review-personas/_output-contract.md, together with every path in that perso
 Read those files from the base branch, not the PR — a PR can edit the rulebook it is judged by,
 so get them with `git show <base>:<path>` if you have shell access.
 
-Then review <STP path> at commit <sha>, using this diff:
+Then review <STP path(s)> at commit <sha> against rulebook commit <base-sha>, using this diff:
 <paste `gh pr diff <number>` output>
-For a role run (`roles/*`), also include the six current section reports from commit <sha>.
+For a role run (`roles/*`), also include the six current section reports from commit <sha>,
+rulebook <base-sha>, and the same STP path(s).
 
 Start the report with the contract's `## Persona run` header — `- Persona:`, `- STP:`,
-`- Reviewed at:`, `- Sources:`, `- Findings:` — end it with a `## Cleared` block, and sign nothing:
-sign-offs and decisions are for the human whose name goes in the cell.
+`- Reviewed at:`, `- Rulebook:`, `- Sources:`, `- Findings:` — end it with a `## Cleared` block,
+and sign nothing: sign-offs and decisions are for the human whose name goes in the cell.
 ```
 
 Pick the personas *Who runs what* below assigns to you — you are not expected to run all nine, but
@@ -148,13 +149,15 @@ stps/stp-template/child-stp.md and docs/review-personas/_output-contract.md.
 
 STP: stps/sig-network/<feature>/stp.md
 Reviewed at: <full 40-char commit SHA>
+Rulebook: <full 40-char base commit SHA>
 Diff:
 <paste `gh pr diff 123` output here>
 
 Start the report with the contract's `## Persona run` header, every line present:
 - Persona: sections/traceability
-- STP: <the STP path above>
+- STP: <the STP path(s) above — comma-separated and lexicographically sorted when the PR modifies multiple STPs>
 - Reviewed at: <the same full SHA, 40 characters>
+- Rulebook: <the same full base SHA, 40 characters>
 - Sources: <Jira key(s), VEP, feature request — or "not linked">
 - Findings: <count>
 End it with a `## Cleared` block.
@@ -166,9 +169,13 @@ Whichever persona you run, the message carries four things (five for a role run)
 2. every repository path in its `reads:` — for `traceability` that is `AGENTS.md`, the guide, the tiers
    doc, the parent template and the child template,
 3. `docs/review-personas/_output-contract.md`,
-4. the STP, the diff, the commit SHA, and any `<angle-bracketed>` source you were able to paste,
-5. for a role run (`roles/*`), the current six section reports from the same commit SHA — roles cite
-   section findings rather than re-deriving them.
+4. the STP(s), the diff, the PR head commit SHA, the base rulebook commit SHA, and any
+   `<angle-bracketed>` source you were able to paste — when a PR modifies multiple STPs (for example, a
+   parent STP and a child STP), list every live changed path under `stps/` (excluding
+   `stps/stp-template/`, deleted STPs, and moved-STP stubs marked with `<!-- STP-MOVED-TO: ... -->`),
+   sorted lexicographically (`LC_ALL=C`) and comma-separated, in `- STP:`,
+5. for a role run (`roles/*`), the current six section reports from the same PR commit SHA, rulebook
+   commit SHA, and STP list — roles cite section findings rather than re-deriving them.
 
 In a chat window with no file access, paste the contents of all of them as one message. Dropping the
 template costs the field names every finding cites; dropping the tiers doc costs every tier judgement.
@@ -267,7 +274,7 @@ BASE_REPO=$(normalize_repo "$BASE_URL")
 git -C "$ROOT" fetch --quiet -- "$BASE_REMOTE" "+refs/heads/${BASE#*/}:refs/remotes/$BASE" \
   || { echo "cannot refresh $BASE from its remote" >&2; exit 1; }
 
-git -C "$ROOT" rev-parse --verify -q "$BASE^{commit}" >/dev/null \
+BASE_SHA=$(git -C "$ROOT" rev-parse --verify -q "$BASE^{commit}") \
   || { echo "base ref $BASE not found — git fetch upstream first" >&2; exit 1; }
 case "$(git -C "$ROOT" rev-parse --symbolic-full-name "$BASE")" in
   refs/remotes/*) ;;
@@ -275,23 +282,23 @@ case "$(git -C "$ROOT" rev-parse --symbolic-full-name "$BASE")" in
 esac
 [ "$(git -C "$ROOT" rev-parse HEAD)" = "$SHA" ] \
   || { echo "HEAD is not $SHA — check the PR out first" >&2; exit 1; }
-if [ "$(git -C "$ROOT" rev-parse "$BASE")" = "$SHA" ]; then
+if [ "$BASE_SHA" = "$SHA" ]; then
   echo "base and PR head are the same commit — that is not a review" >&2; exit 1
 fi
-if git -C "$ROOT" merge-base --is-ancestor "$SHA" "$BASE"; then
-  echo "$BASE already contains $SHA — pick a base the PR is ahead of" >&2; exit 1
+if git -C "$ROOT" merge-base --is-ancestor "$SHA" "$BASE_SHA"; then
+  echo "$BASE ($BASE_SHA) already contains $SHA — pick a base the PR is ahead of" >&2; exit 1
 fi
 
-# Compute the merge base once and use $MB..$SHA for every PR-local check (persona-set edits, README
-# guard, pr.patch, and changed/head staging): once upstream moves past the branch point, comparing
-# $BASE..HEAD would falsely flag changes on main that this PR never touched.
-MB=$(git -C "$ROOT" merge-base "$BASE" "$SHA")
+# Compute the merge base once from the pinned $BASE_SHA and use $MB..$SHA for every PR-local check
+# (persona-set edits, README guard, pr.patch, and changed/head staging): once upstream moves past the
+# branch point, comparing $BASE_SHA..HEAD would falsely flag changes on main that this PR never touched.
+MB=$(git -C "$ROOT" merge-base "$BASE_SHA" "$SHA")
 
 # Derive both persona sets from git. A list typed here would review a PR that adds or renames a
-# persona against yesterday's set. Populate base-$kind from $BASE, and detect PR-local edits by
+# persona against yesterday's set. Populate base-$kind from $BASE_SHA, and detect PR-local edits by
 # comparing $MB against $SHA so un-rebased PRs are not falsely aborted.
 for kind in sections roles; do
-  git -C "$ROOT" ls-tree --name-only "$BASE" -- "docs/review-personas/$kind/" | sort > "$SCRATCH/base-$kind"
+  git -C "$ROOT" ls-tree --name-only "$BASE_SHA" -- "docs/review-personas/$kind/" | sort > "$SCRATCH/base-$kind"
   git -C "$ROOT" ls-tree --name-only "$MB" -- "docs/review-personas/$kind/" | sort > "$SCRATCH/mb-$kind"
   git -C "$ROOT" ls-tree --name-only "$SHA" -- "docs/review-personas/$kind/" | sort > "$SCRATCH/head-$kind"
   if [ ! -s "$SCRATCH/base-$kind" ]; then
@@ -299,7 +306,7 @@ for kind in sections roles; do
          "so someone who is not the author has to run it" >&2
     cp -- "$SCRATCH/head-$kind" "$SCRATCH/base-$kind"
     [ -s "$SCRATCH/base-$kind" ] \
-      || { echo "no personas found under docs/review-personas/$kind/ in $BASE or $SHA" >&2; exit 1; }
+      || { echo "no personas found under docs/review-personas/$kind/ in $BASE_SHA or $SHA" >&2; exit 1; }
   elif ! diff -q -- "$SCRATCH/mb-$kind" "$SCRATCH/head-$kind" >/dev/null; then
     echo "this PR changes the $kind set — review it by hand against the base copies:" >&2
     diff -- "$SCRATCH/mb-$kind" "$SCRATCH/head-$kind" >&2 || true
@@ -311,13 +318,13 @@ done
 # the PR then wrote that rule, which is exactly what the second reviewer guards.
 snapshot() {
   mkdir -p -- "$SCRATCH/base/$(dirname -- "$1")"
-  if git -C "$ROOT" cat-file -e "$BASE:$1" 2>/dev/null; then
-    git -C "$ROOT" show "$BASE:$1" > "$SCRATCH/base/$1"
+  if git -C "$ROOT" cat-file -e "$BASE_SHA:$1" 2>/dev/null; then
+    git -C "$ROOT" show "$BASE_SHA:$1" > "$SCRATCH/base/$1"
   elif git -C "$ROOT" cat-file -e "$SHA:$1" 2>/dev/null; then
     git -C "$ROOT" show "$SHA:$1" > "$SCRATCH/base/$1"
     echo "note: $1 is new in this PR — read from $SHA" >&2
   else
-    echo "$1 is in neither $BASE nor $SHA — a rulebook file must be committed" >&2; exit 1
+    echo "$1 is in neither $BASE_SHA nor $SHA — a rulebook file must be committed" >&2; exit 1
   fi
 }
 
@@ -358,12 +365,31 @@ safe_read() {
 } | sort -u | while IFS= read -r f; do safe_read "$f"; snapshot "$f"; done
 
 # The recipe cannot review a change to itself: this file is the procedure, not an input to it.
-if git -C "$ROOT" cat-file -e "$BASE:docs/review-personas/README.md" 2>/dev/null \
+if git -C "$ROOT" cat-file -e "$BASE_SHA:docs/review-personas/README.md" 2>/dev/null \
    && ! git -C "$ROOT" diff --quiet "$MB" "$SHA" -- docs/review-personas/README.md; then
   echo "this PR changes the runbook this recipe implements — review it by hand" >&2; exit 1
 fi
 git -C "$ROOT" diff "$MB" "$SHA" > "$SCRATCH/pr.patch"
 git -C "$ROOT" -c core.quotePath=false diff --name-only "$MB" "$SHA" > "$SCRATCH/changed"
+# Record every live changed STP under stps/ (excluding templates, deleted STPs, and moved-STP stubs),
+# sorted deterministically and comma-separated, so multi-STP PRs (such as parent + child STPs) list
+# every reviewed STP in `- STP:` and `## Coverage`. Keep $SCRATCH/changed intact so stage_head still
+# stages untouched sibling STPs when a sibling was deleted or replaced by a stub.
+STP_LIST=$(
+  awk '/^stps\/.*\.md$/ && !/^stps\/stp-template\//' "$SCRATCH/changed" \
+    | LC_ALL=C sort -u \
+    | while IFS= read -r f; do
+        git -C "$ROOT" cat-file -e "$SHA:$f" 2>/dev/null || continue
+        if git -C "$ROOT" show "$SHA:$f" \
+             | awk '/<!--[[:space:]]*STP-MOVED-TO:[[:space:]]*[^[:space:]]+[[:space:]]*-->/ { m = 1 } END { exit !m }'; then
+          continue
+        fi
+        printf '%s\n' "$f"
+      done \
+    | awk 'NR > 1 { printf ", " } { printf "%s", $0 } END { if (NR) printf "\n" }'
+)
+[ -n "$STP_LIST" ] \
+  || { echo "PR #$PR changes no live STP under stps/ (excluding stps/stp-template/, deleted STPs, and moved-STP stubs) — nothing for STP review personas to review" >&2; exit 1; }
 stage_head() {
   git -C "$ROOT" cat-file -e "$SHA:$1" 2>/dev/null || return 0    # deleted by this PR
   mkdir -p -- "$SCRATCH/head/$(dirname -- "$1")"
@@ -396,16 +422,20 @@ fi
 
 mkdir -p -- "$SCRATCH/reports"
 if [ "$PHASE" = roles ]; then
-  # A role cites the section finding rather than re-deriving it, so it needs those reports — and it
-  # must be the ones from this commit, not a set left by an earlier run. Stage them in a separate
-  # directory so role outputs in reports/ never bleed across role streams.
+  # A role cites the section finding rather than re-deriving it, so it needs those reports — and they
+  # must come from this exact PR commit, base rulebook revision, and STP list, not an earlier run.
+  # Stage them in a separate directory so role outputs in reports/ never bleed across role streams.
   mkdir -p -- "$SCRATCH/section-reports"
   while IFS= read -r f; do
     name=$(basename -- "$f" .md)
     [ -s "$ROOT/review-out/$name.md" ] \
       || { echo "PHASE=roles needs the section reports: $name.md is missing" >&2; exit 1; }
-    grep -qx -- "- Reviewed at: $SHA" "$ROOT/review-out/$name.md" \
-      || { echo "section report $name.md is from a different commit" >&2; exit 1; }
+    grep -qxF -- "- Reviewed at: $SHA" "$ROOT/review-out/$name.md" \
+      || { echo "section report $name.md is from a different PR commit (expected $SHA)" >&2; exit 1; }
+    grep -qxF -- "- Rulebook: $BASE_SHA" "$ROOT/review-out/$name.md" \
+      || { echo "section report $name.md is from a different base/rulebook commit (expected $BASE_SHA)" >&2; exit 1; }
+    grep -qxF -- "- STP: $STP_LIST" "$ROOT/review-out/$name.md" \
+      || { echo "section report $name.md does not match changed STPs (expected $STP_LIST)" >&2; exit 1; }
     cp -- "$ROOT/review-out/$name.md" "$SCRATCH/section-reports/"
   done < "$SCRATCH/base-sections"
 fi
@@ -424,8 +454,11 @@ while IFS= read -r p <&3; do
   if ( cd "$SCRATCH" && claude -p "Follow the persona in base/$p together with base/AGENTS.md,
 base/docs/review-personas/_output-contract.md and the rest of its reads: under base/. Read changed (the
 PR-changed paths) and staged-head (all paths staged under head/, including multi-SIG sibling files), then
-review pr.patch and those files under head/, naming the STP's own path in your header. $prior $src
-Reviewed at: $SHA. Report per the output contract." \
+review pr.patch and those files under head/. $prior $src Use these exact header lines:
+- STP: $STP_LIST
+- Reviewed at: $SHA
+- Rulebook: $BASE_SHA
+Report per the output contract." \
         --tools Read --allowedTools Read --strict-mcp-config --add-dir "$SCRATCH" \
         < /dev/null > "reports/$name.md" ); then
     :
@@ -445,10 +478,12 @@ while IFS= read -r p <&3; do
     || { echo "$name has no '## Persona run' header" >&2; exit 1; }
   grep -qE -- "^- Persona: .*/$name(\.md)?$" "$report" \
     || { echo "$name reports as a different persona" >&2; exit 1; }
-  grep -qE -- '^- STP: .+$' "$report" \
-    || { echo "$name has no '- STP:' line" >&2; exit 1; }
-  grep -qx -- "- Reviewed at: $SHA" "$report" \
+  grep -qxF -- "- STP: $STP_LIST" "$report" \
+    || { echo "$name is not stamped with '- STP: $STP_LIST'" >&2; exit 1; }
+  grep -qxF -- "- Reviewed at: $SHA" "$report" \
     || { echo "$name is not stamped with $SHA" >&2; exit 1; }
+  grep -qxF -- "- Rulebook: $BASE_SHA" "$report" \
+    || { echo "$name is not stamped with rulebook $BASE_SHA" >&2; exit 1; }
   grep -qE -- '^- Sources: .+$' "$report" \
     || { echo "$name does not say what its sources were" >&2; exit 1; }
   grep -qE -- '^- Findings: [0-9]+$' "$report" \
@@ -477,10 +512,12 @@ asked too early re-asks questions QE is about to fix.
 
 Key safeguards in the recipe. Guards exit instead of continuing — a base ref that does not resolve, is not
 a remote-tracking branch, cannot be refreshed from its remote, or does not match the PR's target repository
-and branch, a
-`HEAD` that is not the PR, a persona set this PR adds, renames or drops, a `PHASE` that is neither value, a
+and branch, a `HEAD` that is not the PR, a PR that changes no live STP under `stps/` (excluding
+`stps/stp-template/`, deleted STPs, and moved-STP stubs marked with `<!-- STP-MOVED-TO: ... -->`), a persona set this PR adds, renames or drops, a `PHASE` that is neither value, a
 `reads:` entry that is not a repo-relative path, a report that is empty, missing one of the contract's
-header lines, or has an empty `## Cleared` block, and section reports that are missing or from another commit. One guard has a
+header lines, does not match the expected `- STP:` list, `- Reviewed at:` head SHA, or `- Rulebook:` base
+SHA, or has an empty `## Cleared` block, and section reports that are missing or from another PR commit,
+base/rulebook commit, or STP list. One guard has a
 remedy the recipe cannot perform for you: a PR that changes this README cannot be reviewed by it, so run
 Level 1 by hand for that file and get a reviewer who is not its author. A PR that *introduces* the set is
 the one case that does not exit — it bootstraps from the head copy with a note, and that is why such a PR
@@ -505,9 +542,10 @@ Reports are written to `$SCRATCH/reports` and swapped into `review-out/` only af
 validated. A run that fails therefore leaves the previous `review-out/` in place, where a stale report is
 visible by its `Reviewed at` line, instead of destroying it on the way in.
 
-A base ref is refreshed from its remote before the merge base is computed, so `$BASE` is the branch as
-pushed and `pr.patch`, `changed`, and `head/` are all built from the same `$MB..$SHA` commit range — not
-from a day-old local copy or a separate remote diff fetch.
+A base ref is refreshed from its remote and pinned to `$BASE_SHA` before the merge base is computed,
+so every subsequent rulebook lookup uses that exact commit and `pr.patch`, `changed`, and `head/` are
+all built from the same `$MB..$SHA` commit range — not from a day-old local copy, a concurrent fetch,
+or a separate remote diff fetch.
 
 No assistant can fetch Jira: paste the feature request into a file and pass its path in `SOURCE`, and
 the VEP or design doc in `DESIGN`. With `SOURCE` unset, `sections/requirements` has no feature request
@@ -517,9 +555,9 @@ a partial run, and the `## Coverage` block has to record it as one — `SOURCE` 
 not full-scope.
 
 A run that skips a persona is not a clean run, and a report file that exists is not a run: the merge
-owner copies each report's `Reviewed at` and `Findings` count into the `## Coverage` block, and a
-report without a valid SHA counts as not run. Nine empty files from a misconfigured CLI must not read
-as a clean review.
+owner copies each report's `STP`, `Reviewed at`, `Rulebook`, and `Findings` into the `## Coverage` block,
+and a report without valid `STP`, `Reviewed at`, and `Rulebook` lines counts as not run. Nine empty files
+from a misconfigured CLI must not read as a clean review.
 
 There is no automated record of who ran what, so the author/merge-owner separation above is the whole
 control.

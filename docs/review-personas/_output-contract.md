@@ -11,6 +11,7 @@ Each persona starts its own report with this block:
 - Persona: sections/traceability
 - STP: stps/sig-network/<feature>/stp.md
 - Reviewed at: <full 40-char commit SHA>
+- Rulebook: <full 40-char base commit SHA>
 - Sources: <Jira key(s), VEP, feature request — or "not linked">
 - Findings: <count>
 ```
@@ -19,16 +20,30 @@ Each persona starts its own report with this block:
 stem. Copy the block above exactly: a trailing comment inside it, however helpful, breaks the Level 2
 recipe's exact-match validation of these lines.
 
-`Reviewed at` must be the **full 40-character commit SHA**, not an abbreviation and not "the working
-tree". Supply it when you invoke the persona, because a review against a stale head is worthless and the
-persona cannot discover it reliably on its own. A 7-character SHA is a different string to the recipe's
-`grep -qx` and counts as not stamped.
+When a PR modifies a single STP, `STP:` names that path (`stps/<sig>/<file>.md` or
+`stps/<sig>/<feature>/stp.md`). When a PR modifies multiple STPs (for example, a parent STP and a child
+STP in the same PR), `STP:` lists every live changed STP path under `stps/` — excluding
+`stps/stp-template/`, deleted STPs, and moved-STP redirect stubs (`<!-- STP-MOVED-TO: ... -->`) —
+sorted lexicographically (`LC_ALL=C`) and comma-separated
+(`stps/sig-network/<feature>/network.md, stps/sig-network/<feature>/stp.md`), so `## Coverage` explicitly
+records every changed STP reviewed by each persona. Deleted STPs and moved-STP stubs
+(`<!-- STP-MOVED-TO: ... -->`) are excluded from `- STP:`.
+
+Both `Reviewed at` and `Rulebook` must be **full 40-character commit SHAs**, not abbreviations and not
+"the working tree". `Reviewed at` is the PR head commit SHA; `Rulebook` is the resolved commit SHA of the
+base branch used to read the rulebook (`git rev-parse --verify "$BASE^{commit}"`), binding section
+reports to the exact rulebook revision so role runs never mix section reports from an older rulebook with
+roles from a newer one. Supply both when you invoke the persona, because a review against a stale head or
+stale rulebook is worthless and the persona cannot discover them reliably on its own. A 7-character SHA
+is a different string to the recipe's `grep -qxF` and counts as not stamped.
 
 Coverage is not part of a persona's own header — no persona knows which others ran. The merge owner
 records it once, for the whole review, by copying each report's own header into it:
 
 ```text
 ## Coverage
+- STP: stps/sig-network/<feature>/network.md, stps/sig-network/<feature>/stp.md
+- Rulebook: 9d8c7b6a5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b
 - Ran: sections/requirements @ 4f2a1c9e8b3d5a6c7e0f1a2b3c4d5e6f7a8b9c0d, 4 findings · sections/traceability @ 4f2a1c9e8b3d5a6c7e0f1a2b3c4d5e6f7a8b9c0d, 9 findings
 - Partial: sections/requirements — no feature request supplied; roles/feature-owner — no design doc
 - Not run: sections/constraints — the persona errored and wrote no report
@@ -37,8 +52,10 @@ records it once, for the whole review, by copying each report's own header into 
 ```
 
 A partial run is not a clean run, and only that block can say so. A report file is not a run: a report
-without a valid `Reviewed at` counts as not run, and a persona that wrote an empty file counts as
-having errored. The merge owner is not the author — a gate the gated party writes is not a gate.
+without valid `STP`, `Reviewed at`, and `Rulebook` lines counts as not run, and a persona that wrote an
+empty file counts as having errored. Copying `STP` and `Rulebook` into `## Coverage` records every
+changed STP reviewed and the exact rulebook revision each persona applied. The merge owner is not the
+author — a gate the gated party writes is not a gate.
 
 ## Severity
 
