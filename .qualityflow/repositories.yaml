@@ -6,9 +6,10 @@
 #
 # The root layer carries the Python client libraries every tier's tests build on
 # (read when a generated test needs to know which wrapper class or helper already
-# exists), plus `kubevirt` and `kubevirt/enhancements` (VEPs describe feature
-# design behind any repository under the kubevirt org). Each SIG's own product
-# context repositories live in `stps/sig-<sig>/.qualityflow/repositories.yaml`.
+# exists), plus `kubevirt`, `kubevirt/enhancements` (VEPs describe feature
+# design behind any repository under the kubevirt org), and `kubev2v/forklift`
+# (shared across SIGs). Each SIG's own product context repositories live in
+# `stps/sig-<sig>/.qualityflow/repositories.yaml`.
 #
 # Each entry's `local_path_env` names the environment variable pointing to its
 # local checkout. Only `regression-analyzer` falls back to probing common
@@ -56,13 +57,11 @@ additional_repos:
     language: "markdown"
     local_path_env: "KUBEVIRT_ENHANCEMENTS_REPO_PATH"
 
-# Context repos that belong to no single SIG stay here, commented out, until a
-# layer references them.
-#
-# - name: "forklift"
-#   org: "kubev2v"
-#   full_name: "kubev2v/forklift"
-#   url: "https://github.com/kubev2v/forklift"
-#   default_branch: "main"
-#   language: "go"
-#   local_path_env: "FORKLIFT_REPO_PATH"
+  # Cross-Cluster and Cross-Namespace VM Live Migration (shared across SIGs).
+  - name: "forklift"
+    org: "kubev2v"
+    full_name: "kubev2v/forklift"
+    url: "https://github.com/kubev2v/forklift"
+    default_branch: "main"
+    language: "go"
+    local_path_env: "FORKLIFT_REPO_PATH"

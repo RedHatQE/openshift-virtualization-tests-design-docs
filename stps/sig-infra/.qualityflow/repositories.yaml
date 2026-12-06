@@ -2,9 +2,10 @@
 #
 # Read together with central `config/projects/cnv/repositories.yaml` (tests
 # suite and design-docs repository), root `.qualityflow/repositories.yaml`
-# (shared `additional_repos`: Python client libraries, `kubevirt`, and
-# `enhancements`), and this SIG's tier files under `.qualityflow/`. Only the
-# product code, tests or fixtures specific to sig-infra belong here.
+# (shared `additional_repos`: Python client libraries, `kubevirt`,
+# `enhancements`, and `forklift`), and this SIG's tier files under
+# `.qualityflow/`. Only the product code, tests or fixtures specific to
+# sig-infra belong here.
 
 additional_repos:
   - name: "ssp-operator"
