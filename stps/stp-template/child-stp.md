@@ -4,11 +4,11 @@
 
 - **Keep the structure fixed:** fill in the existing sections, checklist items, metadata fields, and
   Section III keys as shown. Do not add, rename, reorder, or delete fields.
-- **Allowed omissions:** only `Document Conventions` (when no SIG-specific terms apply) and, in a
-  no-risk category, the category-specific field (where present — `Other` has none) and `Sign-off`
-  line may be omitted. A no-risk category keeps every category heading and both its `Risk`
-  (`None — [reason]`) and `Mitigation` (`Not applicable — [same reason]`) lines. Unused
-  `[P0]`/`[P1]`/`[P2]` placeholder goal lines may also be dropped.
+- **Allowed omissions:** `Document Conventions` (when no SIG-specific terms apply), risk categories
+  with no SIG-specific risk — collapsing Section II.5 to `"None beyond the parent STP"` when
+  no SIG-specific risks apply — and unused `[P0]`/`[P1]`/`[P2]` placeholder goal lines. Whenever a
+  SIG-specific risk is listed, keep its exact standard category heading and all fields (`Risk`,
+  `Mitigation`, its category-specific supplemental field where present, and `Sign-off`).
 - **Repeating lines is allowed:** add as many content lines as needed (requirements, acceptance
   criteria, NFRs, feature or test limitations, out-of-scope items, challenges, APIs, topology items,
   goals, environment requirements, entry criteria, risk entries, scenarios, or terms).
@@ -24,9 +24,10 @@
 
 ### **Metadata & Tracking**
 
+- **Parent STP:** [Parent STP](./stp.md)
 - **Feature Tracking:** [Link to the relevant feature in Jira]
 - **Epic Tracking:** [Link to the SIG-specific tracking Jira Epic, or "Same as parent"]
-- **QE Owner(s):** [Name (@github-handle, email)]
+- **QE Owner(s):** [Name(s)]
 - **SIG:** [sig-xyz — the SIG this child STP covers]
 
 **Document Conventions**
@@ -61,7 +62,7 @@ Feature-wide requirements, acceptance criteria, and NFRs are defined in the pare
 - [ ] **Review Requirements**
   <!-- List the requirements this SIG owns, or "None — all requirements are in the parent STP".
   A requirement states a behavior and the condition it must hold under, so a test can pass or fail
-  on it. Repeat the line per requirement — content lines, not new fields. -->
+  on it. Repeat the line per requirement. -->
   - [SIG-specific requirement, or "None — all requirements are in the parent STP"]
 
 - [ ] **Testability**
@@ -78,9 +79,8 @@ Feature-wide requirements, acceptance criteria, and NFRs are defined in the pare
 
 - [ ] **Non-Functional Requirements (NFRs)**
   <!-- Only list NFRs specific to this SIG's scope. Repeat the nested bullet under either label as
-  needed — these are the template's own nested lines, not new fields. If all NFRs are covered by the
-  parent STP, state that under the first label and write "N/A — all NFRs are covered by the parent
-  STP" under the second. -->
+  needed. If all NFRs are covered by the parent STP, state that under the first label and write
+  "N/A — all NFRs are covered by the parent STP" under the second. -->
   - *SIG-specific NFRs:*
     - [SIG-specific NFR and its target, or "None — all NFRs are covered by the parent STP"]
   - *NFRs not covered or N/A:*
@@ -89,9 +89,10 @@ Feature-wide requirements, acceptance criteria, and NFRs are defined in the pare
 #### **2. Feature Limitations**
 
 <!-- List only SIG-specific limitations. Feature-wide limitations belong in the parent STP.
-If none, state "None — reviewed and confirmed with [Name]" and keep the `*Sign-off:*` line. -->
+If none, state "None — reviewed and confirmed that no SIG-specific feature limitations apply" and
+keep the `*Sign-off:*` line. -->
 
-- **[SIG-specific limitation, or "None — reviewed and confirmed with [Name]"]**
+- **[SIG-specific limitation, or "None — reviewed and confirmed that no SIG-specific feature limitations apply"]**
   - *Sign-off:* [Name]
 
 #### **3. Technology and Design Review**
@@ -129,31 +130,33 @@ If none, state "None — reviewed and confirmed with [Name]" and keep the `*Sign
 **Testing Goals**
 
 <!-- List only this SIG's testing goals. Feature-wide goals belong in the parent STP.
-Order by priority: P0 first, then P1, then P2. Priorities refer to GA. As in the parent STP, an
-optional phase tag (e.g. `[P0][TP]`) marks goals that must also pass at an intermediate phase;
-phase names come from the parent STP.
+Testing Goals are **higher-level testing objectives** (prioritized coverage of Section I.1
+Acceptance Criteria): they state *what* capability or property is verified and its priority, without
+duplicating Section III's concrete test scenarios or repeating numeric thresholds already specified
+in Section I.1 Acceptance Criteria / NFRs.
 
+- List one goal per bullet, ordered **P0 first, then P1, then P2**. Priorities refer to GA; omit
+  priority levels that do not apply. As in the parent STP, an optional phase tag (e.g.
+  `**[P0][TP]**`) marks goals that must also pass at an intermediate phase; phase names come from
+  the parent STP.
 - For each **P0 functional goal**, handle its negative/failure path using one of three mutually
   exclusive cases:
   - **New test:** pair the P0 functional goal with a negative/failure-path goal and a matching
     Section III scenario.
-  - **Already covered by an existing regression suite:** keep the negative `[P0]` Testing Goal here,
-    clearly labeled as regression coverage, naming that existing SIG suite and referring to
-    **Regression Testing** in Test Strategy (II.2) (where the suite is listed) instead of repeating
-    the regression scenario in Section III — never mark existing coverage as Out of Scope.
+  - **Already covered by an existing regression suite:** pair the P0 functional goal with a `[P0]`
+    negative/failure-path Testing Goal written in plain prose (no extra bracket tag such as
+    `[Regression]` or bold `Regression:` prefix) naming the existing SIG test suite and referring to
+    **Regression Testing** in Test Strategy (II.2) instead of repeating it in Section III — never
+    mark existing coverage as Out of Scope.
   - **Genuinely untested:** record it in **Out of Scope** (with Quality Owner or Product Manager
     sign-off; "considered" alone is insufficient) — unless it is also an Acceptance Criterion, which
     cannot be moved to Out of Scope and must be tested (either via a Section III scenario or named
-    existing regression coverage in Test Strategy (II.2)).
-- The `[P0]`/`[P1]`/`[P2]` lines below are repeatable goal examples: keep only the priority levels
-  that apply (omit `[P0]`, `[P1]`, or `[P2]` if this SIG has none; for a P0 functional goal, omit
-  its negative `[P0]` line only if it is recorded in Out of Scope with Quality Owner or Product
-  Manager sign-off). -->
+    existing regression coverage in Test Strategy (II.2)). -->
 
-- **[P0]** [SIG-specific testing goal]
-- **[P0]** [SIG-specific negative or failure-path testing goal]
-- **[P1]** [SIG-specific testing goal]
-- **[P2]** [SIG-specific testing goal]
+- **[P0]** [SIG-specific functional testing objective covering Section I.1 criteria; add a phase tag such as `[P0][TP]` only if needed]
+- **[P0]** [SIG-specific negative / failure-path objective for the P0 functional goal above — expected error or recovery behavior]
+- **[P1]** [SIG-specific high-priority functional, non-functional, or integration testing objective covering Section I.1 criteria]
+- **[P2]** [SIG-specific nice-to-have testing objective covering lower-priority Section I.1 criteria]
 
 **Out of Scope (Testing Scope Exclusions)**
 
@@ -251,68 +254,69 @@ required lane/tool or `N/A — [reason]`. -->
 
 #### **4. Entry Criteria**
 
-<!-- Covered by the parent STP. Add SIG-specific entry criteria below — repeating the line for each
-one is content, not a new field. If none apply, write "None — covered by the parent STP". A child STP
-carries no completion status here — list SIG-specific prerequisites only (overall entry-criteria
-tracking lives in the parent STP). -->
+<!-- Covered by the parent STP. List SIG-specific entry criteria below, or write "None — covered by
+the parent STP" if none apply. Mark [x] when complete (including when answered "None — covered by
+the parent STP"); leave [ ] while a SIG-specific prerequisite is still pending. -->
 
-- [SIG-specific entry criterion, or "None — covered by the parent STP"]
+- [ ] [SIG-specific entry criterion, or "None — covered by the parent STP"]
 
 #### **5. Risks**
 
 Feature-wide risks are stated in the parent STP ([Risks](./stp.md#5-risks)) and are not repeated here.
 
-<!-- List only risks specific to this SIG, grouped under the same categories as the parent.
-Keep every category below — the field names are the ones the parent template defines.
+<!-- List only risks specific to this SIG, grouped under the parent's standard categories
+(`Timeline/Schedule`, `Test Coverage`, `Test Environment`, `Untestable Aspects`,
+`Resource Constraints`, `Dependencies`, `Other`).
 A risk is an uncertainty: something that might happen and could block testing. A constraint that is
 already true is a Test Limitation, and a testing decision already taken is Out of Scope; neither
 belongs here.
 
-No SIG-specific risk in a category: write `None — [reason]` in `Risk` and `Not applicable — [same
-reason]` in `Mitigation`, and drop the category-specific field (where present — Other has none) and
-the `Sign-off` line. The reason is this SIG's own, e.g. "None — schedule is fully governed by the
-parent STP milestone with no SIG-specific gating"; "None — no SIG-specific risk" is not a reason.
-When the SIG has no specific risk anywhere, each category still gives its own reason. -->
+- **Omit categories with no SIG-specific risk.** When this SIG has no specific risks at all, omit
+  all 7 category blocks below and write `None beyond the parent STP`.
+- **When a SIG-specific risk is present:** use the exact standard category heading(s) below and keep
+  all required fields (`Risk`, `Mitigation`, the category-specific supplemental field where present,
+  and `Sign-off`) without inventing custom category names or field keys. Repeat the entry for each
+  risk inside a category. -->
 
 **Timeline/Schedule**
 
-- **Risk:** [What might delay this SIG's testing, or "None — reason"]
-  - **Mitigation:** [Mitigation plan, or "Not applicable — same reason"]
+- **Risk:** [What might delay this SIG's testing]
+  - **Mitigation:** [Mitigation plan]
   - *Estimated impact on schedule:* [Delay or schedule impact]
   - *Sign-off:* [Name]
 
 **Test Coverage**
 
-- **Risk:** [Which areas might end up under-tested, or "None — reason"]
-  - **Mitigation:** [Mitigation plan, or "Not applicable — same reason"]
+- **Risk:** [Which areas might end up under-tested]
+  - **Mitigation:** [Mitigation plan]
   - *Areas with reduced coverage:* [Affected areas]
   - *Sign-off:* [Name]
 
 **Test Environment**
 
-- **Risk:** [What environment resource might be unavailable, or "None — reason"]
-  - **Mitigation:** [Mitigation plan, or "Not applicable — same reason"]
+- **Risk:** [What environment resource might be unavailable]
+  - **Mitigation:** [Mitigation plan]
   - *Missing resources or infrastructure:* [What is unavailable]
   - *Sign-off:* [Name]
 
 **Untestable Aspects**
 
-- **Risk:** [What this SIG might not be able to verify, or "None — reason"]
-  - **Mitigation:** [Alternative validation, or "Not applicable — same reason"]
+- **Risk:** [What this SIG might not be able to verify]
+  - **Mitigation:** [Alternative validation]
   - *Alternative validation approach:* [Fallback validation]
   - *Sign-off:* [Name]
 
 **Resource Constraints**
 
-- **Risk:** [What capacity might fall short, or "None — reason"]
-  - **Mitigation:** [Prioritization plan, or "Not applicable — same reason"]
+- **Risk:** [What capacity might fall short]
+  - **Mitigation:** [Prioritization plan]
   - *Current capacity gaps:* [Staffing or skill gaps]
   - *Sign-off:* [Name]
 
 **Dependencies**
 
-- **Risk:** [Which external dependency might slip or change, or "None — reason"]
-  - **Mitigation:** [Coordination plan, or "Not applicable — same reason"]
+- **Risk:** [Which external dependency might slip or change]
+  - **Mitigation:** [Coordination plan]
   - *Dependent teams or components:* [External dependencies]
   - *Sign-off:* [Name]
 
@@ -320,23 +324,29 @@ When the SIG has no specific risk anywhere, each category still gives its own re
 
 <!-- An uncertainty that does not fit the six categories above. -->
 
-- **Risk:** [Other uncertainty for this SIG, or "None — reason"]
-  - **Mitigation:** [Plan, or "Not applicable — same reason"]
+- **Risk:** [Other uncertainty for this SIG]
+  - **Mitigation:** [Plan]
   - *Sign-off:* [Name]
 
 ---
 
 ### **III. Test Scenarios & Traceability**
 
-<!-- List only this SIG's NEW test scenarios. Each scenario must trace to a Jira requirement.
-Every non-regression Testing Goal above has a matching scenario here. Every SIG-specific Acceptance Criterion is
-covered by a scenario here, or by named existing regression coverage in Test Strategy (II.2). Regression tests are
-documented in Test Strategy (II.2), not in this section. The entry shape is the parent's: the tier is inline in
-`Test Scenario`; how Tier 1 / Tier 2 / Tier 3 are defined is in `docs/testing-tiers.md`. -->
+<!-- List only this SIG's NEW test scenarios (regression tests belong in Test Strategy II.2).
+Each scenario must trace to a Jira requirement.
+
+- **User story:** use a concrete customer role (e.g., VM owner, cluster admin — never a generic
+  "user") and state the outcome, as in the parent STP.
+- **Tier:** inline as `[Tier N]`; see `docs/testing-tiers.md` for Tier 1 / Tier 2 / Tier 3 definitions.
+- **Traceability:** every non-regression Testing Goal above has a matching scenario here (regression
+  goals refer to Test Strategy (II.2)); every SIG-specific Acceptance Criterion (I.1) is covered here
+  or by named existing regression coverage in Test Strategy (II.2).
+- **Brackets:** `[Jira-ID]`, `[Tier N]`, and optional phase tags (e.g., `P0 [TP]`) keep their
+  brackets; drop brackets from all other placeholders. -->
 
 - **[Jira-ID]** — As a [role], I want [action], so that [benefit]
   - *Test Scenario:* [Tier N] [Description, with an observable pass criterion]
-  - *Priority:* [P0/P1/P2, with an optional phase tag as in the parent STP]
+  - *Priority:* [P0/P1/P2; add phase tag such as P0 [TP] only if needed]
 
 ---
 
