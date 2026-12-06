@@ -137,17 +137,18 @@ phase names come from the parent STP.
   exclusive cases:
   - **New test:** pair the P0 functional goal with a negative/failure-path goal and a matching
     Section III scenario.
-  - **Already covered by an existing regression suite:** name the suite under **Regression Testing**
-    in Test Strategy (II.2) instead of repeating it in Section III — never mark existing coverage as
-    Out of Scope. If a regression Testing Goal is included here, name the existing SIG test suite
-    and refer to Test Strategy (II.2) rather than Section III.
+  - **Already covered by an existing regression suite:** keep the negative `[P0]` Testing Goal here,
+    clearly labeled as regression coverage, naming that existing SIG suite and referring to
+    **Regression Testing** in Test Strategy (II.2) (where the suite is listed) instead of repeating
+    the regression scenario in Section III — never mark existing coverage as Out of Scope.
   - **Genuinely untested:** record it in **Out of Scope** (with Quality Owner or Product Manager
     sign-off; "considered" alone is insufficient) — unless it is also an Acceptance Criterion, which
     cannot be moved to Out of Scope and must be tested (either via a Section III scenario or named
     existing regression coverage in Test Strategy (II.2)).
 - The `[P0]`/`[P1]`/`[P2]` lines below are repeatable goal examples: keep only the priority levels
-  that apply (omit `[P1]` or `[P2]` if this SIG has none, and omit a negative `[P0]` line if it is
-  documented only under Regression Testing in Test Strategy (II.2) or recorded in Out of Scope). -->
+  that apply (omit `[P0]`, `[P1]`, or `[P2]` if this SIG has none; for a P0 functional goal, omit
+  its negative `[P0]` line only if it is recorded in Out of Scope with Quality Owner or Product
+  Manager sign-off). -->
 
 - **[P0]** [SIG-specific testing goal]
 - **[P0]** [SIG-specific negative or failure-path testing goal]
@@ -252,7 +253,8 @@ required lane/tool or `N/A — [reason]`. -->
 
 <!-- Covered by the parent STP. Add SIG-specific entry criteria below — repeating the line for each
 one is content, not a new field. If none apply, write "None — covered by the parent STP". A child STP
-carries no completion status here: the parent tracks it. -->
+carries no completion status here — list SIG-specific prerequisites only (overall entry-criteria
+tracking lives in the parent STP). -->
 
 - [SIG-specific entry criterion, or "None — covered by the parent STP"]
 
