@@ -1,6 +1,9 @@
 # Tier 3 for sig-virt.
 description: >-
-  VM scopes outside standard CI: Windows guests, NUMA and hugepages, OOM
-  and descheduler behaviour, long upgrade paths.
+  High-cost VM scopes run in dedicated cycles outside standard CI: Windows
+  guest suites with extended runtime or heavy image/resource cost, NUMA and
+  hugepages scenarios requiring specialized host setup, OOM and descheduler
+  stress or soak runs, and long multi-hop upgrade paths. Ordinary single-VM
+  Windows migration or memory hotplug workflows stay Tier 2.
 reference_tests:
   - "https://github.com/RedHatQE/openshift-virtualization-tests/blob/main/tests/virt/node/general/test_oom.py"
