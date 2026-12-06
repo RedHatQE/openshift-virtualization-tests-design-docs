@@ -8,7 +8,7 @@
 version: 1
 project_id: "cnv"
 
-description: "Container-Native Virtualization QE test planning"
+description: "OpenShift Virtualization QE test planning"
 
 feature_toggles:
   test_strategy: "tier"    # Tier 1 is Go/Ginkgo and disabled for generation in tier1.yaml; Tier 2 and Tier 3 generate Python/pytest
