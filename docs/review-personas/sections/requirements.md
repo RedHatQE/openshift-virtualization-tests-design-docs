@@ -78,10 +78,11 @@ You do not review tests, risks, environment, wording, or formatting. Other perso
   the mechanism
 - Never says why a customer wants this. A reader learns what it does, not why it matters
 - Contains a claim — "isolated", "secure", "seamless", "non-disruptive", "safe multi-tenant" — with
-  no matching acceptance criterion, nothing in Out of Scope carrying a Rationale and a Quality Owner or
-  Product Manager sign-off, and no reference to coverage that already exists elsewhere. Any one of the
-  three settles it; `AGENTS.md` names all three, and the claim is a finding only when all three are
-  missing
+  no matching acceptance criterion in `I.1`, unless the claim is documented in Out of Scope (with
+  Rationale and Quality Owner or Product Manager sign-off) or covered by named existing coverage
+  elsewhere (for seamless or non-disruptive claims kept in scope, see the `I.1` check below).
+  Scenario-level mapping belongs to [`traceability`](./traceability.md) and Out of Scope sign-off
+  validation belongs to [`constraints`](./constraints.md)
 - A multi-phase feature whose scope does not state how the test scope relates to its DP/TP phases. The
   tag itself is optional — the template adds it only where a goal or scenario must also pass at an
   intermediate phase — so never require one
@@ -97,11 +98,15 @@ You do not review tests, risks, environment, wording, or formatting. Other perso
 - A criterion that can only be checked by inspecting internal state, or whose pass/fail you cannot
   state at all. Whether the test would actually catch the defect is the [`quality-owner`](../roles/quality-owner.md)
   role; you judge only whether a user could see the result
-- An in-scope seamless or non-disruptive claim whose criteria check only the end state — a
-  stop-and-restart would pass the same test. When the claim is not accounted for by an Out of Scope
-  entry with Rationale and Quality Owner or Product Manager sign-off (or by a reference to existing
-  coverage elsewhere), Section `I.1` must include an acceptance criterion that fails if disruption
-  occurs
+- A seamless or non-disruptive claim in the Feature Overview whose criteria check only the end
+  state — a stop-and-restart would pass the same test. Whenever a seamless or non-disruptive claim is
+  kept in scope (not waived in Out of Scope with Rationale and Quality Owner or Product Manager
+  sign-off — including when covered by named existing regression coverage in Test Strategy `II.2`),
+  Section `I.1` requires at least one acceptance criterion that would fail if disruption occurred;
+  end-state alone is insufficient. Out of Scope is excluded from forcing an `I.1` criterion because,
+  per `stps/stp-template/stp.md` and `AGENTS.md` Section `III`, every Section `I.1` acceptance
+  criterion must be covered by a Section `III` scenario or named existing regression coverage in `II.2`
+  and cannot be left untested in Out of Scope
 - Use cases not in "As a [role], I want to [action]" form
 - A checklist item left `[ ]` while its content is filled in, or `[x]` with no content
 
