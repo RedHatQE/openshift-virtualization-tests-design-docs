@@ -1,8 +1,8 @@
 # Tier 2 for sig-infra.
 description: >-
-  Boot sources working together end to end: a golden image consumed through a
-  common template into an instance type, cross-namespace golden-image and
-  boot-source multi-feature workflows, and upgrades that keep existing
+  Boot sources working together end to end: a golden image combined with a
+  common template or instance type to boot a VM, cross-namespace golden-image
+  and boot-source multi-feature workflows, and upgrades that keep existing
   sources bootable. Single-feature template, image, instance-type, or
   cross-namespace template consumption checks stay Tier 1.
 reference_tests:
