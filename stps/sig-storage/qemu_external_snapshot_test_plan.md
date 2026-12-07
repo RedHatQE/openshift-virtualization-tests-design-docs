@@ -333,7 +333,7 @@ None identified from the supplied lab information; environment readiness must be
     - *Priority:* P1
 
 - **[CNV-102556]** — As a VM administrator, I want snapshot deletion and cleanup to preserve guest data during retries
-  - *Test Scenario:* **TS-14**: [Tier 2] Verify in-progress deletion preserves writes and completes safe cleanup
+  - *Test Scenario:* **TS-14**: [Tier 2] Delete an External snapshot while capture is in progress and temporary storage is in use. Verify that the snapshot is removed, the VM stays running, acknowledged guest writes remain readable, and temporary storage is released after cleanup.
     - *Priority:* P1
   - *Test Scenario:* **TS-15**: [Tier 2] Verify interrupted cleanup retains recoverable data until retry succeeds
     - *Priority:* P1
