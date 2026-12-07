@@ -295,8 +295,12 @@ None identified from the supplied lab information; environment readiness must be
 - **[CNV-97387]** — As a VM owner, I want to capture disk snapshots while my VM runs
   - *Test Scenario:* **TS-01**: [Tier 1] Verify an External snapshot on OCS Block (RWX) reaches Ready while the Linux VM remains running
     - *Priority:* P0
+
+- **[CNV-102556]** — As a cluster administrator, I want External snapshot requests rejected when External mode is unavailable
   - *Test Scenario:* **TS-02**: [Tier 1] On OCS or HPP, verify an External request is rejected because External mode is unavailable and the guest is unchanged
     - *Priority:* P1
+
+- **[CNV-97387]** — As a VM owner, I want a descriptive error when I request an unsupported snapshot mode
   - *Test Scenario:* **TS-03**: [Tier 1] On OCS or HPP, verify an unsupported snapshot mode is rejected with a descriptive error
     - *Priority:* P1
 
@@ -327,6 +331,8 @@ None identified from the supplied lab information; environment readiness must be
 - **[CNV-97387]** — As an administrator, I want snapshot deletion to preserve current guest data
   - *Test Scenario:* **TS-13**: [Tier 2] Verify completed snapshot deletion preserves subsequent guest writes
     - *Priority:* P1
+
+- **[CNV-102556]** — As a VM administrator, I want snapshot deletion and cleanup to preserve guest data during retries
   - *Test Scenario:* **TS-14**: [Tier 2] Verify in-progress deletion preserves writes and completes safe cleanup
     - *Priority:* P1
   - *Test Scenario:* **TS-15**: [Tier 2] Verify interrupted cleanup retains recoverable data until retry succeeds
@@ -337,10 +343,12 @@ None identified from the supplied lab information; environment readiness must be
     - *Priority:* P1
   - *Test Scenario:* **TS-17**: [Tier 1] On OCS or HPP, verify an invalid temporary capacity is rejected with a capacity validation error
     - *Priority:* P1
+
+- **[CNV-102556]** — As a VM owner, I want the snapshot to report failure and preserve acknowledged writes when temporary storage is exhausted
   - *Test Scenario:* **TS-18**: [Tier 2] Verify the snapshot reports failure when temporary storage is exhausted and that recovery preserves acknowledged writes and releases temporary storage
     - *Priority:* P1
 
-- **[CNV-97387]** — As a VM owner, I want interrupted capture to preserve acknowledged disk writes
+- **[CNV-102556]** — As a VM owner, I want recovery from interrupted capture or cleanup to preserve acknowledged disk writes
   - *Test Scenario:* **TS-19**: [Tier 2] Verify restart during capture preserves acknowledged post-capture writes
     - *Priority:* P1
   - *Test Scenario:* **TS-20**: [Tier 2] Verify restart during cleanup preserves all acknowledged disk writes
@@ -374,6 +382,8 @@ None identified from the supplied lab information; environment readiness must be
     - *Priority:* P1
   - *Test Scenario:* **TS-31**: [Tier 2] Verify capture includes persistent, snapshot-capable hotplugged disks and restores their captured data
     - *Priority:* P1
+
+- **[CNV-102556]** — As a VM owner, I want acknowledged writes preserved when I stop or delete a VM during capture or when capture finishes under sustained writes
   - *Test Scenario:* **TS-32**: [Tier 2] Verify stopping the VM during capture preserves acknowledged disk writes
     - *Priority:* P1
   - *Test Scenario:* **TS-33**: [Tier 2] Verify deleting the VM during capture reports the outcome and preserves acknowledged writes on retained disks before and after temporary storage cleanup completes
