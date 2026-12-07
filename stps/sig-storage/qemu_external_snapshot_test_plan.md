@@ -72,6 +72,7 @@ This review records the source requirements and the decisions requiring confirma
 - [x] **Non-Functional Requirements (NFRs)**
   - *List applicable NFRs and their targets:*
     - Performance and downtime: measure the below-100-ms frozen interval separately from filesystem freezing, unfreezing and overall storage completion.
+    - Connectivity: Keep the existing guest workload connection active throughout delayed storage completion during an External snapshot. Verify with TS-08.
     - Observability: success, guest quiesce errors and storage failures remain distinguishable to the requesting user.
     - Scalability: verify multi-disk capture and scratch-capacity boundaries, acknowledging storage throughput, provisioner capacity and API rate limits.
     - Documentation: Before GA release, manually review the published documentation and release notes against the implemented behavior. Confirm they cover mode selection, prerequisites, errors, recovery, limitations and backup guidance. Tracked by [VIRTSTRAT-758](https://redhat.atlassian.net/browse/VIRTSTRAT-758); review owner to be confirmed.
