@@ -130,10 +130,10 @@ keep the `*Sign-off:*` line. -->
 **Testing Goals**
 
 <!-- List only this SIG's testing goals. Feature-wide goals belong in the parent STP.
-Testing Goals are **higher-level testing objectives** (prioritized coverage of Section I.1
-Acceptance Criteria): they state *what* capability or property is verified and its priority, without
-duplicating Section III's concrete test scenarios or repeating numeric thresholds already specified
-in Section I.1 Acceptance Criteria / NFRs.
+Testing Goals are **higher-level testing objectives** (prioritized coverage of parent or
+SIG-specific Section I.1 Acceptance Criteria): they state *what* capability or property is verified
+and its priority, without duplicating Section III's concrete test scenarios or repeating numeric
+thresholds already specified in parent or SIG-specific Section I.1 Acceptance Criteria / NFRs.
 
 - List one goal per bullet, ordered **P0 first, then P1, then P2**. Priorities refer to GA; omit
   priority levels that do not apply. As in the parent STP, an optional phase tag (e.g.
@@ -153,10 +153,10 @@ in Section I.1 Acceptance Criteria / NFRs.
     cannot be moved to Out of Scope and must be tested (either via a Section III scenario or named
     existing regression coverage in Test Strategy (II.2)). -->
 
-- **[P0]** [SIG-specific functional testing objective covering Section I.1 criteria; add a phase tag such as `[P0][TP]` only if needed]
+- **[P0]** [SIG-specific functional testing objective covering parent or SIG-specific Section I.1 Acceptance Criteria; add a phase tag such as `[P0][TP]` only if needed]
 - **[P0]** [SIG-specific negative / failure-path objective for the P0 functional goal above — expected error or recovery behavior]
-- **[P1]** [SIG-specific high-priority functional, non-functional, or integration testing objective covering Section I.1 criteria]
-- **[P2]** [SIG-specific nice-to-have testing objective covering lower-priority Section I.1 criteria]
+- **[P1]** [SIG-specific high-priority functional, non-functional, or integration testing objective covering parent or SIG-specific Section I.1 Acceptance Criteria / NFRs]
+- **[P2]** [SIG-specific nice-to-have testing objective covering lower-priority parent or SIG-specific Section I.1 Acceptance Criteria]
 
 **Out of Scope (Testing Scope Exclusions)**
 
