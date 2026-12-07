@@ -307,7 +307,7 @@ None identified from the supplied lab information; environment readiness must be
 - **[CNV-97387]** — As a VM owner, I want restored disks to contain the captured data
   - *Test Scenario:* **TS-04**: [Tier 2] Restore an External snapshot of a Linux VM on OCS Block (RWX) and verify that the restored disks contain capture-time data, excluding later writes
     - *Priority:* P0
-  - *Test Scenario:* **TS-05**: [Tier 1] Verify the restore status reports the snapshot is not ready and the target VM disks remain unchanged
+  - *Test Scenario:* **TS-05**: [Tier 1] Attempt to restore from an in-progress External snapshot and from a failed External snapshot. Verify that the restore reports that the first snapshot is not ready and that the second snapshot failed. In both cases, the restore remains incomplete and the target VM disks stay unchanged.
     - *Priority:* P1
   - *Test Scenario:* **TS-06**: [Tier 2] Verify Linux freeze-hook checkpoints match across restored disks
     - *Priority:* P1
