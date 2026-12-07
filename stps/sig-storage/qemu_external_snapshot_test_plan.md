@@ -258,9 +258,9 @@ None identified from the supplied lab information; environment readiness must be
 
 **Test Coverage**
 
-- **Risk:** Exclusions or unconfirmed GA requirements could leave gaps in feature validation.
-  - **Mitigation:** Obtain agreements for excluded third-party and fleet-scale workflows. Confirm non-disk state requirements before GA sign-off.
-  - *Areas with reduced coverage:* See Out of Scope.
+- **Risk:** Late confirmation of the GA support matrix or non-disk state requirements may leave some snapshot cases unverified at release sign-off.
+  - **Mitigation:** Run the confirmed OCS Block cases while the feature owner verifies the outstanding requirements. Schedule any additional confirmed cases before GA sign-off and record any still-blocked coverage for the release owner.
+  - *Areas with reduced coverage:* Filesystem capture and restore (TS-47 and TS-48) pending the approved storage class and access mode. Potential coverage for persistent TPM and EFI state and files shared through virtiofs pending confirmation of GA behavior.
   - *Sign-off:* [Name/Date]
 
 **Test Environment**
