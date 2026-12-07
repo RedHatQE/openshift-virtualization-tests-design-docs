@@ -64,7 +64,6 @@ This review records the source requirements and the decisions requiring confirma
     - Snapshot deletion and failed requests preserve live guest data and safely release temporary storage when recovery completes.
     - Missing guest agent or failed filesystem freeze produces a snapshot reported as crash-consistent. For a successful fallback, check the reported mode against the expected mode for the target build. Storage failures are distinguishable through user-visible error information.
     - Windows VSS writers remain healthy and restored application data is consistent across disks after delayed storage completion.
-    - A completed External snapshot created before a supported upgrade remains restorable afterward.
   - *Note any gaps or missing criteria:*
     - The final GA support matrix, enablement behavior and non-disk state coverage require confirmation; backup-provider integration boundaries require the agreement listed in Out of Scope.
 
@@ -145,7 +144,6 @@ This GA plan covers online snapshots selected through the API, guest capture lat
 - **[P1]** As a VM owner, verify stopping or deleting a VM during capture and sustained guest writes preserve acknowledged data through recovery.
 - **[P1]** As a VM owner, verify External mode rejects a snapshot of a stopped VM, captures persistent snapshot-capable hotplugged disks on a running VM, and excludes ephemeral disks.
 - **[P1]** As a Windows application owner, verify VSS multi-disk restore consistency and distinguish VSS failures from storage delay.
-- **[P1]** As a VM owner, restore a completed External snapshot after a supported upgrade and recover its captured data.
 - **[P1]** As a namespace administrator, verify authorized non-admin VM owners can create, restore and delete External snapshots, and users without the required permission are denied.
 - **[P1]** As a namespace administrator, verify namespace storage quota applies to both default and user-requested temporary storage for External snapshots.
 
@@ -171,7 +169,7 @@ None identified from the supplied lab information; environment readiness must be
   - *Details:* Validate the External snapshot lifecycle and user-visible failures. Snapshot consistency depends on whether the guest filesystem is quiesced, including in Direct mode.
 
 - [x] **Automation Testing** — Confirms test automation plan is in place for CI and regression coverage
-  - *Details:* Storage QE automates Tier 1 and Tier 2 storage scenarios in openshift-virtualization-tests. Use OCS Block for new snapshot-dependent scenarios in scheduled Tier 2 runs. Continue applicable scheduled regression coverage on HPP. The Tier 1 API rejection checks in TS-02, TS-03, TS-17 and TS-30 can run on OCS or HPP. Run TS-47 and TS-48 after the GA Filesystem configuration is confirmed. Windows Tier 3 runs in a dedicated cycle. For GA, merge the required automation and run it in release checklist jobs.
+  - *Details:* Storage QE automates Tier 1 and Tier 2 storage scenarios in openshift-virtualization-tests. Use OCS Block for new snapshot-dependent scenarios in scheduled Tier 2 runs. Continue applicable scheduled regression coverage on HPP. The Tier 1 API rejection checks in TS-02, TS-03, TS-17 and TS-30 can run on OCS or HPP. Run TS-46 and TS-47 after the GA Filesystem configuration is confirmed. Windows Tier 3 runs in a dedicated cycle. For GA, merge the required automation and run it in release checklist jobs.
 
 - [x] **Regression Testing** — Verifies that new changes do not break existing functionality
   - *Details:* Run the Storage SIG's existing Direct snapshot creation, restore, deletion, permission, Windows and snapshot-upgrade suites on the feature-enabled build, including offline snapshot coverage. They must retain their existing outcomes. The existing-test duplicate check ran; inspected tests do not explicitly select External mode, so they do not replace this feature's scenarios.
@@ -188,7 +186,7 @@ None identified from the supplied lab information; environment readiness must be
   - *Details:* Fleet concurrency and soak are excluded in Out of Scope. Multi-disk and temporary-capacity boundary scenarios remain functional coverage; storage throughput and API rate limits constrain achievable concurrency and must be recorded rather than treated as a new scale guarantee.
 
 - [x] **Security Testing** — Verifies security requirements, RBAC, authentication, authorization, and vulnerability scanning
-  - *Details:* Verify permitted and denied External snapshot create, restore and delete operations in TS-39 through TS-44. Verify namespace storage quota enforcement for default and user-requested temporary storage in TS-45 and TS-46.
+  - *Details:* Verify permitted and denied External snapshot create, restore and delete operations in TS-38 through TS-43. Verify namespace storage quota enforcement for default and user-requested temporary storage in TS-44 and TS-45.
 
 - [ ] **Usability Testing** — Validates user experience and accessibility requirements
   - *Details:* Console/UI QE owns validation of mode selection and actionable snapshot failure information. [CNV-101390](https://redhat.atlassian.net/browse/CNV-101390)
@@ -199,10 +197,10 @@ None identified from the supplied lab information; environment readiness must be
 **Integration & Compatibility**
 
 - [x] **Compatibility Testing** — Ensures feature works across supported platforms, versions, and configurations
-  - *Details:* Use Linux VMs with OCS Block volumes for capture and restore in TS-01 and TS-04. Cover Filesystem capture and restore separately in TS-47 and TS-48 once the GA configuration is confirmed. Include multi-disk configurations and Windows VSS behavior in Tier 3. Existing Direct behavior remains regression coverage.
+  - *Details:* Use Linux VMs with OCS Block volumes for capture and restore in TS-01 and TS-04. Cover Filesystem capture and restore separately in TS-46 and TS-47 once the GA configuration is confirmed. Include multi-disk configurations and Windows VSS behavior in Tier 3. Existing Direct behavior remains regression coverage.
 
 - [x] **Upgrade Testing** — Validates upgrade paths from previous versions, data migration, and configuration preservation
-  - *Details:* Create an External snapshot before a supported upgrade and restore it afterward; compare restored data with the captured data. Confirm the supported upgrade path before execution. Existing Direct snapshot-upgrade tests remain regression coverage.
+  - *Details:* Run the existing Direct snapshot-upgrade regression on the supported upgrade path. It restores a snapshot created before upgrade and verifies its captured data after upgrade. Completed External snapshots follow the same restore path. TS-04 covers restoring External snapshot data on the feature build. [VEP 321 restore behavior](https://github.com/kubevirt/enhancements/blob/main/veps/sig-storage/321-online-vmsnapshot-qemu-external-snapshots/vep.md#restore-unchanged) · [Existing upgrade regression](https://github.com/RedHatQE/openshift-virtualization-tests/blob/eb788a69bf92d7f19fdb481c8a6dde3f403d6ce7/tests/storage/upgrade/test_upgrade_storage.py#L155-L188)
 
 - [x] **Dependencies** — Blocked by deliverables from other components/products. Identify what we need from other teams before we can test.
   - *Details:* Confirm the GA build and agreed enablement behavior before executing Storage coverage. Console delivery and its QE execution are separate dependencies for GA sign-off. [CNV-101389](https://redhat.atlassian.net/browse/CNV-101389) · [CNV-101390](https://redhat.atlassian.net/browse/CNV-101390)
@@ -242,8 +240,7 @@ None identified from the supplied lab information; environment readiness must be
 - [ ] Confirm and verify the supported GA setup for External snapshots and utility volumes, including any required packages and agreed enablement behavior.
 - [ ] Confirm the fallback behavior and expected reported mode for TS-10, TS-11 and TS-29 with the feature owner before executing those scenarios.
 - [ ] Confirm the GA target version, support matrix, non-disk state requirements and supported OCP pairing with the release owner.
-- [ ] Confirm and record the GA-supported snapshot-capable Filesystem storage class and access mode before executing TS-47 and TS-48.
-- [ ] Confirm the supported upgrade path for the External snapshot upgrade scenario.
+- [ ] Confirm and record the GA-supported snapshot-capable Filesystem storage class and access mode before executing TS-46 and TS-47.
 - [ ] Confirm storage-delay and workload-continuity measurement acceptance with Dev/QE.
 - [ ] Collect the scope agreements, risk sign-offs and human STP approval before execution.
 
@@ -260,7 +257,7 @@ None identified from the supplied lab information; environment readiness must be
 
 - **Risk:** Late confirmation of the GA support matrix or non-disk state requirements may leave some snapshot cases unverified at release sign-off.
   - **Mitigation:** Run the confirmed OCS Block cases while the feature owner verifies the outstanding requirements. Schedule any additional confirmed cases before GA sign-off and record any still-blocked coverage for the release owner.
-  - *Areas with reduced coverage:* Filesystem capture and restore (TS-47 and TS-48) pending the approved storage class and access mode. Potential coverage for persistent TPM and EFI state and files shared through virtiofs pending confirmation of GA behavior.
+  - *Areas with reduced coverage:* Filesystem capture and restore (TS-46 and TS-47) pending the approved storage class and access mode. Potential coverage for persistent TPM and EFI state and files shared through virtiofs pending confirmation of GA behavior.
   - *Sign-off:* [Name/Date]
 
 **Test Environment**
@@ -403,34 +400,30 @@ None identified from the supplied lab information; environment readiness must be
   - *Test Scenario:* **TS-37**: [Tier 2] Verify acknowledged post-capture writes remain readable on the source VM once the snapshot is ready and its temporary storage is released
     - *Priority:* P0
 
-- **[CNV-102556]** — As a VM owner, I want completed snapshots to remain restorable after an upgrade
-  - *Test Scenario:* **TS-38**: [Tier 2] Upgrade along a supported path, restore a previously completed External snapshot and verify its captured data
-    - *Priority:* P1
-
 - **[CNV-102556]** — As a namespace administrator, I want External snapshot operations to respect namespace permissions
-  - *Test Scenario:* **TS-39**: [Tier 1] Verify an authorized non-admin VM owner creates a ready External snapshot
+  - *Test Scenario:* **TS-38**: [Tier 1] Verify an authorized non-admin VM owner creates a ready External snapshot
     - *Priority:* P1
-  - *Test Scenario:* **TS-40**: [Tier 1] Verify a user without create permission is denied and no External snapshot is created
+  - *Test Scenario:* **TS-39**: [Tier 1] Verify a user without create permission is denied and no External snapshot is created
     - *Priority:* P1
-  - *Test Scenario:* **TS-41**: [Tier 2] Verify an authorized non-admin VM owner restores a ready External snapshot and recovers the captured disk data
+  - *Test Scenario:* **TS-40**: [Tier 2] Verify an authorized non-admin VM owner restores a ready External snapshot and recovers the captured disk data
     - *Priority:* P1
-  - *Test Scenario:* **TS-42**: [Tier 1] Verify a user without restore permission is denied and the target disks remain unchanged
+  - *Test Scenario:* **TS-41**: [Tier 1] Verify a user without restore permission is denied and the target disks remain unchanged
     - *Priority:* P1
-  - *Test Scenario:* **TS-43**: [Tier 1] Verify an authorized non-admin VM owner deletes the selected completed External snapshot
+  - *Test Scenario:* **TS-42**: [Tier 1] Verify an authorized non-admin VM owner deletes the selected completed External snapshot
     - *Priority:* P1
-  - *Test Scenario:* **TS-44**: [Tier 1] Verify a user without delete permission is denied and the External snapshot remains available
+  - *Test Scenario:* **TS-43**: [Tier 1] Verify a user without delete permission is denied and the External snapshot remains available
     - *Priority:* P1
 
 - **[CNV-102556]** — As a namespace administrator, I want snapshot temporary storage to stay within the namespace quota
-  - *Test Scenario:* **TS-45**: [Tier 2] Verify that when default temporary capacity exceeds remaining namespace storage quota, no usable External snapshot is produced, quota usage stays within the limit and source VM disk data remains intact
+  - *Test Scenario:* **TS-44**: [Tier 2] Verify that when default temporary capacity exceeds remaining namespace storage quota, no usable External snapshot is produced, quota usage stays within the limit and source VM disk data remains intact
     - *Priority:* P1
-  - *Test Scenario:* **TS-46**: [Tier 2] Verify that when an otherwise valid user-requested temporary capacity exceeds remaining namespace storage quota, no usable External snapshot is produced, quota usage stays within the limit and source VM disk data remains intact
+  - *Test Scenario:* **TS-45**: [Tier 2] Verify that when an otherwise valid user-requested temporary capacity exceeds remaining namespace storage quota, no usable External snapshot is produced, quota usage stays within the limit and source VM disk data remains intact
     - *Priority:* P1
 
 - **[CNV-102556]** — As a VM owner, I want to capture and restore disk data for a Linux VM using a GA-supported Filesystem volume
-  - *Test Scenario:* **TS-47**: [Tier 1] On the confirmed snapshot-capable Filesystem storage class, verify an External snapshot reaches Ready while the Linux VM remains running
+  - *Test Scenario:* **TS-46**: [Tier 1] On the confirmed snapshot-capable Filesystem storage class, verify an External snapshot reaches Ready while the Linux VM remains running
     - *Priority:* P0
-  - *Test Scenario:* **TS-48**: [Tier 2] Restore an External snapshot of a Linux VM on the confirmed Filesystem storage class and verify that the restored disks contain capture-time data, excluding later writes
+  - *Test Scenario:* **TS-47**: [Tier 2] Restore an External snapshot of a Linux VM on the confirmed Filesystem storage class and verify that the restored disks contain capture-time data, excluding later writes
     - *Priority:* P0
 
 ---
