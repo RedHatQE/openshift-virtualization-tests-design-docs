@@ -100,8 +100,10 @@ before testing starts, so reviewers should check it against their own understand
   - Strong: "A VM keeps running when its guest agent is unavailable and its liveness probe is paused."
 
   Do not restate the Feature Overview or describe internal implementation.
+  Give each requirement an identifier — `[req-1]`, `[req-2]`, … — and use it in Section III to point
+  back here. The numbering is local to this STP; it is not a Jira key.
   Repeat the bullet below once per requirement. -->
-  - [Requirement — expected behavior and condition]
+  - **[req-1]** [Requirement — expected behavior and condition]
 
 - [ ] **Understand Value and Customer Use Cases**
   <!-- Two different things, both required:
@@ -592,43 +594,49 @@ entry needs. -->
 <!-- This section links D/S requirements to test coverage, enabling reviewers to verify all
 requirements are tested.
 
-**What goes here:** New test scenarios specific to this feature. Each scenario traces to a D/S Jira
-requirement. **Granularity:** if one scenario can fail while another passes, they are separate
-entries (e.g., VMs with feature X vs without, alerts with different trigger conditions; for a DP/TP
-Feature Gate, focus on the gate enabled — only add a disabled-gate scenario for explicit safety
-cases such as disabling the gate while workloads are running, or when required by a Section I.1
-Acceptance Criterion not already covered by an existing regression suite, such as verifying a
-preview feature stays unavailable when disabled by default). **What does NOT go here:** regression
-tests (covered in Test Strategy).
+**What goes here:** New test scenarios specific to this feature. Each scenario points at one of this
+STP's requirement identifiers from Section I.1 (`[req-1]`, `[req-2]`, …), tying it back to the
+corresponding Section I.1 requirement (one requirement may have several scenarios; feature/epic Jira
+tracking lives in Metadata, not as per-scenario Jira keys). **Granularity:**
+if one scenario can fail while another passes, they are separate entries (e.g., VMs with feature X
+vs without, alerts with different trigger conditions; for a DP/TP Feature Gate, focus on the gate
+enabled — only add a disabled-gate scenario for explicit safety cases such as disabling the gate
+while workloads are running, or when required by a Section I.1 Acceptance Criterion not already
+covered by an existing regression suite, such as verifying a preview feature stays unavailable when
+disabled by default). **What does NOT go here:** regression tests (covered in Test Strategy).
 
-- **User story:** use a concrete customer role and state the outcome (same rules as Section I.1).
+- **Entry shape:** bold requirement identifier (`[req-N]`), then exactly two keys: `Test Scenario`
+  (tier inline as `[Tier N]`) and `Priority`.
 - **Tier:** see `docs/testing-tiers.md` (Tier 1: cluster functional test; Tier 2: end-to-end workflow;
   Tier 3: extended validation).
-- **Traceability:** every non-regression Testing Goal (II.1) has a matching scenario here (regression
-  goals refer to Test Strategy (II.2)); every Acceptance Criterion (I.1) is covered here or by named
-  existing regression coverage in Test Strategy (II.2).
-- **Brackets:** `[Jira-ID]`, `[Tier N]`, and optional phase tags (e.g., `P0 [TP]`) keep their
+- **Traceability:** every `[req-N]` in Section I.1 is covered by at least one scenario here (or, for
+  a parent STP, via `[parent:req-N]` in a child STP), by named existing regression coverage in Test
+  Strategy (II.2), or by a signed-off Out of Scope or Test Limitation entry in II.1; every
+  non-regression Testing Goal (II.1) has a matching scenario here (regression goals refer to Test
+  Strategy (II.2)); every Acceptance Criterion (I.1) is covered here or by named existing regression
+  coverage in Test Strategy (II.2).
+- **Brackets:** `[req-N]`, `[Tier N]`, and optional phase tags (e.g., `P0 [TP]`) keep their
   brackets; drop the brackets from all other placeholders.
 
 Examples (repeat the entry below the comment once per scenario):
 
-- **[Jira-123]** — As a cluster admin, I want to create a VM with feature X, so that VM workloads start without a separate configuration step
+- **[req-1]**
   - *Test Scenario:* [Tier 1] Create a VM with feature X configured and verify it reaches Running state with feature X active without separate configuration steps
   - *Priority:* P0
-- **[Jira-124]** — As a VM owner, I want the feature X API to reject invalid input, so that a bad request fails fast instead of corrupting a VM
+- **[req-2]**
   - *Test Scenario:* [Tier 1] Submit an invalid feature X configuration and verify the API rejects it with a validation error while leaving the VM unchanged
   - *Priority:* P0
-- **[Jira-125]** — As a cluster admin, I want non-admin users blocked from deleting VMs, so that a single tenant cannot remove another tenant's workload
+- **[req-3]**
   - *Test Scenario:* [Tier 2] Attempt to delete a running VM as a namespace-scoped non-admin user; API returns Forbidden and the VM remains Running
   - *Priority:* P1
-- **[Jira-126]** — As a cluster admin, I want an upgrade to preserve feature X state, so that maintenance does not require reconfiguring running VMs
+- **[req-4]**
   - *Test Scenario:* [Tier 2] Upgrade the cluster from version X to Y with a running feature-X VM and verify the VM remains Running with feature X configuration intact and functional without reconfiguration
   - *Priority:* P2
-- **[Jira-127]** — As a Windows VM owner, I want feature X to work on NTFS guests, so that existing Windows workloads can adopt the feature
+- **[req-5]**
   - *Test Scenario:* [Tier 3] Verify a Windows VM with an NTFS disk completes feature X with expected guest output and no filesystem errors
   - *Priority:* P1 -->
 
-- **[Jira-ID]** — As a [role], I want [action], so that [benefit]
+- **[req-N]**
   - *Test Scenario:* [Tier N] [scenario, with an observable pass criterion]
   - *Priority:* [P0/P1/P2; add phase tag such as P0 [TP] only if needed]
 
