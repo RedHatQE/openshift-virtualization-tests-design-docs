@@ -86,19 +86,21 @@ This review records the source requirements and the decisions requiring confirma
   - Persistent TPM and EFI state and files shared through virtiofs are captured while the guest is running. Their capture time can differ from the disk snapshot point. A fix was planned for Beta. [Development clarification](https://github.com/RedHatQE/openshift-virtualization-tests-design-docs/pull/208#discussion_r4626483439)
   - *Sign-off:* Noam Assouline / 2026-11-24 ([Dev Preview LGTM](https://github.com/RedHatQE/openshift-virtualization-tests-design-docs/pull/208#issuecomment-7127383666))
 
+GA confirmation of the following two limitations is pending.
+
 - **Disk snapshots do not capture running memory state**
   - Restoring disk data does not resume CPU, memory or device execution at the capture point. Offline snapshot changes, incremental backups, scheduling and cross-cluster replication are outside the feature's stated scope.
-  - *Sign-off:* Noam Assouline / 2026-11-24 ([LGTM](https://github.com/RedHatQE/openshift-virtualization-tests-design-docs/pull/208#issuecomment-7127383666))
+  - *Sign-off:* [Name/Date]
 
 - **Conflicting disk operations cannot run during active snapshot capture**
   - Migration, backup, disk removal, storage migration and disk expansion must not invalidate an active snapshot. Delayed operations must become usable again after completion or recovery.
-  - *Sign-off:* Noam Assouline / 2026-11-24 ([LGTM](https://github.com/RedHatQE/openshift-virtualization-tests-design-docs/pull/208#issuecomment-7127383666))
+  - *Sign-off:* [Name/Date]
 
 #### **3. Technology and Design Review**
 
 - [x] **Developer Handoff/QE Kickoff**
   - *Key takeaways and concerns:*
-    - The design handoff is complete. Development sign-off: Noam Assouline / 2026-11-24 ([PR LGTM](https://github.com/RedHatQE/openshift-virtualization-tests-design-docs/pull/208#issuecomment-7127383666)).
+    - The Dev Preview design handoff is complete. Noam Assouline gave the Dev Preview STP an LGTM on 2026-11-24. Feature Owner confirmation of the GA scope and limitations is pending. [Dev Preview LGTM](https://github.com/RedHatQE/openshift-virtualization-tests-design-docs/pull/208#issuecomment-7127383666)
     - Noam identified separate freezing, frozen and unfreezing durations; the 100-ms target applies to the frozen interval ([review comment](https://github.com/RedHatQE/openshift-virtualization-tests-design-docs/pull/208#discussion_r4657382205)).
 
 - [x] **Technology Challenges**
@@ -432,6 +434,6 @@ None identified from the supplied lab information; environment readiness must be
 
 This Software Test Plan requires sign-off from at least one person per function:
 
-- Feature Owner: Noam Assouline / @noamasu ([Development LGTM, 2026-11-24](https://github.com/RedHatQE/openshift-virtualization-tests-design-docs/pull/208#issuecomment-7127383666))
+- Feature Owner: Noam Assouline / @noamasu (GA approval pending. [Dev Preview LGTM, 2026-11-24](https://github.com/RedHatQE/openshift-virtualization-tests-design-docs/pull/208#issuecomment-7127383666))
 - Quality Owner: Adam Cinko / @acinko-rh
 - Product Manager: Peter Lauterbach / @peterclauterbach
