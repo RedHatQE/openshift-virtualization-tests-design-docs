@@ -27,11 +27,12 @@ STP in the same PR), `STP:` lists every live changed STP path under `stps/` — 
 sorted lexicographically (`LC_ALL=C`) and comma-separated
 (`stps/sig-network/<feature>/network.md, stps/sig-network/<feature>/stp.md`), so `## Coverage` explicitly
 records every changed STP reviewed by each persona. Deleted STPs and moved-STP stubs
-(`<!-- STP-MOVED-TO: ... -->`) are excluded from `- STP:`. Exception for deletion-only child-STP PRs:
-when a PR deletes a child STP (`stps/<sig>/<feature>/<child>.md`, where the filename is not `stp.md`)
-without editing its parent, include the live sibling parent `stps/<sig>/<feature>/stp.md` (if it exists
-at the PR head and is not a moved-STP stub) in `- STP:` so personas still check the parent for dangling
-child links, while keeping the deleted child path itself out of `- STP:`.
+(`<!-- STP-MOVED-TO: ... -->`) are excluded from `- STP:`. Exception for true deletion-only child-STP
+PRs: **only when the PR changes no live STP at all** and deletes a child STP
+(`stps/<sig>/<feature>/<child>.md`, where the filename is not `stp.md`), fall back to the live sibling
+parent `stps/<sig>/<feature>/stp.md` (if it exists at the PR head and is not a moved-STP stub) in
+`- STP:` so personas still check the parent for dangling child links, while keeping the deleted child
+path itself out of `- STP:`.
 
 Both `Reviewed at` and `Rulebook` must be **full 40-character commit SHAs**, not abbreviations and not
 "the working tree". `Reviewed at` is the PR head commit SHA; `Rulebook` is the resolved commit SHA of the
@@ -43,9 +44,11 @@ is a different string to the recipe's header validation and counts as not stampe
 
 `Sources` pins the external sources (feature request, Jira export, VEP/design doc) that this run judged
 the STP against. Its value is either `none` (when no external source snapshot is pinned) or a
-deterministic external-source identifier/digest — for example, `sha256:<digest>` computed from staged
-sources (`SOURCES_DIR`, `SOURCE`, `DESIGN`), or an explicit caller-supplied `SOURCES_STAMP` such as
-`Jira CNV-12345@2026-12-01, VEP-42@abc1234`. Both `PHASE=sections` and `PHASE=roles` validate `- Sources:`
+deterministic external-source identifier/digest — `sha256:<digest>` computed from staged sources
+(`SOURCES_DIR`, `SOURCE`, `DESIGN`), an explicit caller-supplied `SOURCES_STAMP` such as
+`Jira CNV-12345@2026-12-01, VEP-42@abc1234`, or `<SOURCES_STAMP> (sha256:<digest>)` when both an
+explicit `SOURCES_STAMP` and staged external files are supplied. Both `PHASE=sections` and `PHASE=roles`
+validate `- Sources:`
 inside `## Persona run`, so changing external sources between phases aborts `PHASE=roles` until the
 affected section personas are re-run against the updated sources.
 

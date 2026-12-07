@@ -79,11 +79,13 @@ You do not review tests, risks, environment, wording, or formatting. Other perso
   the mechanism
 - Never says why a customer wants this. A reader learns what it does, not why it matters
 - Contains a value claim — "isolated", "secure", "seamless", "non-disruptive", "safe multi-tenant" —
-  with no matching falsifiable acceptance criterion in `I.1` that would fail when the claim is
-  violated. Per `stps/stp-template/stp.md`, there is no Out of Scope exemption for an untested
-  overview claim: either add the falsifiable `I.1` criterion or remove the claim from Feature
-  Overview. Mapping each `I.1` criterion to a Section `III` scenario (or named existing regression
-  coverage in `II.2`) belongs to [`traceability`](./traceability.md)
+  with no matching falsifiable acceptance criterion that would fail when the claim is violated (per
+  `stps/stp-template/stp.md`, there is no Out of Scope exemption for an untested Feature Overview claim:
+  either add a falsifiable `I.1` criterion or remove the claim from Feature Overview). For **parent
+  STPs**, the falsifiable criterion must be in the parent's own `I.1`; for **child STPs**, accept a
+  matching falsifiable criterion in either the child's `I.1` or the parent STP's `I.1`, and report a
+  finding only when neither defines one. Mapping each `I.1` criterion to a Section `III` scenario (or
+  named existing regression coverage in `II.2`) belongs to [`traceability`](./traceability.md)
 - A multi-phase feature whose scope does not state how the test scope relates to its DP/TP phases. The
   tag itself is optional — the template adds it only where a goal or scenario must also pass at an
   intermediate phase — so never require one
@@ -99,13 +101,18 @@ You do not review tests, risks, environment, wording, or formatting. Other perso
 - A criterion that can only be checked by inspecting internal state, or whose pass/fail you cannot
   state at all. Whether the test would actually catch the defect is the [`quality-owner`](../roles/quality-owner.md)
   role; you judge only whether a user could see the result
-- A value claim kept in the Feature Overview — such as "seamless", "non-disruptive", "isolated",
-  "secure", or "safe multi-tenant" — whose `I.1` criteria check only end-state (e.g., a
-  stop-and-restart would pass the same test for "seamless"/"non-disruptive", or cross-tenant
-  access/leakage is never checked for "isolated"). Every value claim kept in Feature Overview
-  requires at least one falsifiable `I.1` acceptance criterion that would fail when the claim is
-  violated; if the claim will not be tested, remove it from Feature Overview rather than waiving it
-  in Out of Scope. Scenario-level mapping of `I.1` criteria belongs to
+- A value claim kept in the Feature Overview (such as "seamless", "non-disruptive", "isolated",
+  "secure", or "safe multi-tenant") or an in-scope seamless/non-disruptive claim outside the Feature
+  Overview (e.g., in `I.1` Requirements, Use Cases, or Acceptance Criteria) whose `I.1` acceptance
+  criteria check only end-state (e.g., a stop-and-restart would pass the same test for
+  "seamless"/"non-disruptive", or cross-tenant access/leakage is never checked for "isolated"). Each
+  such claim requires at least one falsifiable `I.1` acceptance criterion that would fail when the
+  claim is violated — in the parent's own `I.1` for **parent STPs**, or in either the child's `I.1`
+  or the parent STP's `I.1` for **child STPs** (report a finding only when neither defines one).
+  Seamless use cases outside the Feature Overview that are not Acceptance Criteria may instead be
+  waived in Out of Scope with Rationale and Quality Owner or Product Manager sign-off; never waive
+  retained Feature Overview claims (remove untested claims from Feature Overview instead) or
+  Acceptance Criteria. Scenario-level mapping of `I.1` criteria belongs to
   [`traceability`](./traceability.md)
 - Parent STPs: use cases not in complete user-story form ("As a [role], I want [action], so that
   [benefit]") — must name a concrete customer role (e.g., VM owner, cluster admin, SRE — never a
