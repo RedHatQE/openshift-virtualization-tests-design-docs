@@ -73,12 +73,12 @@ This review records the source requirements and the decisions requiring confirma
   - *List applicable NFRs and their targets:*
     - Performance and downtime: measure the below-100-ms frozen interval separately from filesystem freezing, unfreezing and overall storage completion.
     - Connectivity: Keep the existing guest workload connection active throughout delayed storage completion during an External snapshot. Verify with TS-08.
+    - Security: External snapshot create, restore and delete operations follow namespace permissions. Temporary storage for External snapshots stays within the namespace storage quota.
     - Observability: success, guest quiesce errors and storage failures remain distinguishable to the requesting user.
     - Scalability: verify multi-disk capture and scratch-capacity boundaries, acknowledging storage throughput, provisioner capacity and API rate limits.
     - Documentation: Before GA release, manually review the published documentation and release notes against the implemented behavior. Confirm they cover mode selection, prerequisites, errors, recovery, limitations and backup guidance. Tracked by [VIRTSTRAT-758](https://redhat.atlassian.net/browse/VIRTSTRAT-758); review owner to be confirmed.
     - UI: Validate console mode selection and actionable failure information as part of the GA workflow; UI QE work is tracked by [CNV-101390](https://redhat.atlassian.net/browse/CNV-101390), with ownership to be confirmed.
   - *Note any NFRs not covered and why:*
-    - Security introduces no new authorization model; existing snapshot permission tests remain regression coverage.
     - Monitoring has no new metric or alert contract in the sources; user-facing status and errors are covered as functional observability.
     - Portability across clouds and large fleet scalability are excluded by the scope decisions below.
 
@@ -147,6 +147,8 @@ This GA plan covers online snapshots selected through the API or console, guest 
 - **[P1]** As a Windows application owner, verify VSS multi-disk restore consistency and distinguish VSS failures from storage delay.
 - **[P1]** As a VM owner, select External mode in the console and see actionable errors when a snapshot request fails.
 - **[P1]** As a VM owner, restore a completed External snapshot after a supported upgrade and recover its captured data.
+- **[P1]** As a namespace administrator, verify authorized non-admin VM owners can create, restore and delete External snapshots, and users without the required permission are denied.
+- **[P1]** As a namespace administrator, verify namespace storage quota applies to both default and user-requested temporary storage for External snapshots.
 
 **Out of Scope (Testing Scope Exclusions)**
 
@@ -186,8 +188,8 @@ None identified from the supplied lab information; environment readiness must be
 - [ ] **Scale Testing** — Validates feature behavior under increased load and at production-like scale (e.g., large number of VMs, nodes, or concurrent operations)
   - *Details:* Fleet concurrency and soak are excluded in Out of Scope. Multi-disk and temporary-capacity boundary scenarios remain functional coverage; storage throughput and API rate limits constrain achievable concurrency and must be recorded rather than treated as a new scale guarantee.
 
-- [ ] **Security Testing** — Verifies security requirements, RBAC, authentication, authorization, and vulnerability scanning
-  - *Details:* No changed authorization boundary is identified. Storage SIG snapshot permission coverage remains in regression; this plan adds no claim of security certification.
+- [x] **Security Testing** — Verifies security requirements, RBAC, authentication, authorization, and vulnerability scanning
+  - *Details:* Verify permitted and denied External snapshot create, restore and delete operations in TS-41 through TS-46. Verify namespace storage quota enforcement for default and user-requested temporary storage in TS-47 and TS-48.
 
 - [x] **Usability Testing** — Validates user experience and accessibility requirements
   - *Details:* QE plans to validate selecting External mode and presenting actionable, distinguishable snapshot failures in the console; UI QE ownership is to be confirmed under CNV-101390. See the Section III console scenarios.
@@ -226,6 +228,7 @@ None identified from the supplied lab information; environment readiness must be
 - **Required Operators:** OpenShift Virtualization and the supported storage operator/driver providing snapshots.
 - **Platform:** Supported bare-metal OpenShift lab, with node disruption isolated from other workloads.
 - **Special Configurations:** Enable External snapshot support and utility volumes for positive tests. Disable External snapshot support for feature availability rejection tests. Provision a connected guest agent, Linux freeze hooks, Windows VSS, hotplugged disks and reproducible fault injection for slow storage, temporary capacity and restarts.
+  - For permission checks, use an authorized non-admin VM owner and a user in the same test namespace who lacks the permission under test. For quota checks, use OCS with enough capacity for the source VM and insufficient remaining namespace storage quota for the temporary storage request.
 
 #### **3.1. Testing Tools & Frameworks**
 
@@ -399,6 +402,26 @@ None identified from the supplied lab information; environment readiness must be
 
 - **[CNV-102556]** — As a VM owner, I want completed snapshots to remain restorable after an upgrade
   - *Test Scenario:* **TS-40**: [Tier 2] Upgrade along a supported path, restore a previously completed External snapshot and verify its captured data
+    - *Priority:* P1
+
+- **[CNV-102556]** — As a namespace administrator, I want External snapshot operations to respect namespace permissions
+  - *Test Scenario:* **TS-41**: [Tier 1] Verify an authorized non-admin VM owner creates a ready External snapshot
+    - *Priority:* P1
+  - *Test Scenario:* **TS-42**: [Tier 1] Verify a user without create permission is denied and no External snapshot is created
+    - *Priority:* P1
+  - *Test Scenario:* **TS-43**: [Tier 2] Verify an authorized non-admin VM owner restores a ready External snapshot and recovers the captured disk data
+    - *Priority:* P1
+  - *Test Scenario:* **TS-44**: [Tier 1] Verify a user without restore permission is denied and the target disks remain unchanged
+    - *Priority:* P1
+  - *Test Scenario:* **TS-45**: [Tier 1] Verify an authorized non-admin VM owner deletes the selected completed External snapshot
+    - *Priority:* P1
+  - *Test Scenario:* **TS-46**: [Tier 1] Verify a user without delete permission is denied and the External snapshot remains available
+    - *Priority:* P1
+
+- **[CNV-102556]** — As a namespace administrator, I want snapshot temporary storage to stay within the namespace quota
+  - *Test Scenario:* **TS-47**: [Tier 2] Verify that when default temporary capacity exceeds remaining namespace storage quota, no usable External snapshot is produced, quota usage stays within the limit and source VM disk data remains intact
+    - *Priority:* P1
+  - *Test Scenario:* **TS-48**: [Tier 2] Verify that when an otherwise valid user-requested temporary capacity exceeds remaining namespace storage quota, no usable External snapshot is produced, quota usage stays within the limit and source VM disk data remains intact
     - *Priority:* P1
 
 ---
