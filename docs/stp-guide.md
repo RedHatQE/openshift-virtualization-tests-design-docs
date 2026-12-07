@@ -110,17 +110,20 @@ be dropped. Likewise, moving the template's named NFR category lines (`Category:
 a field removal nor an invented `Key: value` field.
 
 **Conditional items — the only permitted omissions:** `Document Conventions` (in both feature and
-child STPs), and in a feature STP the supplemental field plus `Sign-off` line of a risk category
-that has no risk — such a category reads `None — [why]` in `Risk`, gives the matching justification
-in `Mitigation`, and drops the supplemental field and `Sign-off` (for child STP risk categories and
-their no-risk form, follow `child-stp.md` directly). Nothing else is optional in a feature or child
-STP: template wording like "if applicable", "if needed", or "if separate" never licenses deleting a
-labelled field — every field the template shows stays.
+child STPs); in a feature STP, the supplemental field plus `Sign-off` line of a risk category that
+has no risk — such a category reads `None — [why]` in `Risk`, gives the matching justification in
+`Mitigation`, and drops the supplemental field and `Sign-off`; and in a child STP, risk categories
+with no SIG-specific risk — collapsing Section II.5 to `"None beyond the parent STP"` when no
+SIG-specific risks apply (whenever a SIG-specific risk is listed, it keeps its exact standard
+category heading from the 7 standard categories and all fields: `Risk`, `Mitigation`, its
+category-specific supplemental field where present, and `Sign-off`). Nothing else is optional in a
+feature or child STP: template wording like "if applicable", "if needed", or "if separate" never
+licenses deleting a labelled field — every field the template shows stays.
 
 Child STPs are held to `child-stp.md`'s own field set, which legitimately has no `Enhancement(s)`,
-`Feature Maturity`, `Owning SIG`, `Participating SIGs`, or `Child STPs` field — it names only its own
-`SIG` — and no `Value`/`Use cases` item, and may not add fields beyond it either. For child STP risk
-categories and their no-risk form, follow `child-stp.md` directly.
+`Feature Maturity`, `Owning SIG`, `Participating SIGs`, or `Child STPs` field — it carries
+`Parent STP` and its own `SIG` instead — and no `Value`/`Use cases` item, and may not add fields
+beyond it either.
 
 In a filled STP, HTML comments carry guidance only — never a field, key, or value the visible
 document does not show — and they are removed before submitting: a comment carrying a field, key, or
@@ -251,14 +254,18 @@ stps/<owning-sig>/<feature-name>/
 **Child STPs** — define SIG-specific testing goals, scenarios, strategy, and risks. They reference
 the parent for shared context and do NOT duplicate it. A child STP differs from the parent in these ways:
 
-- It omits `Enhancement(s)`, `Feature Maturity`, `Owning SIG` and `Participating SIGs` (it names only its
-own `SIG`), `Child STPs`, and the `Value` and `Use cases` items of the feature.
+- It omits `Enhancement(s)`, `Feature Maturity`, `Owning SIG`, `Participating SIGs`, `Child STPs`, and
+  the `Value` and `Use cases` items of the feature — carrying `Parent STP` and its own `SIG` instead.
 - Its Feature Overview describes only the SIG's scope.
-- Test Environment and Entry Criteria are covered by the parent; the child adds only SIG-specific needs
-  and carries no completion status for them.
+- Feature-wide Test Environment (II.3) and Entry Criteria (II.4) are owned by the parent STP (the
+  parent's required environment fields and minimum entry criteria do not apply to a child STP). The
+  child adds only SIG-specific needs; any SIG-specific Entry Criteria in II.4 use `- [ ]` / `- [x]`
+  checkboxes (`[x]` when met or answered `"None — covered by the parent STP"`, `[ ]` while pending).
 - It lists only SIG-specific risks and links to the parent for the rest; feature-wide risks belong to
-  the parent. The child template defines which risk categories a child STP carries and the form a
-  category takes when the SIG has no risk in it — follow the template, not a second list here.
+  the parent. In Section II.5, risk categories with no SIG-specific risk are omitted — collapsing to
+  `"None beyond the parent STP"` when no SIG-specific risks apply; whenever a SIG-specific risk is
+  listed, it uses its exact standard category heading from the 7 standard categories and keeps all
+  fields (`Risk`, `Mitigation`, its category-specific supplemental field where present, and `Sign-off`).
 
 All other rules in this guide apply to child STPs unchanged.
 
