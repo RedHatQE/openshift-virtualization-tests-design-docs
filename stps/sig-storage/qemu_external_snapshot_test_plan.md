@@ -349,9 +349,9 @@ None identified from the supplied lab information; environment readiness must be
     - *Priority:* P1
 
 - **[CNV-102556]** — As a VM owner, I want recovery from interrupted capture or cleanup to preserve acknowledged disk writes
-  - *Test Scenario:* **TS-19**: [Tier 2] Verify that a restart during capture preserves acknowledged post-capture writes and that temporary storage is released after recovery.
+  - *Test Scenario:* **TS-19**: [Tier 2] On OCS, make the VM’s worker unavailable while External snapshot capture is in progress. Verify that the VM restarts on another worker, writes acknowledged after the capture point remain readable, and temporary storage is released after recovery.
     - *Priority:* P1
-  - *Test Scenario:* **TS-20**: [Tier 2] Verify restart during cleanup preserves all acknowledged disk writes
+  - *Test Scenario:* **TS-20**: [Tier 2] On OCS, make the VM’s worker unavailable after disk capture while the VM is still using temporary storage and cleanup is pending. Verify that the VM restarts on another worker and all acknowledged disk writes remain readable.
     - *Priority:* P1
   - *Test Scenario:* **TS-21**: [Tier 2] Verify failed recovery prevents startup without discarding recoverable data
     - *Priority:* P1
