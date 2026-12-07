@@ -54,7 +54,7 @@ This review records the source requirements and the decisions requiring confirma
     - Noam confirmed that acknowledged writes must be preserved on retained disks before temporary storage cleanup when the VM is deleted during capture ([review comment](https://github.com/RedHatQE/openshift-virtualization-tests-design-docs/pull/208#discussion_r4657342008)).
     - For TS-10, TS-11 and TS-29, confirm whether users on the target CNV build should see a crash-consistent snapshot with a reported mode or a freeze error with guidance to retry in Direct mode. The VEP describes fallback when the guest agent is unavailable. [VEP testing approach](https://github.com/kubevirt/enhancements/blob/main/veps/sig-storage/321-online-vmsnapshot-qemu-external-snapshots/vep.md#functional-testing-approach)
     - The release owner must confirm the planned GA target before execution.
-    - Confirm the GA treatment and coverage of persistent TPM, EFI and virtiofs state; the Alpha limitation was planned to be addressed for Beta.
+    - Confirm whether the Dev Preview limitation for persistent TPM and EFI state and files shared through virtiofs still applies in Tech Preview and what coverage is required at GA.
 
 - [x] **Acceptance Criteria**
   - *List the acceptance criteria:*
@@ -82,6 +82,10 @@ This review records the source requirements and the decisions requiring confirma
     - Portability across clouds and large fleet scalability are excluded by the scope decisions below.
 
 #### **2. Known Limitations**
+
+- **[DP] Only VM disk data reflects the filesystem freeze point**
+  - Persistent TPM and EFI state and files shared through virtiofs are captured while the guest is running. Their capture time can differ from the disk snapshot point. A fix was planned for Beta. [Development clarification](https://github.com/RedHatQE/openshift-virtualization-tests-design-docs/pull/208#discussion_r4626483439)
+  - *Sign-off:* Noam Assouline / 2026-11-24 ([Dev Preview LGTM](https://github.com/RedHatQE/openshift-virtualization-tests-design-docs/pull/208#issuecomment-7127383666))
 
 - **Disk snapshots do not capture running memory state**
   - Restoring disk data does not resume CPU, memory or device execution at the capture point. Offline snapshot changes, incremental backups, scheduling and cross-cluster replication are outside the feature's stated scope.
