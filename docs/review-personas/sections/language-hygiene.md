@@ -73,8 +73,8 @@ not a leak — do not flag it.
 
 ## Evidence
 
-- A claim stated as fact with nothing behind it: no Jira link, no design reference, no sign-off, no
-  date. This is Core Principle 2, and it is the only place it is checked for prose outside the
+- A claim stated as fact with nothing behind it: no Jira link, no design reference, no sign-off.
+  This is Core Principle 2, and it is the only place it is checked for prose outside the
   limitation, risk and sign-off cells that [`constraints`](./constraints.md) covers
 
 ## Concision

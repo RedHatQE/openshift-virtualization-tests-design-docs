@@ -178,9 +178,10 @@ Whichever persona you run, the message carries four things (five for a role run)
    paste — when a PR modifies multiple STPs (for example, a parent STP and a child STP), list every live
    changed path under `stps/` (excluding `stps/stp-template/`, deleted STPs, and moved-STP stubs marked
    with `<!-- STP-MOVED-TO: ... -->`), sorted lexicographically (`LC_ALL=C`) and comma-separated, in
-   `- STP:`. When a PR only deletes a child STP (`stps/<sig>/<feature>/<child>.md`) without editing its
-   parent, include the live sibling parent `stps/<sig>/<feature>/stp.md` (if it exists and is not a
-   moved-STP stub) in `- STP:` while keeping the deleted child path out of `- STP:`,
+   `- STP:`. Only when a PR changes no live STP at all and deletes a child STP
+   (`stps/<sig>/<feature>/<child>.md`, where the filename is not `stp.md`), fall back to its live sibling
+   parent `stps/<sig>/<feature>/stp.md` (if it exists and is not a moved-STP stub) in `- STP:` while
+   keeping the deleted child path out of `- STP:`,
 5. for a role run (`roles/*`), the current six section reports from the same PR commit SHA, rulebook
    commit SHA, sources stamp, and STP list — roles cite section findings rather than re-deriving them.
 
@@ -202,13 +203,13 @@ PHASE=${PHASE:-sections}            # sections first; roles run after the author
 SOURCE=${SOURCE:-}                  # path to a pasted feature request, when you have one
 DESIGN=${DESIGN:-}                  # path to a pasted VEP/design doc (for sections/requirements and roles/feature-owner)
 SOURCES_DIR=${SOURCES_DIR:-}        # optional directory of fetched external source snapshots (Jira exports, VEPs, design docs)
-SOURCES_STAMP=${SOURCES_STAMP:-}    # optional explicit source stamp (e.g., "Jira CNV-12345@2026-12-01"); auto-hashed from staged sources, or "none"
+CALLER_SOURCES_STAMP=${SOURCES_STAMP:-}  # optional explicit SOURCES_STAMP (e.g., "Jira CNV-12345@2026-12-01"); with staged sources produces "<SOURCES_STAMP> (sha256:<digest>)", otherwise auto-hashed from staged sources or "none"
 ROOT=$(git rev-parse --show-toplevel)
 case "$PHASE" in
   sections|roles) ;;
   *) echo "PHASE must be sections or roles" >&2; exit 1 ;;
 esac
-case "$SOURCES_STAMP" in
+case "$CALLER_SOURCES_STAMP" in
   *$'\n'* | *$'\r'*) echo "SOURCES_STAMP must be a single line without CR or LF" >&2; exit 1 ;;
 esac
 SCRATCH=$(mktemp -d)                # never inside the tree: the diff carries the PR's secrets
@@ -385,40 +386,48 @@ git -C "$ROOT" diff "$MB" "$SHA" > "$SCRATCH/pr.patch"
 git -C "$ROOT" -c core.quotePath=false diff --name-only "$MB" "$SHA" > "$SCRATCH/changed"
 # Record every live changed STP under stps/ (excluding templates, deleted STPs, and moved-STP stubs),
 # sorted deterministically and comma-separated, so multi-STP PRs (such as parent + child STPs) list
-# every reviewed STP in `- STP:` and `## Coverage`. For a deletion-only child-STP PR
-# (`stps/<sig>/<feature>/<child>.md` absent at $SHA, basename != stp.md), include its live sibling
-# parent `stps/<sig>/<feature>/stp.md` (when present and not a moved-STP stub) so personas still check
-# the parent for dangling child links while keeping the deleted child path out of `- STP:`. Keep
-# $SCRATCH/changed intact so stage_head still stages untouched sibling STPs when a sibling was deleted
-# or replaced by a stub.
+# every reviewed STP in `- STP:` and `## Coverage`. Only when the PR changes no live STP at all
+# (a deletion-only child-STP PR where `stps/<sig>/<feature>/<child>.md` is absent at $SHA and
+# basename != stp.md), fall back to its live sibling parent `stps/<sig>/<feature>/stp.md` (when
+# present and not a moved-STP stub) so personas still check the parent for dangling child links while
+# keeping the deleted child path out of `- STP:`. Keep $SCRATCH/changed intact so stage_head still
+# stages untouched sibling STPs when a sibling was deleted or replaced by a stub.
+is_live_stp() {
+  git -C "$ROOT" cat-file blob "$SHA:$1" 2>/dev/null \
+    | awk 'BEGIN { m = 0 } /<!--[[:space:]]*STP-MOVED-TO:[[:space:]]*[^[:space:]]+[[:space:]]*-->/ { m = 1 } END { exit m }'
+}
 STP_LIST=$(
   awk '/^stps\/.*\.md$/ && !/^stps\/stp-template\//' "$SCRATCH/changed" \
     | while IFS= read -r f; do
-        if git -C "$ROOT" cat-file -e "$SHA:$f" 2>/dev/null; then
-          if git -C "$ROOT" show "$SHA:$f" \
-               | awk '/<!--[[:space:]]*STP-MOVED-TO:[[:space:]]*[^[:space:]]+[[:space:]]*-->/ { m = 1 } END { exit !m }'; then
-            continue
-          fi
+        if is_live_stp "$f"; then
           printf '%s\n' "$f"
-        else
-          case "$f" in
-            stps/*/*/*.md)
-              if [ "$(basename -- "$f")" != "stp.md" ] \
-                 && [ "$(printf '%s\n' "$f" | awk -F/ '{print NF}')" -eq 4 ]; then
-                parent="$(dirname -- "$f")/stp.md"
-                if git -C "$ROOT" cat-file -e "$SHA:$parent" 2>/dev/null \
-                   && ! git -C "$ROOT" show "$SHA:$parent" \
-                        | awk '/<!--[[:space:]]*STP-MOVED-TO:[[:space:]]*[^[:space:]]+[[:space:]]*-->/ { m = 1 } END { exit !m }'; then
-                  printf '%s\n' "$parent"
-                fi
-              fi
-              ;;
-          esac
         fi
       done \
     | LC_ALL=C sort -u \
     | awk 'NR > 1 { printf ", " } { printf "%s", $0 } END { if (NR) printf "\n" }'
 )
+if [ -z "$STP_LIST" ]; then
+  STP_LIST=$(
+    awk '/^stps\/.*\.md$/ && !/^stps\/stp-template\//' "$SCRATCH/changed" \
+      | while IFS= read -r f; do
+          if ! git -C "$ROOT" cat-file -e "$SHA:$f" 2>/dev/null; then
+            case "$f" in
+              stps/*/*/*.md)
+                if [ "$(basename -- "$f")" != "stp.md" ] \
+                   && [ "$(printf '%s\n' "$f" | awk -F/ '{print NF}')" -eq 4 ]; then
+                  parent="$(dirname -- "$f")/stp.md"
+                  if is_live_stp "$parent"; then
+                    printf '%s\n' "$parent"
+                  fi
+                fi
+                ;;
+            esac
+          fi
+        done \
+      | LC_ALL=C sort -u \
+      | awk 'NR > 1 { printf ", " } { printf "%s", $0 } END { if (NR) printf "\n" }'
+  )
+fi
 [ -n "$STP_LIST" ] \
   || { echo "PR #$PR changes no live STP under stps/ (excluding stps/stp-template/, deleted STPs without a live parent STP, and moved-STP stubs) — nothing for STP review personas to review" >&2; exit 1; }
 stage_head() {
@@ -475,22 +484,24 @@ if [ -n "$SOURCES_DIR" ]; then
   ( cd "$SCRATCH" && find sources -type f | LC_ALL=C sort ) > "$SCRATCH/staged-sources"
   chmod a-w -- "$SCRATCH/staged-sources"
 fi
+STAGED_SOURCE=""
 if [ -n "$SOURCE" ]; then
   [ ! -L "$SOURCE" ] && [ -f "$SOURCE" ] \
     || { echo "SOURCE '$SOURCE' does not exist or is not a regular non-symlink file" >&2; exit 1; }
   cp -- "$SOURCE" "$SCRATCH/feature-request.md"
   chmod a-w -- "$SCRATCH/feature-request.md"
-  SOURCE=feature-request.md
+  STAGED_SOURCE=feature-request.md
 fi
+STAGED_DESIGN=""
 if [ -n "$DESIGN" ]; then
   [ ! -L "$DESIGN" ] && [ -f "$DESIGN" ] \
     || { echo "DESIGN '$DESIGN' does not exist or is not a regular non-symlink file" >&2; exit 1; }
   cp -- "$DESIGN" "$SCRATCH/design-doc.md"
   chmod a-w -- "$SCRATCH/design-doc.md"
-  DESIGN=design-doc.md
+  STAGED_DESIGN=design-doc.md
 fi
-if [ -n "$SOURCE" ] || [ -n "$DESIGN" ] || [ -n "$SOURCES_DIR" ]; then
-  COMPUTED_SOURCES_HASH="sha256:$(
+if [ -n "$STAGED_SOURCE" ] || [ -n "$STAGED_DESIGN" ] || [ -n "$SOURCES_DIR" ]; then
+  COMPUTED_SOURCES_HASH=$(
     cd "$SCRATCH"
     {
       [ -f feature-request.md ] && printf '%s\n' feature-request.md
@@ -502,14 +513,18 @@ if [ -n "$SOURCE" ] || [ -n "$DESIGN" ] || [ -n "$SOURCES_DIR" ]; then
       file_hash=$(hash_stdin < "$rel")
       printf '%s  %s\n' "$file_hash" "$rel"
     done | hash_stdin
-  )"
-  if [ -n "$SOURCES_STAMP" ]; then
-    SOURCES_STAMP="$SOURCES_STAMP ($COMPUTED_SOURCES_HASH)"
+  )
+  if [ -n "$CALLER_SOURCES_STAMP" ]; then
+    EFFECTIVE_SOURCES_STAMP="$CALLER_SOURCES_STAMP (sha256:$COMPUTED_SOURCES_HASH)"
   else
-    SOURCES_STAMP="$COMPUTED_SOURCES_HASH"
+    EFFECTIVE_SOURCES_STAMP="sha256:$COMPUTED_SOURCES_HASH"
   fi
 else
-  SOURCES_STAMP="${SOURCES_STAMP:-none}"
+  if [ -n "$CALLER_SOURCES_STAMP" ]; then
+    EFFECTIVE_SOURCES_STAMP="$CALLER_SOURCES_STAMP"
+  else
+    EFFECTIVE_SOURCES_STAMP="none"
+  fi
 fi
 
 # Validate a persona report (both pre-existing section reports staged for PHASE=roles and newly
@@ -570,7 +585,7 @@ validate_report() {
     "- Persona: $expected_rel"|"- Persona: $expected_rel.md"|"- Persona: docs/review-personas/$expected_rel.md") ;;
     *) echo "$label reports as a different persona ('$persona_line', expected '$expected_rel')" >&2; return 1 ;;
   esac
-  for field in "Reviewed at:$SHA" "Rulebook:$BASE_SHA" "STP:$STP_LIST" "Sources:$SOURCES_STAMP"; do
+  for field in "Reviewed at:$SHA" "Rulebook:$BASE_SHA" "STP:$STP_LIST" "Sources:$EFFECTIVE_SOURCES_STAMP"; do
     key="${field%%:*}"
     expected="- ${key}: ${field#*:}"
     count=$(grep -cE -- "^- ${key}:" <<< "$header" || true)
@@ -635,8 +650,8 @@ failed=""
 while IFS= read -r p <&3; do
   name=$(basename -- "$p" .md)
   src=""
-  [ -n "$SOURCE" ] && src="The feature request is at $SOURCE."
-  [ -n "$DESIGN" ] && src="$src The design doc is at $DESIGN."
+  [ -n "$STAGED_SOURCE" ] && src="The feature request is at $STAGED_SOURCE."
+  [ -n "$STAGED_DESIGN" ] && src="$src The design doc is at $STAGED_DESIGN."
   [ -n "$SOURCES_DIR" ] && src="$src External source snapshots are listed in staged-sources and staged read-only under sources/."
   prior=""
   if [ "$PHASE" = roles ]; then
@@ -649,7 +664,7 @@ review pr.patch and those files under head/. $prior $src Use these exact header 
 - STP: $STP_LIST
 - Reviewed at: $SHA
 - Rulebook: $BASE_SHA
-- Sources: $SOURCES_STAMP
+- Sources: $EFFECTIVE_SOURCES_STAMP
 Report per the output contract." \
         --tools Read --allowedTools Read --strict-mcp-config --add-dir "$SCRATCH" \
         < /dev/null > "reports/$name.md" ); then
@@ -684,9 +699,10 @@ Key safeguards in the recipe. Guards exit instead of continuing — a base ref t
 a remote-tracking branch, cannot be refreshed from its remote, or does not match the PR's target repository
 and branch, a `HEAD` that is not the PR, a PR that changes no live STP under `stps/` (excluding
 `stps/stp-template/`, deleted STPs without a live parent STP, and moved-STP stubs marked with
-`<!-- STP-MOVED-TO: ... -->`; when a PR only deletes a child STP `stps/<sig>/<feature>/<child>.md` without
-editing its parent, its live sibling parent `stps/<sig>/<feature>/stp.md` is added to `- STP:` and staged
-for review while the deleted child path stays out of `- STP:`), a persona set this PR adds, renames or
+`<!-- STP-MOVED-TO: ... -->`; only when a PR changes no live STP at all and deletes a child STP
+`stps/<sig>/<feature>/<child>.md` (a true deletion-only child-STP PR), its live sibling parent
+`stps/<sig>/<feature>/stp.md` is added to `- STP:` and staged for review while the deleted child path
+stays out of `- STP:`), a persona set this PR adds, renames or
 drops, a `PHASE` that is neither value, a `reads:` entry that is not a repo-relative path, a `SOURCES_DIR`
 that does not exist or contains no regular files, a report (either pre-existing in `review-out/` for
 `PHASE=roles` or newly generated in either phase) that fails `validate_report()` — empty, missing or
@@ -730,7 +746,9 @@ design docs) in `SOURCES_DIR`, or paste the feature request into a file and pass
 the VEP or design doc in `DESIGN` (or pass an explicit `SOURCES_STAMP` such as
 `Jira CNV-12345@2026-12-01, VEP-42@abc1234`). Any staged external files are copied read-only into
 `$SCRATCH` and hashed deterministically by sorted relative path and file contents into
-`- Sources: sha256:<digest>` (or `none` when no external source snapshot or explicit stamp is provided).
+`- Sources: sha256:<digest>` — or `<SOURCES_STAMP> (sha256:<digest>)` when both an explicit
+`SOURCES_STAMP` and staged external files are supplied (and `<SOURCES_STAMP>` alone when only an explicit
+stamp is set, or `none` when neither is provided).
 With `SOURCE` unset (and no feature request in `SOURCES_DIR`), `sections/requirements` has no feature
 request and says so, and `roles/product-manager` says so and stops; with `DESIGN` unset (and no design
 doc in `SOURCES_DIR`), `sections/requirements` cannot check design consistency and `roles/feature-owner`
