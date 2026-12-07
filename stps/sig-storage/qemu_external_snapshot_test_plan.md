@@ -135,7 +135,8 @@ This GA plan covers online snapshots selected through the API, guest capture lat
 
 **Testing Goals**
 
-- **[P0]** As a VM owner, verify online snapshots restore captured disk data while later live writes remain intact on the source VM.
+- **[P0]** As a VM owner, verify that an External snapshot of a running Linux VM on OCS Block (RWX) reaches Ready and restores capture-time disk data while later live writes remain intact on the source VM.
+- **[P0]** As a VM owner, verify that an External snapshot of a running Linux VM on a snapshot-capable Filesystem storage class approved for GA reaches Ready and restores capture-time disk data without later writes.
 - **[P0]** As an application owner, verify the frozen interval stays below 100 ms despite storage delays, without snapshot-induced restarts or connection loss.
 - **[P1]** As a VM owner, verify failed capture or restore reports an error without replacing valid live data.
 - **[P1]** As an application owner, verify that a missing guest agent or failed freeze yields a snapshot reported as crash-consistent. Check its reported mode and distinguish storage failures from guest freeze failures.
@@ -170,7 +171,7 @@ None identified from the supplied lab information; environment readiness must be
   - *Details:* Validate the External snapshot lifecycle and user-visible failures. Snapshot consistency depends on whether the guest filesystem is quiesced, including in Direct mode.
 
 - [x] **Automation Testing** — Confirms test automation plan is in place for CI and regression coverage
-  - *Details:* Storage QE automates Tier 1 and Tier 2 storage scenarios in openshift-virtualization-tests. Plan to use the scheduled Tier 2 runs on OCS and HPP. Use OCS for scenarios requiring successful volume snapshots or shared storage. Run applicable checks on HPP where they can complete with node-local storage and without a successful volume snapshot. Windows Tier 3 runs in a dedicated cycle. For GA, merge the required automation and run it in release checklist jobs.
+  - *Details:* Storage QE automates Tier 1 and Tier 2 storage scenarios in openshift-virtualization-tests. Use OCS Block for new snapshot-dependent scenarios in scheduled Tier 2 runs. Continue applicable scheduled regression coverage on HPP. The Tier 1 API rejection checks in TS-02, TS-03, TS-17 and TS-30 can run on OCS or HPP. Run TS-47 and TS-48 after the GA Filesystem configuration is confirmed. Windows Tier 3 runs in a dedicated cycle. For GA, merge the required automation and run it in release checklist jobs.
 
 - [x] **Regression Testing** — Verifies that new changes do not break existing functionality
   - *Details:* Run the Storage SIG's existing Direct snapshot creation, restore, deletion, permission, Windows and snapshot-upgrade suites on the feature-enabled build, including offline snapshot coverage. They must retain their existing outcomes. The existing-test duplicate check ran; inspected tests do not explicitly select External mode, so they do not replace this feature's scenarios.
@@ -198,7 +199,7 @@ None identified from the supplied lab information; environment readiness must be
 **Integration & Compatibility**
 
 - [x] **Compatibility Testing** — Ensures feature works across supported platforms, versions, and configurations
-  - *Details:* Cover supported Linux volume modes and multi-disk configurations, plus Windows VSS behavior in Tier 3. Existing Direct behavior remains regression coverage.
+  - *Details:* Use Linux VMs with OCS Block volumes for capture and restore in TS-01 and TS-04. Cover Filesystem capture and restore separately in TS-47 and TS-48 once the GA configuration is confirmed. Include multi-disk configurations and Windows VSS behavior in Tier 3. Existing Direct behavior remains regression coverage.
 
 - [x] **Upgrade Testing** — Validates upgrade paths from previous versions, data migration, and configuration preservation
   - *Details:* Create an External snapshot before a supported upgrade and restore it afterward; compare restored data with the captured data. Confirm the supported upgrade path before execution. Existing Direct snapshot-upgrade tests remain regression coverage.
@@ -221,7 +222,7 @@ None identified from the supplied lab information; environment readiness must be
 - **CPU Virtualization:** Hardware virtualization enabled on both workers for representative Linux and Windows guests.
 - **Compute Resources:** Capacity for one active multi-disk guest, recovery placement and a concurrent workload probe; record allocated CPU, memory and disk sizes in execution evidence rather than assuming an unprovided lab inventory.
 - **Special Hardware:** N/A; no device-specific snapshot requirement is stated.
-- **Storage:** Use OCS (`ocs-storagecluster-ceph-rbd-virtualization`) for snapshot and shared storage coverage. The standard configuration uses block volumes. Confirm the supported filesystem volume configuration before running those cases. The HPP lane uses its configured hostpath class (`hostpath-csi-basic` or `hostpath-csi-pvc-block`). The QE matrix lists both HPP classes without volume snapshot support. Provide sufficient capacity and quota for the temporary volume on the first disk's storage class, with a default size of up to 1.1 times the VM disk capacity. Provide controlled storage snapshot latency for timing scenarios.
+- **Storage:** Use OCS (`ocs-storagecluster-ceph-rbd-virtualization`, Block/RWX) for scheduled snapshot and shared storage coverage. Filesystem capture and restore require a named snapshot-capable storage class and access mode approved for GA. Record those scenarios as blocked until the configuration is confirmed. Use the configured HPP class (`hostpath-csi-basic` or `hostpath-csi-pvc-block`) for applicable API rejection checks and regression coverage. The QE matrix lists both HPP classes without volume snapshot support. Provide sufficient capacity and quota for the temporary volume on the first disk's storage class, with a default size of up to 1.1 times the VM disk capacity. Provide controlled storage snapshot latency for timing scenarios.
 - **Network:** Guest connectivity permitting continuous application probes and post-recovery access; no new network topology is required.
 - **Required Operators:** OpenShift Virtualization and the supported storage operator/driver providing snapshots.
 - **Platform:** Supported bare-metal OpenShift lab, with node disruption isolated from other workloads.
@@ -231,7 +232,7 @@ None identified from the supplied lab information; environment readiness must be
 #### **3.1. Testing Tools & Frameworks**
 
 - **Test Framework:** Standard tooling; no additional framework required.
-- **CI/CD:** Plan to use the existing scheduled Storage Tier 2 runs on OCS and HPP. Confirm availability of fault injection in the scheduled runs and reserve a dedicated Windows Tier 3 execution slot.
+- **CI/CD:** Use scheduled Storage Tier 2 runs for new snapshot-dependent coverage on OCS Block and applicable existing regression on HPP. Use Tier 1 execution for HPP-eligible API rejection checks. Confirm availability of fault injection in the scheduled runs and reserve a dedicated Windows Tier 3 execution slot.
 - **Other Tools:** External snapshot logs report the freezing, frozen and unfreezing durations; use the frozen duration for the 100-ms target. Use controlled storage-delay injection and a guest workload probe that detects interruptions throughout the operation.
 
 #### **4. Entry Criteria**
@@ -241,6 +242,7 @@ None identified from the supplied lab information; environment readiness must be
 - [ ] Confirm and verify the supported GA setup for External snapshots and utility volumes, including any required packages and agreed enablement behavior.
 - [ ] Confirm the fallback behavior and expected reported mode for TS-10, TS-11 and TS-29 with the feature owner before executing those scenarios.
 - [ ] Confirm the GA target version, support matrix, non-disk state requirements and supported OCP pairing with the release owner.
+- [ ] Confirm and record the GA-supported snapshot-capable Filesystem storage class and access mode before executing TS-47 and TS-48.
 - [ ] Confirm the supported upgrade path for the External snapshot upgrade scenario.
 - [ ] Confirm storage-delay and workload-continuity measurement acceptance with Dev/QE.
 - [ ] Collect the scope agreements, risk sign-offs and human STP approval before execution.
@@ -291,15 +293,15 @@ None identified from the supplied lab information; environment readiness must be
 ### **III. Test Scenarios & Traceability**
 
 - **[CNV-97387]** — As a VM owner, I want to capture disk snapshots while my VM runs
-  - *Test Scenario:* **TS-01**: [Tier 1] Verify External snapshot completes while VM remains running
+  - *Test Scenario:* **TS-01**: [Tier 1] Verify an External snapshot on OCS Block (RWX) reaches Ready while the Linux VM remains running
     - *Priority:* P0
-  - *Test Scenario:* **TS-02**: [Tier 1] Verify unavailable External mode rejects capture without guest changes
+  - *Test Scenario:* **TS-02**: [Tier 1] On OCS or HPP, verify an External request is rejected because External mode is unavailable and the guest is unchanged
     - *Priority:* P1
-  - *Test Scenario:* **TS-03**: [Tier 1] Verify unsupported snapshot modes return a descriptive error
+  - *Test Scenario:* **TS-03**: [Tier 1] On OCS or HPP, verify an unsupported snapshot mode is rejected with a descriptive error
     - *Priority:* P1
 
 - **[CNV-97387]** — As a VM owner, I want restored disks to contain the captured data
-  - *Test Scenario:* **TS-04**: [Tier 2] Verify restored disks contain capture-time data, excluding later writes
+  - *Test Scenario:* **TS-04**: [Tier 2] Restore an External snapshot of a Linux VM on OCS Block (RWX) and verify that the restored disks contain capture-time data, excluding later writes
     - *Priority:* P0
   - *Test Scenario:* **TS-05**: [Tier 1] Verify the restore status reports the snapshot is not ready and the target VM disks remain unchanged
     - *Priority:* P1
@@ -333,7 +335,7 @@ None identified from the supplied lab information; environment readiness must be
 - **[CNV-97387]** — As an administrator, I want bounded temporary storage use during snapshot capture
   - *Test Scenario:* **TS-16**: [Tier 1] Verify positive temporary-capacity settings are accepted for External snapshots
     - *Priority:* P1
-  - *Test Scenario:* **TS-17**: [Tier 1] Verify invalid temporary-capacity requests return validation errors
+  - *Test Scenario:* **TS-17**: [Tier 1] On OCS or HPP, verify an invalid temporary capacity is rejected with a capacity validation error
     - *Priority:* P1
   - *Test Scenario:* **TS-18**: [Tier 2] Verify the snapshot reports failure when temporary storage is exhausted and that recovery preserves acknowledged writes and releases temporary storage
     - *Priority:* P1
@@ -368,7 +370,7 @@ None identified from the supplied lab information; environment readiness must be
     - *Priority:* P1
 
 - **[CNV-97387]** — As a VM owner, I want capture to handle VM lifecycle and disk configuration
-  - *Test Scenario:* **TS-30**: [Tier 1] Verify an explicit External snapshot request for a stopped VM is rejected with a message that the VM must be running
+  - *Test Scenario:* **TS-30**: [Tier 1] On OCS or HPP, verify an explicit External snapshot request for a stopped VM is rejected with a message that the VM must be running
     - *Priority:* P1
   - *Test Scenario:* **TS-31**: [Tier 2] Verify capture includes persistent, snapshot-capable hotplugged disks and restores their captured data
     - *Priority:* P1
@@ -414,6 +416,12 @@ None identified from the supplied lab information; environment readiness must be
     - *Priority:* P1
   - *Test Scenario:* **TS-46**: [Tier 2] Verify that when an otherwise valid user-requested temporary capacity exceeds remaining namespace storage quota, no usable External snapshot is produced, quota usage stays within the limit and source VM disk data remains intact
     - *Priority:* P1
+
+- **[CNV-102556]** — As a VM owner, I want to capture and restore disk data for a Linux VM using a GA-supported Filesystem volume
+  - *Test Scenario:* **TS-47**: [Tier 1] On the confirmed snapshot-capable Filesystem storage class, verify an External snapshot reaches Ready while the Linux VM remains running
+    - *Priority:* P0
+  - *Test Scenario:* **TS-48**: [Tier 2] Restore an External snapshot of a Linux VM on the confirmed Filesystem storage class and verify that the restored disks contain capture-time data, excluding later writes
+    - *Priority:* P0
 
 ---
 
