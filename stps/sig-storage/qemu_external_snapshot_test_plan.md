@@ -1,6 +1,6 @@
 # Openshift-virtualization-tests Test plan
 
-## **Online VMSnapshot using QEMU external snapshots - Quality Engineering Plan**
+## **Online VM Snapshots (External Mode) - Quality Engineering Plan**
 
 ### **Metadata & Tracking**
 
@@ -52,7 +52,7 @@ This review records the source requirements and the decisions requiring confirma
 - [x] **Testability**
   - *Note any requirements that are unclear or untestable:*
     - Noam confirmed that acknowledged writes must be preserved on retained disks before temporary storage cleanup when the VM is deleted during capture ([review comment](https://github.com/RedHatQE/openshift-virtualization-tests-design-docs/pull/208#discussion_r4657342008)).
-    - Confirm the expected fallback and reported mode for TS-10, TS-11 and TS-29 on the target CNV build. The [VEP](https://github.com/kubevirt/enhancements/blob/main/veps/sig-storage/321-online-vmsnapshot-qemu-external-snapshots/vep.md#functional-testing-approach) describes fallback when the guest agent is unavailable. The [upstream implementation](https://github.com/kubevirt/kubevirt/blob/5d138668336dc1e7aeb2a10164a3235cb499d17b/pkg/virt-launcher/virtwrap/storage/external_snapshot.go#L752-L763) can report a freeze error and advise retrying in Direct mode.
+    - For TS-10, TS-11 and TS-29, confirm whether users on the target CNV build should see a crash-consistent snapshot with a reported mode or a freeze error with guidance to retry in Direct mode. The VEP describes fallback when the guest agent is unavailable. [VEP testing approach](https://github.com/kubevirt/enhancements/blob/main/veps/sig-storage/321-online-vmsnapshot-qemu-external-snapshots/vep.md#functional-testing-approach)
     - The release owner must confirm the planned GA target before execution.
     - Confirm the GA treatment and coverage of persistent TPM, EFI and virtiofs state; the Alpha limitation was planned to be addressed for Beta.
 
