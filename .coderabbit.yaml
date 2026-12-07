@@ -136,6 +136,7 @@ knowledge_base:
       - "CLAUDE.md"
       - "AGENTS.md"
       - "docs/stp-guide.md"
+      - "docs/testing-maturity-guide.md"
       - "stps/stp-template/stp.md"
       - "stps/stp-template/child-stp.md"
 
