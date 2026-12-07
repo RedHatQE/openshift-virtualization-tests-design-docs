@@ -51,7 +51,6 @@ This review records the source requirements and the decisions requiring confirma
 
 - [x] **Testability**
   - *Note any requirements that are unclear or untestable:*
-    - The task has no explicit acceptance criteria or implementation PR links; coverage is derived through code impact analysis and the parent feature/design baseline.
     - Noam confirmed that acknowledged writes must be preserved on retained disks before temporary storage cleanup when the VM is deleted during capture ([review comment](https://github.com/RedHatQE/openshift-virtualization-tests-design-docs/pull/208#discussion_r4657342008)).
     - Confirm the expected fallback and reported mode for TS-10, TS-11 and TS-29 on the target CNV build. The [VEP](https://github.com/kubevirt/enhancements/blob/main/veps/sig-storage/321-online-vmsnapshot-qemu-external-snapshots/vep.md#functional-testing-approach) describes fallback when the guest agent is unavailable. The [upstream implementation](https://github.com/kubevirt/kubevirt/blob/5d138668336dc1e7aeb2a10164a3235cb499d17b/pkg/virt-launcher/virtwrap/storage/external_snapshot.go#L752-L763) can report a freeze error and advise retrying in Direct mode.
     - The release owner must confirm the planned GA target before execution.
@@ -68,7 +67,6 @@ This review records the source requirements and the decisions requiring confirma
     - The console allows a user to select External mode and presents distinguishable, actionable errors when a snapshot request fails.
     - A completed External snapshot created before a supported upgrade remains restorable afterward.
   - *Note any gaps or missing criteria:*
-    - These are proposed, source-derived criteria for review, not acceptance criteria recorded on CNV-100735.
     - The final GA support matrix, enablement behavior and non-disk state coverage require confirmation; backup-provider integration boundaries require the agreement listed in Out of Scope.
 
 - [x] **Non-Functional Requirements (NFRs)**
