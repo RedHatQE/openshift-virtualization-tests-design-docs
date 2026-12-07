@@ -30,10 +30,12 @@ docs/review-personas/_output-contract.md, together with every path in that perso
 Read those files from the base branch, not the PR — a PR can edit the rulebook it is judged by,
 so get them with `git show <base>:<path>` if you have shell access.
 
-Then review <STP path(s)> at commit <sha> against rulebook commit <base-sha>, using this diff:
+Then review <STP path(s)> at commit <sha> against rulebook commit <base-sha> and sources
+<sources-stamp> ("none", "sha256:<digest>", or an explicit external-source identifier such as
+"Jira CNV-12345@2026-12-01, VEP-42@abc1234"), using this diff:
 <paste `gh pr diff <number>` output>
 For a role run (`roles/*`), also include the six current section reports from commit <sha>,
-rulebook <base-sha>, and the same STP path(s).
+rulebook <base-sha>, sources <sources-stamp>, and the same STP path(s).
 
 Start the report with the contract's `## Persona run` header — `- Persona:`, `- STP:`,
 `- Reviewed at:`, `- Rulebook:`, `- Sources:`, `- Findings:` — end it with a `## Cleared` block,
@@ -150,6 +152,7 @@ stps/stp-template/child-stp.md and docs/review-personas/_output-contract.md.
 STP: stps/sig-network/<feature>/stp.md
 Reviewed at: <full 40-char commit SHA>
 Rulebook: <full 40-char base commit SHA>
+Sources: <none | sha256:<digest> | explicit external-source identifier>
 Diff:
 <paste `gh pr diff 123` output here>
 
@@ -158,7 +161,7 @@ Start the report with the contract's `## Persona run` header, every line present
 - STP: <the STP path(s) above — comma-separated and lexicographically sorted when the PR modifies multiple STPs>
 - Reviewed at: <the same full SHA, 40 characters>
 - Rulebook: <the same full base SHA, 40 characters>
-- Sources: <Jira key(s), VEP, feature request — or "not linked">
+- Sources: <the same sources stamp — "none", "sha256:<digest>", or explicit identifier like "Jira CNV-12345@2026-12-01, VEP-42@abc1234">
 - Findings: <count>
 End it with a `## Cleared` block.
 ```
@@ -169,13 +172,17 @@ Whichever persona you run, the message carries four things (five for a role run)
 2. every repository path in its `reads:` — for `traceability` that is `AGENTS.md`, the guide, the tiers
    doc, the parent template and the child template,
 3. `docs/review-personas/_output-contract.md`,
-4. the STP(s), the diff, the PR head commit SHA, the base rulebook commit SHA, and any
-   `<angle-bracketed>` source you were able to paste — when a PR modifies multiple STPs (for example, a
-   parent STP and a child STP), list every live changed path under `stps/` (excluding
-   `stps/stp-template/`, deleted STPs, and moved-STP stubs marked with `<!-- STP-MOVED-TO: ... -->`),
-   sorted lexicographically (`LC_ALL=C`) and comma-separated, in `- STP:`,
+4. the STP(s), the diff, the PR head commit SHA, the base rulebook commit SHA, the external sources
+   stamp (`none`, `sha256:<digest>`, or an explicit identifier such as
+   `Jira CNV-12345@2026-12-01, VEP-42@abc1234`), and any `<angle-bracketed>` source you were able to
+   paste — when a PR modifies multiple STPs (for example, a parent STP and a child STP), list every live
+   changed path under `stps/` (excluding `stps/stp-template/`, deleted STPs, and moved-STP stubs marked
+   with `<!-- STP-MOVED-TO: ... -->`), sorted lexicographically (`LC_ALL=C`) and comma-separated, in
+   `- STP:`. When a PR only deletes a child STP (`stps/<sig>/<feature>/<child>.md`) without editing its
+   parent, include the live sibling parent `stps/<sig>/<feature>/stp.md` (if it exists and is not a
+   moved-STP stub) in `- STP:` while keeping the deleted child path out of `- STP:`,
 5. for a role run (`roles/*`), the current six section reports from the same PR commit SHA, rulebook
-   commit SHA, and STP list — roles cite section findings rather than re-deriving them.
+   commit SHA, sources stamp, and STP list — roles cite section findings rather than re-deriving them.
 
 In a chat window with no file access, paste the contents of all of them as one message. Dropping the
 template costs the field names every finding cites; dropping the tiers doc costs every tier judgement.
@@ -194,13 +201,18 @@ PR=${PR:?set PR to the pull request number}
 PHASE=${PHASE:-sections}            # sections first; roles run after the author answers them
 SOURCE=${SOURCE:-}                  # path to a pasted feature request, when you have one
 DESIGN=${DESIGN:-}                  # path to a pasted VEP/design doc (for sections/requirements and roles/feature-owner)
+SOURCES_DIR=${SOURCES_DIR:-}        # optional directory of fetched external source snapshots (Jira exports, VEPs, design docs)
+SOURCES_STAMP=${SOURCES_STAMP:-}    # optional explicit source stamp (e.g., "Jira CNV-12345@2026-12-01"); auto-hashed from staged sources, or "none"
 ROOT=$(git rev-parse --show-toplevel)
 case "$PHASE" in
   sections|roles) ;;
   *) echo "PHASE must be sections or roles" >&2; exit 1 ;;
 esac
+case "$SOURCES_STAMP" in
+  *$'\n'* | *$'\r'*) echo "SOURCES_STAMP must be a single line without CR or LF" >&2; exit 1 ;;
+esac
 SCRATCH=$(mktemp -d)                # never inside the tree: the diff carries the PR's secrets
-trap 'rm -rf -- "$SCRATCH"' EXIT
+trap 'chmod -R u+w -- "$SCRATCH" 2>/dev/null || true; rm -rf -- "$SCRATCH"' EXIT
 
 # Verify the base remote matches the PR's target repository and branch BEFORE fetching or using $BASE:
 # a fork remote such as origin/main would otherwise fetch and review against the wrong rulebook.
@@ -373,23 +385,42 @@ git -C "$ROOT" diff "$MB" "$SHA" > "$SCRATCH/pr.patch"
 git -C "$ROOT" -c core.quotePath=false diff --name-only "$MB" "$SHA" > "$SCRATCH/changed"
 # Record every live changed STP under stps/ (excluding templates, deleted STPs, and moved-STP stubs),
 # sorted deterministically and comma-separated, so multi-STP PRs (such as parent + child STPs) list
-# every reviewed STP in `- STP:` and `## Coverage`. Keep $SCRATCH/changed intact so stage_head still
-# stages untouched sibling STPs when a sibling was deleted or replaced by a stub.
+# every reviewed STP in `- STP:` and `## Coverage`. For a deletion-only child-STP PR
+# (`stps/<sig>/<feature>/<child>.md` absent at $SHA, basename != stp.md), include its live sibling
+# parent `stps/<sig>/<feature>/stp.md` (when present and not a moved-STP stub) so personas still check
+# the parent for dangling child links while keeping the deleted child path out of `- STP:`. Keep
+# $SCRATCH/changed intact so stage_head still stages untouched sibling STPs when a sibling was deleted
+# or replaced by a stub.
 STP_LIST=$(
   awk '/^stps\/.*\.md$/ && !/^stps\/stp-template\//' "$SCRATCH/changed" \
-    | LC_ALL=C sort -u \
     | while IFS= read -r f; do
-        git -C "$ROOT" cat-file -e "$SHA:$f" 2>/dev/null || continue
-        if git -C "$ROOT" show "$SHA:$f" \
-             | awk '/<!--[[:space:]]*STP-MOVED-TO:[[:space:]]*[^[:space:]]+[[:space:]]*-->/ { m = 1 } END { exit !m }'; then
-          continue
+        if git -C "$ROOT" cat-file -e "$SHA:$f" 2>/dev/null; then
+          if git -C "$ROOT" show "$SHA:$f" \
+               | awk '/<!--[[:space:]]*STP-MOVED-TO:[[:space:]]*[^[:space:]]+[[:space:]]*-->/ { m = 1 } END { exit !m }'; then
+            continue
+          fi
+          printf '%s\n' "$f"
+        else
+          case "$f" in
+            stps/*/*/*.md)
+              if [ "$(basename -- "$f")" != "stp.md" ] \
+                 && [ "$(printf '%s\n' "$f" | awk -F/ '{print NF}')" -eq 4 ]; then
+                parent="$(dirname -- "$f")/stp.md"
+                if git -C "$ROOT" cat-file -e "$SHA:$parent" 2>/dev/null \
+                   && ! git -C "$ROOT" show "$SHA:$parent" \
+                        | awk '/<!--[[:space:]]*STP-MOVED-TO:[[:space:]]*[^[:space:]]+[[:space:]]*-->/ { m = 1 } END { exit !m }'; then
+                  printf '%s\n' "$parent"
+                fi
+              fi
+              ;;
+          esac
         fi
-        printf '%s\n' "$f"
       done \
+    | LC_ALL=C sort -u \
     | awk 'NR > 1 { printf ", " } { printf "%s", $0 } END { if (NR) printf "\n" }'
 )
 [ -n "$STP_LIST" ] \
-  || { echo "PR #$PR changes no live STP under stps/ (excluding stps/stp-template/, deleted STPs, and moved-STP stubs) — nothing for STP review personas to review" >&2; exit 1; }
+  || { echo "PR #$PR changes no live STP under stps/ (excluding stps/stp-template/, deleted STPs without a live parent STP, and moved-STP stubs) — nothing for STP review personas to review" >&2; exit 1; }
 stage_head() {
   git -C "$ROOT" cat-file -e "$SHA:$1" 2>/dev/null || return 0    # deleted by this PR
   mkdir -p -- "$SCRATCH/head/$(dirname -- "$1")"
@@ -410,32 +441,190 @@ while IFS= read -r f; do
 done < "$SCRATCH/changed"
 ( cd "$SCRATCH/head" && find . -type f | sed 's|^\./|head/|' | sort ) > "$SCRATCH/staged-head"
 
-# The persona runs with its cwd in $SCRATCH, so an external source has to be copied in to be readable.
+hash_stdin() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum | awk '{print $1}'
+  elif command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 | awk '{print $1}'
+  else
+    echo "neither sha256sum nor shasum found" >&2
+    return 1
+  fi
+}
+
+# Stage any external sources (SOURCES_DIR, SOURCE, DESIGN) read-only inside $SCRATCH and bind both
+# phases to a deterministic `- Sources:` stamp so changing external sources between PHASE=sections
+# and PHASE=roles aborts PHASE=roles until affected section personas are re-run.
+if [ -n "$SOURCES_DIR" ]; then
+  sources_dir=$SOURCES_DIR
+  while [[ "$sources_dir" != "/" && "$sources_dir" == */ ]]; do sources_dir=${sources_dir%/}; done
+  [[ "$sources_dir" == -* ]] && sources_dir="./$sources_dir"
+  [ ! -L "$sources_dir" ] && [ -d "$sources_dir" ] \
+    || { echo "SOURCES_DIR '$SOURCES_DIR' does not exist or is not a real directory" >&2; exit 1; }
+  bad=$(find "$sources_dir" -type l -print)
+  [ -z "$bad" ] || { echo "SOURCES_DIR must not contain symlinks" >&2; exit 1; }
+  bad=$(find "$sources_dir" ! -type f ! -type d -print)
+  [ -z "$bad" ] || { echo "SOURCES_DIR must contain only regular files and directories" >&2; exit 1; }
+  bad=$(find "$sources_dir" -name $'*\n*' -print)
+  [ -z "$bad" ] || { echo "SOURCES_DIR filenames must not contain newlines" >&2; exit 1; }
+  mkdir -p -- "$SCRATCH/sources"
+  cp -RP -- "$sources_dir/." "$SCRATCH/sources/"
+  [ "$(find "$SCRATCH/sources" -type f | awk 'END { print NR }')" -gt 0 ] \
+    || { echo "SOURCES_DIR '$SOURCES_DIR' contains no regular files" >&2; exit 1; }
+  chmod -R a-w -- "$SCRATCH/sources"
+  ( cd "$SCRATCH" && find sources -type f | LC_ALL=C sort ) > "$SCRATCH/staged-sources"
+  chmod a-w -- "$SCRATCH/staged-sources"
+fi
 if [ -n "$SOURCE" ]; then
+  [ ! -L "$SOURCE" ] && [ -f "$SOURCE" ] \
+    || { echo "SOURCE '$SOURCE' does not exist or is not a regular non-symlink file" >&2; exit 1; }
   cp -- "$SOURCE" "$SCRATCH/feature-request.md"
+  chmod a-w -- "$SCRATCH/feature-request.md"
   SOURCE=feature-request.md
 fi
 if [ -n "$DESIGN" ]; then
+  [ ! -L "$DESIGN" ] && [ -f "$DESIGN" ] \
+    || { echo "DESIGN '$DESIGN' does not exist or is not a regular non-symlink file" >&2; exit 1; }
   cp -- "$DESIGN" "$SCRATCH/design-doc.md"
+  chmod a-w -- "$SCRATCH/design-doc.md"
   DESIGN=design-doc.md
 fi
+if [ -n "$SOURCE" ] || [ -n "$DESIGN" ] || [ -n "$SOURCES_DIR" ]; then
+  COMPUTED_SOURCES_HASH="sha256:$(
+    cd "$SCRATCH"
+    {
+      [ -f feature-request.md ] && printf '%s\n' feature-request.md
+      [ -f design-doc.md ] && printf '%s\n' design-doc.md
+      if [ -d sources ]; then
+        find sources -type f | LC_ALL=C sort
+      fi
+    } | while IFS= read -r rel; do
+      file_hash=$(hash_stdin < "$rel")
+      printf '%s  %s\n' "$file_hash" "$rel"
+    done | hash_stdin
+  )"
+  if [ -n "$SOURCES_STAMP" ]; then
+    SOURCES_STAMP="$SOURCES_STAMP ($COMPUTED_SOURCES_HASH)"
+  else
+    SOURCES_STAMP="$COMPUTED_SOURCES_HASH"
+  fi
+else
+  SOURCES_STAMP="${SOURCES_STAMP:-none}"
+fi
+
+# Validate a persona report (both pre-existing section reports staged for PHASE=roles and newly
+# generated reports from either phase). All stamp checks are scoped strictly to the contiguous
+# bullet block directly under `## Persona run` so body quotes or conflicting/duplicate header lines
+# never pass. Uses \140 for backtick inside awk so the surrounding Markdown code fence stays intact.
+validate_report() {
+  local report="$1" expected_rel="$2" label="${3:-$2}"
+  local header persona_count persona_line field key expected count match
+  local findings_count findings_match
+  [[ -s "$report" ]] || { echo "$label is missing or empty ($report)" >&2; return 1; }
+  if LC_ALL=C grep -q $'\r' -- "$report"; then
+    echo "$label must use LF line endings (found CR)" >&2; return 1
+  fi
+  awk '
+    BEGIN { bt3 = "\140\140\140"; bt = "\140" }
+    {
+      if (!first_seen && $0 !~ /^[[:space:]]*$/) {
+        first_seen = 1
+        if ($0 != "## Persona run") first_bad = 1
+      }
+      trimmed = $0
+      sub(/^[[:space:]]*/, "", trimmed)
+      if (!in_fence) {
+        if (substr(trimmed, 1, 3) == bt3 || substr(trimmed, 1, 3) == "~~~") {
+          ch = substr(trimmed, 1, 1)
+          len = 0
+          while (substr(trimmed, len + 1, 1) == ch) len++
+          if (ch == "~" || index(substr(trimmed, len + 1), bt) == 0) {
+            in_fence = 1; fence_ch = ch; fence_len = len
+            next
+          }
+        }
+      } else {
+        len = 0
+        while (substr(trimmed, len + 1, 1) == fence_ch) len++
+        if (len >= fence_len && substr(trimmed, len + 1) ~ /^[[:space:]]*$/) {
+          in_fence = 0; fence_ch = ""; fence_len = 0
+        }
+        next
+      }
+      if ($0 == "## Persona run") count++
+    }
+    END { exit !(first_seen && !first_bad && count == 1) }
+  ' "$report" \
+    || { echo "$label must begin with '## Persona run' as its first non-blank line and contain it exactly once outside code fences" >&2; return 1; }
+  header=$(awk '
+    /^## Persona run$/ && !in_hdr          { in_hdr = 1; next }
+    in_hdr && !started && /^[[:space:]]*$/ { next }
+    in_hdr && /^- /                        { started = 1; print; next }
+    in_hdr                                 { exit }
+  ' "$report")
+  persona_count=$(grep -cE -- '^- Persona:' <<< "$header" || true)
+  [ "$persona_count" -eq 1 ] \
+    || { echo "$label header must contain exactly one '- Persona:' line (found $persona_count)" >&2; return 1; }
+  persona_line=$(grep -E -- '^- Persona:' <<< "$header")
+  case "$persona_line" in
+    "- Persona: $expected_rel"|"- Persona: $expected_rel.md"|"- Persona: docs/review-personas/$expected_rel.md") ;;
+    *) echo "$label reports as a different persona ('$persona_line', expected '$expected_rel')" >&2; return 1 ;;
+  esac
+  for field in "Reviewed at:$SHA" "Rulebook:$BASE_SHA" "STP:$STP_LIST" "Sources:$SOURCES_STAMP"; do
+    key="${field%%:*}"
+    expected="- ${key}: ${field#*:}"
+    count=$(grep -cE -- "^- ${key}:" <<< "$header" || true)
+    match=$(grep -cxF -- "$expected" <<< "$header" || true)
+    [ "$count" -eq 1 ] && [ "$match" -eq 1 ] \
+      || { echo "$label header must contain exactly one matching '$expected' line (found $count '${key}' lines, $match exact matches)" >&2; return 1; }
+  done
+  findings_count=$(grep -cE -- '^- Findings:' <<< "$header" || true)
+  findings_match=$(grep -cE -- '^- Findings: [0-9]+$' <<< "$header" || true)
+  [ "$findings_count" -eq 1 ] && [ "$findings_match" -eq 1 ] \
+    || { echo "$label header must contain exactly one numeric '- Findings: <N>' line" >&2; return 1; }
+  awk '
+    BEGIN { bt3 = "\140\140\140"; bt = "\140" }
+    {
+      trimmed = $0
+      sub(/^[[:space:]]*/, "", trimmed)
+      if (!in_fence) {
+        if (substr(trimmed, 1, 3) == bt3 || substr(trimmed, 1, 3) == "~~~") {
+          ch = substr(trimmed, 1, 1)
+          len = 0
+          while (substr(trimmed, len + 1, 1) == ch) len++
+          if (ch == "~" || index(substr(trimmed, len + 1), bt) == 0) {
+            in_fence = 1; fence_ch = ch; fence_len = len
+            next
+          }
+        }
+      } else {
+        len = 0
+        while (substr(trimmed, len + 1, 1) == fence_ch) len++
+        if (len >= fence_len && substr(trimmed, len + 1) ~ /^[[:space:]]*$/) {
+          in_fence = 0; fence_ch = ""; fence_len = 0
+        }
+        next
+      }
+      if ($0 == "## Cleared") { in_cleared = 1; next }
+      if (in_cleared && /^##?[[:space:]]/) { in_cleared = 0 }
+      if (in_cleared && /^-[[:space:]]+[^[:space:]]/) { found = 1 }
+    }
+    END { exit !found }
+  ' "$report" \
+    || { echo "$label has no populated '## Cleared' block" >&2; return 1; }
+}
 
 mkdir -p -- "$SCRATCH/reports"
 if [ "$PHASE" = roles ]; then
-  # A role cites the section finding rather than re-deriving it, so it needs those reports — and they
-  # must come from this exact PR commit, base rulebook revision, and STP list, not an earlier run.
-  # Stage them in a separate directory so role outputs in reports/ never bleed across role streams.
+  # A role cites the section finding rather than re-deriving it, so it needs valid section reports
+  # from this exact PR commit, base rulebook revision, STP list, and external sources stamp — not an
+  # earlier or stamp-only run. If external sources changed since PHASE=sections, validation fails here
+  # so the affected section personas are re-run first. Stage them separately so role outputs in
+  # reports/ never bleed across role streams.
   mkdir -p -- "$SCRATCH/section-reports"
   while IFS= read -r f; do
     name=$(basename -- "$f" .md)
-    [ -s "$ROOT/review-out/$name.md" ] \
-      || { echo "PHASE=roles needs the section reports: $name.md is missing" >&2; exit 1; }
-    grep -qxF -- "- Reviewed at: $SHA" "$ROOT/review-out/$name.md" \
-      || { echo "section report $name.md is from a different PR commit (expected $SHA)" >&2; exit 1; }
-    grep -qxF -- "- Rulebook: $BASE_SHA" "$ROOT/review-out/$name.md" \
-      || { echo "section report $name.md is from a different base/rulebook commit (expected $BASE_SHA)" >&2; exit 1; }
-    grep -qxF -- "- STP: $STP_LIST" "$ROOT/review-out/$name.md" \
-      || { echo "section report $name.md does not match changed STPs (expected $STP_LIST)" >&2; exit 1; }
+    validate_report "$ROOT/review-out/$name.md" "sections/$name" "section report $name.md"
     cp -- "$ROOT/review-out/$name.md" "$SCRATCH/section-reports/"
   done < "$SCRATCH/base-sections"
 fi
@@ -445,8 +634,10 @@ failed=""
 # would otherwise inherit the list, swallow every name after the first, and end the run after one persona.
 while IFS= read -r p <&3; do
   name=$(basename -- "$p" .md)
-  src="";   [ -n "$SOURCE" ] && src="The feature request is at $SOURCE."
+  src=""
+  [ -n "$SOURCE" ] && src="The feature request is at $SOURCE."
   [ -n "$DESIGN" ] && src="$src The design doc is at $DESIGN."
+  [ -n "$SOURCES_DIR" ] && src="$src External source snapshots are listed in staged-sources and staged read-only under sources/."
   prior=""
   if [ "$PHASE" = roles ]; then
     prior="The section reports are: $(awk -F/ '{print "section-reports/" $NF}' "$SCRATCH/base-sections" | paste -sd, -)."
@@ -458,6 +649,7 @@ review pr.patch and those files under head/. $prior $src Use these exact header 
 - STP: $STP_LIST
 - Reviewed at: $SHA
 - Rulebook: $BASE_SHA
+- Sources: $SOURCES_STAMP
 Report per the output contract." \
         --tools Read --allowedTools Read --strict-mcp-config --add-dir "$SCRATCH" \
         < /dev/null > "reports/$name.md" ); then
@@ -468,33 +660,11 @@ Report per the output contract." \
 done 3< "$SCRATCH/base-$PHASE"
 
 [ -z "$failed" ] || { echo "no report from:$failed" >&2; exit 1; }
-# A report is the contract's run header, not any text containing the SHA: a CLI that echoed its own
-# invocation would otherwise pass.
+# Validate every newly generated report with the same header-scoped contract checks before replacing
+# review-out/.
 while IFS= read -r p <&3; do
   name=$(basename -- "$p" .md)
-  report="$SCRATCH/reports/$name.md"
-  [ -s "$report" ] || { echo "$name wrote an empty report" >&2; exit 1; }
-  grep -qx '## Persona run' "$report" \
-    || { echo "$name has no '## Persona run' header" >&2; exit 1; }
-  grep -qE -- "^- Persona: .*/$name(\.md)?$" "$report" \
-    || { echo "$name reports as a different persona" >&2; exit 1; }
-  grep -qxF -- "- STP: $STP_LIST" "$report" \
-    || { echo "$name is not stamped with '- STP: $STP_LIST'" >&2; exit 1; }
-  grep -qxF -- "- Reviewed at: $SHA" "$report" \
-    || { echo "$name is not stamped with $SHA" >&2; exit 1; }
-  grep -qxF -- "- Rulebook: $BASE_SHA" "$report" \
-    || { echo "$name is not stamped with rulebook $BASE_SHA" >&2; exit 1; }
-  grep -qE -- '^- Sources: .+$' "$report" \
-    || { echo "$name does not say what its sources were" >&2; exit 1; }
-  grep -qE -- '^- Findings: [0-9]+$' "$report" \
-    || { echo "$name reports no numeric findings count" >&2; exit 1; }
-  awk '
-    /^## Cleared$/                        { in_cleared = 1; next }
-    in_cleared && /^##?[[:space:]]/    { in_cleared = 0 }
-    in_cleared && /^-[[:space:]]+[^[:space:]]/ { found = 1 }
-    END { exit !found }
-  ' "$report" \
-    || { echo "$name has no populated '## Cleared' block" >&2; exit 1; }
+  validate_report "$SCRATCH/reports/$name.md" "$PHASE/$name" "$PHASE/$name"
 done 3< "$SCRATCH/base-$PHASE"
 
 # Replace, never merge — and only now. A run that fails leaves the previous review-out/ untouched, so a
@@ -513,11 +683,19 @@ asked too early re-asks questions QE is about to fix.
 Key safeguards in the recipe. Guards exit instead of continuing — a base ref that does not resolve, is not
 a remote-tracking branch, cannot be refreshed from its remote, or does not match the PR's target repository
 and branch, a `HEAD` that is not the PR, a PR that changes no live STP under `stps/` (excluding
-`stps/stp-template/`, deleted STPs, and moved-STP stubs marked with `<!-- STP-MOVED-TO: ... -->`), a persona set this PR adds, renames or drops, a `PHASE` that is neither value, a
-`reads:` entry that is not a repo-relative path, a report that is empty, missing one of the contract's
-header lines, does not match the expected `- STP:` list, `- Reviewed at:` head SHA, or `- Rulebook:` base
-SHA, or has an empty `## Cleared` block, and section reports that are missing or from another PR commit,
-base/rulebook commit, or STP list. One guard has a
+`stps/stp-template/`, deleted STPs without a live parent STP, and moved-STP stubs marked with
+`<!-- STP-MOVED-TO: ... -->`; when a PR only deletes a child STP `stps/<sig>/<feature>/<child>.md` without
+editing its parent, its live sibling parent `stps/<sig>/<feature>/stp.md` is added to `- STP:` and staged
+for review while the deleted child path stays out of `- STP:`), a persona set this PR adds, renames or
+drops, a `PHASE` that is neither value, a `reads:` entry that is not a repo-relative path, a `SOURCES_DIR`
+that does not exist or contains no regular files, a report (either pre-existing in `review-out/` for
+`PHASE=roles` or newly generated in either phase) that fails `validate_report()` — empty, missing or
+duplicating `## Persona run`, missing or duplicating any header field (`- Persona:`, `- Reviewed at:`,
+`- Rulebook:`, `- STP:`, `- Sources:`, `- Findings:`), quoting current stamps only in the body instead of
+the `## Persona run` header block, mismatching the expected commit SHAs, STP list, or external sources
+stamp, or lacking a populated `## Cleared` block. Changing external sources between phases changes
+`- Sources:` and aborts `PHASE=roles` so the affected section personas are re-run before roles review
+against them. One guard has a
 remedy the recipe cannot perform for you: a PR that changes this README cannot be reviewed by it, so run
 Level 1 by hand for that file and get a reviewer who is not its author. A PR that *introduces* the set is
 the one case that does not exit — it bootstraps from the head copy with a note, and that is why such a PR
@@ -547,17 +725,23 @@ so every subsequent rulebook lookup uses that exact commit and `pr.patch`, `chan
 all built from the same `$MB..$SHA` commit range — not from a day-old local copy, a concurrent fetch,
 or a separate remote diff fetch.
 
-No assistant can fetch Jira: paste the feature request into a file and pass its path in `SOURCE`, and
-the VEP or design doc in `DESIGN`. With `SOURCE` unset, `sections/requirements` has no feature request
-and says so, and `roles/product-manager` says so and stops; with `DESIGN` unset, `sections/requirements`
-cannot check design consistency and `roles/feature-owner` says so and stops. Either is
-a partial run, and the `## Coverage` block has to record it as one — `SOURCE` set with `DESIGN` unset is
-not full-scope.
+No assistant can fetch Jira: pass a directory of fetched external source snapshots (Jira exports, VEPs,
+design docs) in `SOURCES_DIR`, or paste the feature request into a file and pass its path in `SOURCE` and
+the VEP or design doc in `DESIGN` (or pass an explicit `SOURCES_STAMP` such as
+`Jira CNV-12345@2026-12-01, VEP-42@abc1234`). Any staged external files are copied read-only into
+`$SCRATCH` and hashed deterministically by sorted relative path and file contents into
+`- Sources: sha256:<digest>` (or `none` when no external source snapshot or explicit stamp is provided).
+With `SOURCE` unset (and no feature request in `SOURCES_DIR`), `sections/requirements` has no feature
+request and says so, and `roles/product-manager` says so and stops; with `DESIGN` unset (and no design
+doc in `SOURCES_DIR`), `sections/requirements` cannot check design consistency and `roles/feature-owner`
+says so and stops. Either is a partial run, and the `## Coverage` block has to record it as one —
+`SOURCE` set with `DESIGN` unset is not full-scope.
 
 A run that skips a persona is not a clean run, and a report file that exists is not a run: the merge
-owner copies each report's `STP`, `Reviewed at`, `Rulebook`, and `Findings` into the `## Coverage` block,
-and a report without valid `STP`, `Reviewed at`, and `Rulebook` lines counts as not run. Nine empty files
-from a misconfigured CLI must not read as a clean review.
+owner copies each report's `STP`, `Reviewed at`, `Rulebook`, `Sources`, and `Findings` into the
+`## Coverage` block, and a report without valid `STP`, `Reviewed at`, `Rulebook`, and `Sources` lines in
+its `## Persona run` header counts as not run. Nine empty files from a misconfigured CLI must not read as
+a clean review.
 
 There is no automated record of who ran what, so the author/merge-owner separation above is the whole
 control.

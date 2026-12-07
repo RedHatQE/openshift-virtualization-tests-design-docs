@@ -54,15 +54,22 @@ For each item, ask which of the four questions it answers, and whether it sits i
 
 ## Feature Limitations (I.2)
 
-- A limitation with no sign-off (name and date)
-- "None identified" with no "reviewed and confirmed with <name/date>"
+- A limitation with no `*Sign-off:*` (or left as a `[Name]` placeholder)
+- "None identified" without the template's confirmation statement (`"None — reviewed and confirmed that
+  no feature limitations apply for this release."` in a parent STP, or `"None — reviewed and confirmed
+  that no SIG-specific feature limitations apply"` in a child STP) paired with a separate `*Sign-off:*`
+  line (missing or left as a placeholder)
 - A test limitation or an out-of-scope decision living here
 - An open bug affecting the feature, missing from this section
 
 ## Out of Scope (II.1)
 
 - No *Rationale*, no *Sign-off (Quality Owner or Product Manager)*, or either filled with a placeholder
-  instead of a name and a date
+  instead of a signer name
+- A bare "None" without the template's confirmation statement (`"None — reviewed and confirmed that all
+  supported product functionality will be tested this cycle."` in a parent STP, or `"None — [why]"` in
+  a child STP) paired with `*Rationale:*` and a kept `*Sign-off (Quality Owner or Product Manager):*`
+  line (missing or left as a placeholder)
 - An item that states both in prose instead of the template's `**Item** / *Rationale:* /
   *Sign-off (Quality Owner or Product Manager):*` shape
 - An item listed here that a scenario in section `III` actually covers — a straight contradiction
@@ -70,7 +77,10 @@ For each item, ask which of the four questions it answers, and whether it sits i
 
 ## Test Limitations (II.1)
 
-- No sign-off (name and date)
+- No `*Sign-off:*` (or left as a `[Name]` placeholder)
+- A bare "None" without the template's confirmation statement (`"None — reviewed and confirmed that no
+  test limitations apply for this release."` in a parent STP, or `"None — [why]"` in a child STP)
+  paired with a kept `*Sign-off:*` line (missing or left as a placeholder)
 - A limitation that is really a scheduling decision
 
 ## Risks (II.5)
@@ -105,6 +115,6 @@ Child STPs* in `docs/stp-guide.md`.
 
 ## Output
 
-Report per [`_output-contract.md`](../_output-contract.md). A missing name or date on a sign-off is
+Report per [`_output-contract.md`](../_output-contract.md). A missing signer name on a sign-off is
 CRITICAL: it is the difference between an accepted gap and an unowned one. Mixing two constraint
 categories is HIGH.

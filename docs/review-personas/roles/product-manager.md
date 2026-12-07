@@ -44,9 +44,9 @@ link is missing or an unjustified "N/A" in the STP, state once in prose that you
 without it, note that [`requirements`](../sections/requirements.md) owns the missing-link defect, and stop.
 If the links exist in the STP but the feature request was not provided to this run, state once in prose
 that you cannot review without the pasted feature request and stop (do not cite `requirements` — there is
-no STP defect). In either early-stop case, emit no finding rows — emit the full `## Persona run` header
-with `- Sources: missing — feature request` and `- Findings: 0`, and a `## Cleared` block reading
-`- None — stopped before review: missing feature request`.
+no STP defect). In either early-stop case, emit no finding rows — emit the full `## Persona run` header (keeping the
+exact `- Sources:` stamp supplied to the run, or `none` if none was pinned, and `- Findings: 0`) and a
+`## Cleared` block reading `- None — stopped before review: missing feature request`.
 
 ## Scope
 
@@ -90,7 +90,8 @@ with `- Sources: missing — feature request` and `- Findings: 0`, and a `## Cle
 - A DECISION row for each thing that needs your answer, phrased as the decision rather than the
   defect, with the STP line it comes from
 - A SIGN-OFF row per cell you are accepting, naming the cell and **the question you have to answer**
-  — never a statement that something was verified, and name and date left blank for you to write. On an
+  — never a statement that something was verified, and signer name left blank for you to write (and a date
+  only where the template has a date field). On an
   II.1 Out of Scope item: you sign it when it is a product decision, and [`quality-owner`](./quality-owner.md)
   signs it instead when it is a coverage call QE makes — the template's `or` means one signer, not both.
   On an I.2 limitation you sign the *business* exposure; on an II.5 risk you sign the *business* and
