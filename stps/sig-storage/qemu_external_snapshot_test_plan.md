@@ -18,6 +18,7 @@
 **Document Conventions (if applicable):**
 
 - **External mode:** The online snapshot option that separates brief guest capture from storage snapshot completion.
+- **Direct mode:** The default VM snapshot mode. For an online snapshot, if the guest filesystem is frozen, it stays frozen until storage captures the disk snapshots.
 - **Crash consistency:** Recoverable disk state without a guarantee that guest applications completed their transactions.
 - **VSS:** Windows Volume Shadow Copy Service, used for application-consistent guest snapshots.
 
@@ -137,7 +138,7 @@ This GA plan covers online snapshots selected through the API or console, guest 
 - **[P1]** As a VM owner, verify failed capture or restore reports an error without replacing valid live data.
 - **[P1]** As an application owner, verify that a missing guest agent or failed freeze yields a snapshot reported as crash-consistent. Check its reported mode and distinguish storage failures from guest freeze failures.
 - **[P1]** As an administrator, verify deletion, capacity exhaustion and interrupted recovery preserve acknowledged writes and release temporary storage only when safe.
-- **[P1]** As an administrator, verify conflicting operations are refused or delayed while capture is active and become usable after merge back completes.
+- **[P1]** As an administrator, verify conflicting operations are refused or delayed while capture is active and become usable once the snapshot is ready and its temporary storage is released.
 - **[P1]** As a VM owner, verify stopping or deleting a VM during capture and sustained guest writes preserve acknowledged data through recovery.
 - **[P1]** As a VM owner, verify External mode rejects a snapshot of a stopped VM, captures persistent snapshot-capable hotplugged disks on a running VM, and excludes ephemeral disks.
 - **[P1]** As a Windows application owner, verify VSS multi-disk restore consistency and distinguish VSS failures from storage delay.
@@ -343,15 +344,15 @@ None identified from the supplied lab information; environment readiness must be
     - *Priority:* P1
 
 - **[CNV-97387]** — As an administrator, I want conflicting operations to respect an active snapshot
-  - *Test Scenario:* **TS-22**: [Tier 2] Verify migration is blocked during capture and succeeds after merge back
+  - *Test Scenario:* **TS-22**: [Tier 2] Verify migration is blocked during capture and succeeds once the snapshot is ready and its temporary storage is released
     - *Priority:* P1
-  - *Test Scenario:* **TS-23**: [Tier 2] Verify backup is blocked during capture and succeeds after merge back
+  - *Test Scenario:* **TS-23**: [Tier 2] Verify backup is blocked during capture and succeeds once the snapshot is ready and its temporary storage is released
     - *Priority:* P1
-  - *Test Scenario:* **TS-24**: [Tier 2] Verify disk removal is blocked during capture and succeeds after merge back
+  - *Test Scenario:* **TS-24**: [Tier 2] Verify disk removal is blocked during capture and succeeds once the snapshot is ready and its temporary storage is released
     - *Priority:* P1
-  - *Test Scenario:* **TS-25**: [Tier 2] Verify storage migration is blocked during capture and succeeds after merge back
+  - *Test Scenario:* **TS-25**: [Tier 2] Verify storage migration is blocked during capture and succeeds once the snapshot is ready and its temporary storage is released
     - *Priority:* P1
-  - *Test Scenario:* **TS-26**: [Tier 2] Verify disk expansion waits during capture and succeeds after merge back
+  - *Test Scenario:* **TS-26**: [Tier 2] Verify disk expansion waits during capture and succeeds once the snapshot is ready and its temporary storage is released
     - *Priority:* P1
 
   - *Test Scenario:* **TS-27**: [Tier 2] Verify overlapping same-VM snapshots wait, then complete without data corruption
@@ -372,7 +373,7 @@ None identified from the supplied lab information; environment readiness must be
     - *Priority:* P1
   - *Test Scenario:* **TS-33**: [Tier 2] Verify deleting the VM during capture reports the outcome and preserves acknowledged writes on retained disks before and after temporary storage cleanup completes
     - *Priority:* P1
-  - *Test Scenario:* **TS-34**: [Tier 3] Verify sustained guest writes during merge back preserve acknowledged data, the merge completes with a convergence pause if needed, and guest I/O continues afterward
+  - *Test Scenario:* **TS-34**: [Tier 3] With sustained guest writes while the snapshot finishes, verify the snapshot is ready, temporary storage is released, acknowledged writes remain readable, and guest I/O continues after any pause
     - *Priority:* P1
 
 - **[VIRTSTRAT-758]** — As a Windows application owner, I want VSS writers to remain healthy
@@ -384,7 +385,7 @@ None identified from the supplied lab information; environment readiness must be
     - *Priority:* P1
 
 - **[CNV-97387]** — As a VM owner, I want the source VM to retain writes made after capture
-  - *Test Scenario:* **TS-37**: [Tier 2] Verify acknowledged post-capture writes remain readable on the source VM after the snapshot is ready and merge back completes
+  - *Test Scenario:* **TS-37**: [Tier 2] Verify acknowledged post-capture writes remain readable on the source VM once the snapshot is ready and its temporary storage is released
     - *Priority:* P0
 
 - **[CNV-101389]** — As a VM owner, I want to select External mode and understand snapshot failures in the console
