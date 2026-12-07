@@ -84,17 +84,25 @@ reviews:
         nor an invented `Key: value` field.
 
         Conditional items — the only permitted omissions: `Document Conventions` (in both feature
-        and child STPs), and in a feature STP the supplemental field plus `Sign-off` line of a risk
+        and child STPs); in a feature STP, the supplemental field plus `Sign-off` line of a risk
         category that has no risk — such a category reads `None — [why]` in `Risk` and gives the
-        matching justification in `Mitigation` (for child STP risk categories and their no-risk
-        form, follow `child-stp.md` directly). Nothing else is optional in a feature or child STP:
-        template wording like "if applicable", "if needed", or "if separate" never licenses deleting
-        a labelled field — every field the template shows stays.
+        matching justification in `Mitigation`; and in a child STP, risk categories with no
+        SIG-specific risk — collapsing Section II.5 to `"None beyond the parent STP"` when no
+        SIG-specific risks apply (whenever a SIG-specific risk is listed, it keeps its exact
+        standard category heading from the 7 standard categories and all fields: `Risk`,
+        `Mitigation`, its category-specific supplemental field where present, and `Sign-off`).
+        Nothing else is optional in a feature or child STP: template wording like "if applicable",
+        "if needed", or "if separate" never licenses deleting a labelled field — every field the
+        template shows stays.
 
         Child STPs are graded against `child-stp.md`'s own field set, which has no `Enhancement(s)`,
-        `Feature Maturity`, `Owning SIG`, `Participating SIGs`, or `Child STPs` field — it names only
-        its own `SIG` — and no `Value`/`Use cases`; they may not extend it either. For child STP risk
-        categories and their no-risk form, follow `child-stp.md` directly.
+        `Feature Maturity`, `Owning SIG`, `Participating SIGs`, or `Child STPs` field — it carries
+        `Parent STP` and its own `SIG` instead — and no `Value`/`Use cases`; they may not extend it
+        either. Feature-wide Test Environment (II.3) and Entry Criteria (II.4) are owned by the
+        parent STP (the parent's required environment fields and minimum entry criteria do not apply
+        to a child STP); any SIG-specific Entry Criteria in a child STP (II.4) use `- [ ]` / `- [x]`
+        checkboxes (`[x]` when met or answered `"None — covered by the parent STP"`, `[ ]` while
+        pending).
 
         Section III shape: a bullet with the Jira ID bold, the requirement summary as a user story,
         then `Test Scenario` and `Priority` — tier inline as the first token of `Test Scenario`
