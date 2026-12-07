@@ -13,7 +13,7 @@
   - GA: CNV v5.3.0 [confirm]
 - **QE Owner(s):** Adam Cinko / @acinko-rh
 - **Owning SIG:** sig-storage (Storage Ecosystem)
-- **Participating SIGs:** UI QE participation is tracked by [CNV-101390](https://redhat.atlassian.net/browse/CNV-101390); participating SIG to be confirmed.
+- **Participating SIGs:** Console/UI QE owns separate GA console coverage. [CNV-101390](https://redhat.atlassian.net/browse/CNV-101390)
 
 **Document Conventions (if applicable):**
 
@@ -24,7 +24,7 @@
 
 ### **Feature Overview**
 
-VM owners can take, restore and delete disk snapshots captured while their VMs are running. External mode aims to keep the guest filesystem freeze brief even when storage snapshot completion is slow, reducing application interruption during backups. This plan covers General Availability, including data integrity, failure recovery and the console workflow. Dev Preview and Tech Preview are earlier milestones; the planned GA target is CNV v5.3.0, subject to confirmation.
+VM owners can take, restore and delete disk snapshots captured while their VMs are running. External mode aims to keep the guest filesystem freeze brief even when storage snapshot completion is slow, reducing application interruption during backups. This Storage plan covers General Availability, including data integrity and failure recovery. Dev Preview and Tech Preview are earlier milestones. The planned GA target is CNV v5.3.0, subject to confirmation.
 
 ---
 
@@ -40,7 +40,7 @@ This review records the source requirements and the decisions requiring confirma
     - Resume guest filesystem I/O before the storage snapshot finishes, including on Windows within the VSS time limit. Verify the frozen interval against the existing 100 ms target. [VEP goals](https://github.com/kubevirt/enhancements/blob/main/veps/sig-storage/321-online-vmsnapshot-qemu-external-snapshots/vep.md#goals) · [Timing clarification](https://github.com/RedHatQE/openshift-virtualization-tests-design-docs/pull/208#discussion_r4657382205)
     - Preserve acknowledged guest writes through recovery after an interrupted capture. Release temporary storage when recovery completes. [VEP recovery](https://github.com/kubevirt/enhancements/blob/main/veps/sig-storage/321-online-vmsnapshot-qemu-external-snapshots/vep.md#crash-recovery)
     - Make External mode available according to the agreed GA enablement behavior. Document supported configurations, enablement, operational guidance and known limitations in the GA documentation and release notes. [GA epic](https://redhat.atlassian.net/browse/CNV-102556)
-    - Allow users to select External mode in the console and show actionable, distinguishable feedback when a snapshot fails. [Console feature epic](https://redhat.atlassian.net/browse/CNV-101389)
+    - The GA console lets users select External mode and see actionable, distinguishable feedback when a snapshot fails. Console/UI QE validates that requirement separately. [Console feature epic](https://redhat.atlassian.net/browse/CNV-101389) · [Console QE epic](https://redhat.atlassian.net/browse/CNV-101390)
 
 - [x] **Understand Value and Customer Use Cases**
   - *Describe the feature's value to customers:*
@@ -64,7 +64,6 @@ This review records the source requirements and the decisions requiring confirma
     - Snapshot deletion and failed requests preserve live guest data and safely release temporary storage when recovery completes.
     - Missing guest agent or failed filesystem freeze produces a snapshot reported as crash-consistent. For a successful fallback, check the reported mode against the expected mode for the target build. Storage failures are distinguishable through user-visible error information.
     - Windows VSS writers remain healthy and restored application data is consistent across disks after delayed storage completion.
-    - The console allows a user to select External mode and presents distinguishable, actionable errors when a snapshot request fails.
     - A completed External snapshot created before a supported upgrade remains restorable afterward.
   - *Note any gaps or missing criteria:*
     - The final GA support matrix, enablement behavior and non-disk state coverage require confirmation; backup-provider integration boundaries require the agreement listed in Out of Scope.
@@ -77,8 +76,8 @@ This review records the source requirements and the decisions requiring confirma
     - Observability: success, guest quiesce errors and storage failures remain distinguishable to the requesting user.
     - Scalability: verify multi-disk capture and scratch-capacity boundaries, acknowledging storage throughput, provisioner capacity and API rate limits.
     - Documentation: Before GA release, manually review the published documentation and release notes against the implemented behavior. Confirm they cover mode selection, prerequisites, errors, recovery, limitations and backup guidance. Tracked by [VIRTSTRAT-758](https://redhat.atlassian.net/browse/VIRTSTRAT-758); review owner to be confirmed.
-    - UI: Validate console mode selection and actionable failure information as part of the GA workflow; UI QE work is tracked by [CNV-101390](https://redhat.atlassian.net/browse/CNV-101390), with ownership to be confirmed.
   - *Note any NFRs not covered and why:*
+    - UI: Console/UI QE owns validation of mode selection and actionable failure information for GA. [CNV-101390](https://redhat.atlassian.net/browse/CNV-101390)
     - Monitoring has no new metric or alert contract in the sources; user-facing status and errors are covered as functional observability.
     - Portability across clouds and large fleet scalability are excluded by the scope decisions below.
 
@@ -132,7 +131,7 @@ This review records the source requirements and the decisions requiring confirma
 
 #### **1. Scope of Testing**
 
-This GA plan covers online snapshots selected through the API or console, guest capture latency, restore integrity, deletion, interrupted-operation recovery and conflicting VM operations. Storage QE owns the storage scenarios; planned UI QE coverage is tracked by CNV-101390, with ownership to be confirmed. Windows validation uses a dedicated cycle because of guest setup cost.
+This GA plan covers online snapshots selected through the API, guest capture latency, restore integrity, deletion, interrupted-operation recovery and conflicting VM operations. Storage QE owns these scenarios. Windows validation uses a dedicated cycle because of guest setup cost.
 
 **Testing Goals**
 
@@ -145,7 +144,6 @@ This GA plan covers online snapshots selected through the API or console, guest 
 - **[P1]** As a VM owner, verify stopping or deleting a VM during capture and sustained guest writes preserve acknowledged data through recovery.
 - **[P1]** As a VM owner, verify External mode rejects a snapshot of a stopped VM, captures persistent snapshot-capable hotplugged disks on a running VM, and excludes ephemeral disks.
 - **[P1]** As a Windows application owner, verify VSS multi-disk restore consistency and distinguish VSS failures from storage delay.
-- **[P1]** As a VM owner, select External mode in the console and see actionable errors when a snapshot request fails.
 - **[P1]** As a VM owner, restore a completed External snapshot after a supported upgrade and recover its captured data.
 - **[P1]** As a namespace administrator, verify authorized non-admin VM owners can create, restore and delete External snapshots, and users without the required permission are denied.
 - **[P1]** As a namespace administrator, verify namespace storage quota applies to both default and user-requested temporary storage for External snapshots.
@@ -172,7 +170,7 @@ None identified from the supplied lab information; environment readiness must be
   - *Details:* Validate the External snapshot lifecycle and user-visible failures. Snapshot consistency depends on whether the guest filesystem is quiesced, including in Direct mode.
 
 - [x] **Automation Testing** — Confirms test automation plan is in place for CI and regression coverage
-  - *Details:* Storage QE automates Tier 1 and Tier 2 storage scenarios in openshift-virtualization-tests. Plan to use the scheduled Tier 2 runs on OCS and HPP. Use OCS for scenarios requiring successful volume snapshots or shared storage. Run applicable checks on HPP where they can complete with node-local storage and without a successful volume snapshot. Windows Tier 3 runs in a dedicated cycle. UI QE coverage is tracked by CNV-101390. For GA, merge the required automation and run it in release checklist jobs.
+  - *Details:* Storage QE automates Tier 1 and Tier 2 storage scenarios in openshift-virtualization-tests. Plan to use the scheduled Tier 2 runs on OCS and HPP. Use OCS for scenarios requiring successful volume snapshots or shared storage. Run applicable checks on HPP where they can complete with node-local storage and without a successful volume snapshot. Windows Tier 3 runs in a dedicated cycle. For GA, merge the required automation and run it in release checklist jobs.
 
 - [x] **Regression Testing** — Verifies that new changes do not break existing functionality
   - *Details:* Run the Storage SIG's existing Direct snapshot creation, restore, deletion, permission, Windows and snapshot-upgrade suites on the feature-enabled build, including offline snapshot coverage. They must retain their existing outcomes. The existing-test duplicate check ran; inspected tests do not explicitly select External mode, so they do not replace this feature's scenarios.
@@ -189,10 +187,10 @@ None identified from the supplied lab information; environment readiness must be
   - *Details:* Fleet concurrency and soak are excluded in Out of Scope. Multi-disk and temporary-capacity boundary scenarios remain functional coverage; storage throughput and API rate limits constrain achievable concurrency and must be recorded rather than treated as a new scale guarantee.
 
 - [x] **Security Testing** — Verifies security requirements, RBAC, authentication, authorization, and vulnerability scanning
-  - *Details:* Verify permitted and denied External snapshot create, restore and delete operations in TS-41 through TS-46. Verify namespace storage quota enforcement for default and user-requested temporary storage in TS-47 and TS-48.
+  - *Details:* Verify permitted and denied External snapshot create, restore and delete operations in TS-39 through TS-44. Verify namespace storage quota enforcement for default and user-requested temporary storage in TS-45 and TS-46.
 
-- [x] **Usability Testing** — Validates user experience and accessibility requirements
-  - *Details:* QE plans to validate selecting External mode and presenting actionable, distinguishable snapshot failures in the console; UI QE ownership is to be confirmed under CNV-101390. See the Section III console scenarios.
+- [ ] **Usability Testing** — Validates user experience and accessibility requirements
+  - *Details:* Console/UI QE owns validation of mode selection and actionable snapshot failure information. [CNV-101390](https://redhat.atlassian.net/browse/CNV-101390)
 
 - [ ] **Monitoring** — Does the feature require metrics and/or alerts?
   - *Details:* No feature-specific metric or alert contract was supplied. Success and error visibility are tested functionally without inventing metric names.
@@ -206,10 +204,10 @@ None identified from the supplied lab information; environment readiness must be
   - *Details:* Create an External snapshot before a supported upgrade and restore it afterward; compare restored data with the captured data. Confirm the supported upgrade path before execution. Existing Direct snapshot-upgrade tests remain regression coverage.
 
 - [x] **Dependencies** — Blocked by deliverables from other components/products. Identify what we need from other teams before we can test.
-  - *Details:* The GA console delivery is tracked by CNV-101389 and its UI QE work by CNV-101390. Confirm the GA build and agreed enablement behavior before executing GA coverage.
+  - *Details:* Confirm the GA build and agreed enablement behavior before executing Storage coverage. Console delivery and its QE execution are separate dependencies for GA sign-off. [CNV-101389](https://redhat.atlassian.net/browse/CNV-101389) · [CNV-101390](https://redhat.atlassian.net/browse/CNV-101390)
 
 - [x] **Cross Integrations** — Does the feature affect other features or require testing by other teams? Identify the impact we cause.
-  - *Details:* Storage QE owns snapshot interactions with migration, backup and disk operations, and coordinates failures with virtualization developers. Planned UI QE coverage of the console scenarios is tracked by CNV-101390; ownership remains to be confirmed.
+  - *Details:* Storage QE owns snapshot interactions with migration, backup and disk operations. Console/UI QE owns console interaction coverage. [CNV-101390](https://redhat.atlassian.net/browse/CNV-101390)
 
 **Infrastructure**
 
@@ -244,7 +242,6 @@ None identified from the supplied lab information; environment readiness must be
 - [ ] Confirm the fallback behavior and expected reported mode for TS-10, TS-11 and TS-29 with the feature owner before executing those scenarios.
 - [ ] Confirm the GA target version, support matrix, non-disk state requirements and supported OCP pairing with the release owner.
 - [ ] Confirm the supported upgrade path for the External snapshot upgrade scenario.
-- [ ] Confirm UI QE ownership and coverage for console mode selection and error presentation under CNV-101390.
 - [ ] Confirm storage-delay and workload-continuity measurement acceptance with Dev/QE.
 - [ ] Collect the scope agreements, risk sign-offs and human STP approval before execution.
 
@@ -260,7 +257,7 @@ None identified from the supplied lab information; environment readiness must be
 **Test Coverage**
 
 - **Risk:** Exclusions or unconfirmed GA requirements could leave gaps in feature validation.
-  - **Mitigation:** Obtain agreements for excluded third-party and fleet-scale workflows; confirm non-disk state requirements and UI QE coverage before GA sign-off.
+  - **Mitigation:** Obtain agreements for excluded third-party and fleet-scale workflows. Confirm non-disk state requirements before GA sign-off.
   - *Areas with reduced coverage:* See Out of Scope.
   - *Sign-off:* [Name/Date]
 
@@ -394,34 +391,28 @@ None identified from the supplied lab information; environment readiness must be
   - *Test Scenario:* **TS-37**: [Tier 2] Verify acknowledged post-capture writes remain readable on the source VM once the snapshot is ready and its temporary storage is released
     - *Priority:* P0
 
-- **[CNV-101389]** — As a VM owner, I want to select External mode and understand snapshot failures in the console
-  - *Test Scenario:* **TS-38**: [Tier 2] Select External mode in the console and verify the requested snapshot completes
-    - *Priority:* P1
-  - *Test Scenario:* **TS-39**: [Tier 2] Cause a storage snapshot failure and verify the console identifies storage as the cause and provides corrective guidance
-    - *Priority:* P1
-
 - **[CNV-102556]** — As a VM owner, I want completed snapshots to remain restorable after an upgrade
-  - *Test Scenario:* **TS-40**: [Tier 2] Upgrade along a supported path, restore a previously completed External snapshot and verify its captured data
+  - *Test Scenario:* **TS-38**: [Tier 2] Upgrade along a supported path, restore a previously completed External snapshot and verify its captured data
     - *Priority:* P1
 
 - **[CNV-102556]** — As a namespace administrator, I want External snapshot operations to respect namespace permissions
-  - *Test Scenario:* **TS-41**: [Tier 1] Verify an authorized non-admin VM owner creates a ready External snapshot
+  - *Test Scenario:* **TS-39**: [Tier 1] Verify an authorized non-admin VM owner creates a ready External snapshot
     - *Priority:* P1
-  - *Test Scenario:* **TS-42**: [Tier 1] Verify a user without create permission is denied and no External snapshot is created
+  - *Test Scenario:* **TS-40**: [Tier 1] Verify a user without create permission is denied and no External snapshot is created
     - *Priority:* P1
-  - *Test Scenario:* **TS-43**: [Tier 2] Verify an authorized non-admin VM owner restores a ready External snapshot and recovers the captured disk data
+  - *Test Scenario:* **TS-41**: [Tier 2] Verify an authorized non-admin VM owner restores a ready External snapshot and recovers the captured disk data
     - *Priority:* P1
-  - *Test Scenario:* **TS-44**: [Tier 1] Verify a user without restore permission is denied and the target disks remain unchanged
+  - *Test Scenario:* **TS-42**: [Tier 1] Verify a user without restore permission is denied and the target disks remain unchanged
     - *Priority:* P1
-  - *Test Scenario:* **TS-45**: [Tier 1] Verify an authorized non-admin VM owner deletes the selected completed External snapshot
+  - *Test Scenario:* **TS-43**: [Tier 1] Verify an authorized non-admin VM owner deletes the selected completed External snapshot
     - *Priority:* P1
-  - *Test Scenario:* **TS-46**: [Tier 1] Verify a user without delete permission is denied and the External snapshot remains available
+  - *Test Scenario:* **TS-44**: [Tier 1] Verify a user without delete permission is denied and the External snapshot remains available
     - *Priority:* P1
 
 - **[CNV-102556]** — As a namespace administrator, I want snapshot temporary storage to stay within the namespace quota
-  - *Test Scenario:* **TS-47**: [Tier 2] Verify that when default temporary capacity exceeds remaining namespace storage quota, no usable External snapshot is produced, quota usage stays within the limit and source VM disk data remains intact
+  - *Test Scenario:* **TS-45**: [Tier 2] Verify that when default temporary capacity exceeds remaining namespace storage quota, no usable External snapshot is produced, quota usage stays within the limit and source VM disk data remains intact
     - *Priority:* P1
-  - *Test Scenario:* **TS-48**: [Tier 2] Verify that when an otherwise valid user-requested temporary capacity exceeds remaining namespace storage quota, no usable External snapshot is produced, quota usage stays within the limit and source VM disk data remains intact
+  - *Test Scenario:* **TS-46**: [Tier 2] Verify that when an otherwise valid user-requested temporary capacity exceeds remaining namespace storage quota, no usable External snapshot is produced, quota usage stays within the limit and source VM disk data remains intact
     - *Priority:* P1
 
 ---
