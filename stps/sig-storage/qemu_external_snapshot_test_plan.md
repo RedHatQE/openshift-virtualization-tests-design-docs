@@ -36,11 +36,11 @@ This review records the source requirements and the decisions requiring confirma
 
 - [x] **Review Requirements**
   - *List the key D/S requirements reviewed:*
-    - [CNV-100735](https://redhat.atlassian.net/browse/CNV-100735) requests taking, restoring and deleting snapshots of running VMs for CNV-97387 Dev Preview.
-    - [CNV-102556](https://redhat.atlassian.net/browse/CNV-102556) tracks GA readiness, including reliability, recovery, feature enablement and documentation.
-    - [CNV-101389](https://redhat.atlassian.net/browse/CNV-101389) tracks GA console mode selection and failure presentation; [CNV-101390](https://redhat.atlassian.net/browse/CNV-101390) tracks UI QE.
-    - VIRTSTRAT-758 supplies the latency, guest consistency, failure recovery, UI and documentation expectations.
-    - CNV-91568 and VEP 321 supply the design baseline.
+    - Create an External disk snapshot while the VM runs and restore the disks to their state at capture. [GA epic](https://redhat.atlassian.net/browse/CNV-102556) · [VEP 321](https://github.com/kubevirt/enhancements/blob/main/veps/sig-storage/321-online-vmsnapshot-qemu-external-snapshots/vep.md#restore-unchanged)
+    - Resume guest filesystem I/O before the storage snapshot finishes, including on Windows within the VSS time limit. Verify the frozen interval against the existing 100 ms target. [VEP goals](https://github.com/kubevirt/enhancements/blob/main/veps/sig-storage/321-online-vmsnapshot-qemu-external-snapshots/vep.md#goals) · [Timing clarification](https://github.com/RedHatQE/openshift-virtualization-tests-design-docs/pull/208#discussion_r4657382205)
+    - Preserve acknowledged guest writes through recovery after an interrupted capture. Release temporary storage when recovery completes. [VEP recovery](https://github.com/kubevirt/enhancements/blob/main/veps/sig-storage/321-online-vmsnapshot-qemu-external-snapshots/vep.md#crash-recovery)
+    - Make External mode available according to the agreed GA enablement behavior. Document supported configurations, enablement, operational guidance and known limitations in the GA documentation and release notes. [GA epic](https://redhat.atlassian.net/browse/CNV-102556)
+    - Allow users to select External mode in the console and show actionable, distinguishable feedback when a snapshot fails. [Console feature epic](https://redhat.atlassian.net/browse/CNV-101389)
 
 - [x] **Understand Value and Customer Use Cases**
   - *Describe the feature's value to customers:*
