@@ -317,7 +317,7 @@ None identified from the supplied lab information; environment readiness must be
     - *Priority:* P0
   - *Test Scenario:* **TS-08**: [Tier 2] Verify the guest workload continues through delayed storage completion without a VM restart or connection loss
     - *Priority:* P0
-  - *Test Scenario:* **TS-09**: [Tier 1] Verify capture timeout releases guest writes and reports failure
+  - *Test Scenario:* **TS-09**: [Tier 1] Verify that a capture timeout reports failure, previously acknowledged guest writes remain readable, new guest writes succeed after recovery, and temporary storage is released once recovery completes.
     - *Priority:* P1
 
 - **[CNV-97387]** — As a VM owner, I want snapshot results to identify fallback outcomes and storage failures
@@ -325,7 +325,7 @@ None identified from the supplied lab information; environment readiness must be
     - *Priority:* P1
   - *Test Scenario:* **TS-11**: [Tier 1] Verify an External request with a failed Linux filesystem freeze yields a snapshot reported as crash-consistent and check whether it reports Direct or External mode
     - *Priority:* P1
-  - *Test Scenario:* **TS-12**: [Tier 1] Verify storage failure reports storage error without false success
+  - *Test Scenario:* **TS-12**: [Tier 1] Trigger a storage error during capture after temporary storage is allocated. Verify that the snapshot reports the storage error, never reports Ready, and releases temporary storage after recovery.
     - *Priority:* P1
 
 - **[CNV-97387]** — As an administrator, I want snapshot deletion to preserve current guest data
@@ -349,7 +349,7 @@ None identified from the supplied lab information; environment readiness must be
     - *Priority:* P1
 
 - **[CNV-102556]** — As a VM owner, I want recovery from interrupted capture or cleanup to preserve acknowledged disk writes
-  - *Test Scenario:* **TS-19**: [Tier 2] Verify restart during capture preserves acknowledged post-capture writes
+  - *Test Scenario:* **TS-19**: [Tier 2] Verify that a restart during capture preserves acknowledged post-capture writes and that temporary storage is released after recovery.
     - *Priority:* P1
   - *Test Scenario:* **TS-20**: [Tier 2] Verify restart during cleanup preserves all acknowledged disk writes
     - *Priority:* P1
@@ -384,7 +384,7 @@ None identified from the supplied lab information; environment readiness must be
     - *Priority:* P1
 
 - **[CNV-102556]** — As a VM owner, I want acknowledged writes preserved when I stop or delete a VM during capture or when capture finishes under sustained writes
-  - *Test Scenario:* **TS-32**: [Tier 2] Verify stopping the VM during capture preserves acknowledged disk writes
+  - *Test Scenario:* **TS-32**: [Tier 2] Stop the VM during capture and start it again. Verify that acknowledged disk writes remain readable and temporary storage is released after recovery.
     - *Priority:* P1
   - *Test Scenario:* **TS-33**: [Tier 2] Verify deleting the VM during capture reports the outcome and preserves acknowledged writes on retained disks before and after temporary storage cleanup completes
     - *Priority:* P1
