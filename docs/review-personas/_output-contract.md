@@ -12,7 +12,7 @@ Each persona starts its own report with this block:
 - STP: stps/sig-network/<feature>/stp.md
 - Reviewed at: <full 40-char commit SHA>
 - Rulebook: <full 40-char base commit SHA>
-- Sources: <Jira key(s), VEP, feature request — or "not linked">
+- Sources: <none | sha256:<digest> | explicit external-source identifier>
 - Findings: <count>
 ```
 
@@ -27,7 +27,11 @@ STP in the same PR), `STP:` lists every live changed STP path under `stps/` — 
 sorted lexicographically (`LC_ALL=C`) and comma-separated
 (`stps/sig-network/<feature>/network.md, stps/sig-network/<feature>/stp.md`), so `## Coverage` explicitly
 records every changed STP reviewed by each persona. Deleted STPs and moved-STP stubs
-(`<!-- STP-MOVED-TO: ... -->`) are excluded from `- STP:`.
+(`<!-- STP-MOVED-TO: ... -->`) are excluded from `- STP:`. Exception for deletion-only child-STP PRs:
+when a PR deletes a child STP (`stps/<sig>/<feature>/<child>.md`, where the filename is not `stp.md`)
+without editing its parent, include the live sibling parent `stps/<sig>/<feature>/stp.md` (if it exists
+at the PR head and is not a moved-STP stub) in `- STP:` so personas still check the parent for dangling
+child links, while keeping the deleted child path itself out of `- STP:`.
 
 Both `Reviewed at` and `Rulebook` must be **full 40-character commit SHAs**, not abbreviations and not
 "the working tree". `Reviewed at` is the PR head commit SHA; `Rulebook` is the resolved commit SHA of the
@@ -35,7 +39,15 @@ base branch used to read the rulebook (`git rev-parse --verify "$BASE^{commit}"`
 reports to the exact rulebook revision so role runs never mix section reports from an older rulebook with
 roles from a newer one. Supply both when you invoke the persona, because a review against a stale head or
 stale rulebook is worthless and the persona cannot discover them reliably on its own. A 7-character SHA
-is a different string to the recipe's `grep -qxF` and counts as not stamped.
+is a different string to the recipe's header validation and counts as not stamped.
+
+`Sources` pins the external sources (feature request, Jira export, VEP/design doc) that this run judged
+the STP against. Its value is either `none` (when no external source snapshot is pinned) or a
+deterministic external-source identifier/digest — for example, `sha256:<digest>` computed from staged
+sources (`SOURCES_DIR`, `SOURCE`, `DESIGN`), or an explicit caller-supplied `SOURCES_STAMP` such as
+`Jira CNV-12345@2026-12-01, VEP-42@abc1234`. Both `PHASE=sections` and `PHASE=roles` validate `- Sources:`
+inside `## Persona run`, so changing external sources between phases aborts `PHASE=roles` until the
+affected section personas are re-run against the updated sources.
 
 Coverage is not part of a persona's own header — no persona knows which others ran. The merge owner
 records it once, for the whole review, by copying each report's own header into it:
@@ -44,6 +56,7 @@ records it once, for the whole review, by copying each report's own header into 
 ## Coverage
 - STP: stps/sig-network/<feature>/network.md, stps/sig-network/<feature>/stp.md
 - Rulebook: 9d8c7b6a5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b
+- Sources: sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 - Ran: sections/requirements @ 4f2a1c9e8b3d5a6c7e0f1a2b3c4d5e6f7a8b9c0d, 4 findings · sections/traceability @ 4f2a1c9e8b3d5a6c7e0f1a2b3c4d5e6f7a8b9c0d, 9 findings
 - Partial: sections/requirements — no feature request supplied; roles/feature-owner — no design doc
 - Not run: sections/constraints — the persona errored and wrote no report
@@ -52,10 +65,11 @@ records it once, for the whole review, by copying each report's own header into 
 ```
 
 A partial run is not a clean run, and only that block can say so. A report file is not a run: a report
-without valid `STP`, `Reviewed at`, and `Rulebook` lines counts as not run, and a persona that wrote an
-empty file counts as having errored. Copying `STP` and `Rulebook` into `## Coverage` records every
-changed STP reviewed and the exact rulebook revision each persona applied. The merge owner is not the
-author — a gate the gated party writes is not a gate.
+without valid `STP`, `Reviewed at`, `Rulebook`, and `Sources` lines in its `## Persona run` header counts
+as not run, and a persona that wrote an empty file counts as having errored. Copying `STP`, `Rulebook`,
+and `Sources` into `## Coverage` records every changed STP reviewed, the exact rulebook revision, and the
+external source snapshot each persona applied. The merge owner is not the author — a gate the gated party
+writes is not a gate.
 
 ## Severity
 
@@ -80,9 +94,10 @@ PR touches, and recommend adopting the current format at LOW rather than requiri
 | DECISION | A named human must answer before approval. Not resolved by editing text. | section personas and roles | The role named in the finding — Product Manager, Feature Owner or Quality Owner — never the persona runner and never the STP author as such |
 | SIGN-OFF | A sign-off cell whose owner must sign it. The row states the cell and **the question that owner has to answer** — never a claim that something was verified. Never pre-filled. | roles only | That owner. Where more than one role signs the same cell, every exposed role's name goes in it |
 
-A sign-off cell left as `[Name/Date]` is CRITICAL because it is a missing signature, not HIGH because it
-is a placeholder. Where two personas could assign different levels to the same text, the owner files it
-at the higher one — one root cause has one reporter, so there is nobody to agree with.
+A sign-off cell left as a placeholder (such as `[Name]` or `[Name/Date]`) is CRITICAL because it is a
+missing signature, not HIGH because it is a placeholder. Where two personas could assign different levels
+to the same text, the owner files it at the higher one — one root cause has one reporter, so there is
+nobody to agree with.
 
 A finding carries one severity and optionally one disposition: a missing Quality Owner or Product Manager
 sign-off is CRITICAL **and** DECISION. There is no severity level meaning "needs a human", because severity says
@@ -115,12 +130,26 @@ exposed role in the one cell the template renders — that is why each role stat
 which exposure it signs. A function with no named person is `multi-sig`'s check; only the functions
 in the template carry a signature.
 
-A cell left as a placeholder — `[Name/Date]`, `[Name / @github-handle]`, `<name>` — is CRITICAL
+A cell left as a placeholder — `[Name]`, `[Name/Date]`, `[Name / @github-handle]`, `<name>` — is CRITICAL
 wherever it appears in that table: a missing signature, not unfinished prose.
 
-The I.2 "None — reviewed and confirmed with `[Name/Date]`" statement is the same cell class: it is the
-limitation section's sign-off when there are no limitations. [`constraints`](./sections/constraints.md)
-files it when it is absent or blank, and the I.2 signers sign it.
+When a `"None"` entry applies to `I.2 Feature Limitations`, `II.1 Out of Scope`, or `II.1 Test Limitations`,
+the template keeps the sign-off line on the confirmation entry rather than dropping it:
+
+- **`I.2 Feature Limitations`:** `"None — reviewed and confirmed that no feature limitations apply for
+  this release."` (parent) or `"None — reviewed and confirmed that no SIG-specific feature limitations
+  apply"` (child), paired with `*Sign-off:* [Name]`.
+- **`II.1 Out of Scope`:** `"None — reviewed and confirmed that all supported product functionality will
+  be tested this cycle."` with `*Rationale:*` (`"Not applicable — all supported product functionality is
+  in scope this cycle"`) in a parent STP — or `"None — [why]"` with `*Rationale:*` (`"Not applicable —
+  [same reason]"`) in a child STP — paired with `*Sign-off (Quality Owner or Product Manager):* [Name]`.
+- **`II.1 Test Limitations`:** `"None — reviewed and confirmed that no test limitations apply for this
+  release."` (parent) or `"None — [why]"` (child), paired with `*Sign-off:* [Name]`.
+
+Each of those kept `*Sign-off:*` lines is the same cell class as a populated entry:
+[`constraints`](./sections/constraints.md) files it when the confirmation statement, `*Rationale:*` (for
+`II.1 Out of Scope`), or sign-off is absent or left as a placeholder, and that cell's signers in the
+table above sign it.
 
 ## Finding format
 
@@ -130,7 +159,7 @@ below are the format, so copy their citation style:
 
 | Severity | Disposition | Rule violated | Location | Evidence | Fix | Owner |
 |---|---|---|---|---|---|---|
-| CRITICAL | DECISION | `AGENTS.md` II.1 — Scope of Testing (partial: Out of Scope) | `II.1 Out of Scope`, item 2 | "Upgrade from 4.21 not tested this cycle" — *Sign-off (Quality Owner or Product Manager):* `absent:` name and date | The Quality Owner or the PM confirms it, or the item moves into scope | Quality Owner or Product Manager — whoever owns the decision |
+| CRITICAL | DECISION | `AGENTS.md` II.1 — Scope of Testing (partial: Out of Scope) | `II.1 Out of Scope`, item 2 | "Upgrade from 4.21 not tested this cycle" — *Sign-off (Quality Owner or Product Manager):* `absent:` signer name | The Quality Owner or the PM confirms it, or the item moves into scope | Quality Owner or Product Manager — whoever owns the decision |
 | HIGH | — | `AGENTS.md` II.1 — Scope of Testing (partial: Testing Goals) | `II.1 Testing Goals`, goal 3 | "Deploy a VM from each available boot source and verify it boots" — under it, `absent:` a failure-path goal for this P0 goal | Add a P0 negative goal | QE author |
 | — | SIGN-OFF | `AGENTS.md` IV — Sign-off and Approval | `IV`, Product Manager | Is the scope this STP drops one you would defend to a customer? | PM writes their name against the row | Product Manager |
 
@@ -232,9 +261,9 @@ rules below forbid. Silence is not evidence of a clean document: a run that list
 indistinguishable from a run that skipped the section.
 
 When a role stops early because a required external source is missing (`DESIGN` or `SOURCE`), it still
-emits the full `## Persona run` header (with `- Sources: missing — <what>` and `- Findings: 0`) and a
-`## Cleared` block reading `- None — stopped before review: <missing source>` so partial runs remain
-valid reports.
+emits the full `## Persona run` header (keeping the exact `- Sources:` stamp supplied to the run — `none`
+when no external source snapshot was pinned — and `- Findings: 0`) and a `## Cleared` block reading
+`- None — stopped before review: <missing source>` so partial runs remain valid reports.
 
 ## Budget
 

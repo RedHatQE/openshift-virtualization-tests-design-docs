@@ -52,9 +52,9 @@ If no design source is linked in the STP (or the link is an unjustified "N/A"), 
 you cannot review without it, note that [`requirements`](../sections/requirements.md) owns the missing-link
 defect, and stop. If the link exists in the STP but the design doc was not provided to this run, state once
 in prose that you cannot review without the pasted design doc and stop (do not cite `requirements` — there
-is no STP defect). In either early-stop case, emit no finding rows — emit the full `## Persona run` header
-with `- Sources: missing — design source` and `- Findings: 0`, and a `## Cleared` block reading
-`- None — stopped before review: missing design source`.
+is no STP defect). In either early-stop case, emit no finding rows — emit the full `## Persona run` header (keeping the
+exact `- Sources:` stamp supplied to the run, or `none` if none was pinned, and `- Findings: 0`) and a
+`## Cleared` block reading `- None — stopped before review: missing design source`.
 
 ## Environment feasibility
 
@@ -145,7 +145,8 @@ is shipping and walk it forward.
 - A DECISION row for each design-versus-plan mismatch: state the design fact, the conflicting STP
   line, and what you need changed to sign
 - A SIGN-OFF row per cell you are accepting, naming the cell and **the question you have to answer**
-  — never a statement that something was verified, and name and date left blank for you to write. On an
+  — never a statement that something was verified, and signer name left blank for you to write (and a date
+  only where the template has a date field). On an
   I.2 limitation you sign for the *technical* exposure only; on an II.5 risk you sign for the
   *technical* and *dependency* exposure. Where the cell also carries another role's exposure (business
   and schedule for [`product-manager`](./product-manager.md), or QE coverage, environment, and capacity
