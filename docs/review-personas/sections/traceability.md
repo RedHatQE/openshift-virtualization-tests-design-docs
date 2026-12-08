@@ -38,14 +38,11 @@ You own the Testing Goals half of `II.1`. Out of Scope and Test Limitations belo
 ## Before you judge
 
 When reviewing a **child STP**, the **parent STP (`./stp.md` in the same feature directory)** is a
-required conditional input whenever the child makes a Feature Overview or in-scope value claim (for
-example, "isolated", "secure", "seamless", "non-disruptive", or "safe multi-tenant") backed by a
-criterion in the parent STP's `I.1`: you need the parent STP to confirm whether either the child STP
-or the parent STP covers that parent criterion via a Section `III` scenario or named existing
-regression coverage in Test Strategy (`II.2`). If the unchanged parent STP is unavailable (for
-example, in a Level 1 chat where it was not attached), mark the parent-delegated coverage check
-**partial / unverified** in `## Cleared` (noting the missing parent input) rather than silently
-clearing or falsely failing it.
+required conditional input whenever the child makes a value claim backed by a criterion in the
+parent STP's `I.1`, so you can verify coverage of the child's claimed scope under `## Scenarios`. If
+the unchanged parent STP is unavailable (for example, in a Level 1 chat where it was not attached),
+mark the parent-delegated coverage check **partial / unverified** in `## Cleared` (noting the
+missing parent input) rather than silently clearing or falsely failing it.
 
 ## Testing goals
 
@@ -98,10 +95,11 @@ clearing or falsely failing it.
   coverage in Test Strategy (`II.2`). For a **child STP** that makes a Feature Overview or in-scope
   value claim ("isolated", "secure", "seamless", "non-disruptive", "safe multi-tenant") backed by a
   criterion in the **parent STP's `I.1`**, check that **either the child STP or the parent STP**
-  covers that parent criterion via a Section `III` scenario or named existing regression coverage in
-  Test Strategy (`II.2`), and file a finding if neither plan covers it (if the unchanged parent STP
-  is unavailable, mark the parent-delegated coverage check **partial / unverified** in `## Cleared`
-  noting the missing parent input rather than silently clearing or falsely failing it)
+  covers that criterion via a Section `III` scenario or named existing regression coverage in Test
+  Strategy (`II.2`) that **exercises the child's claimed scope** (not merely satisfying a general
+  parent criterion for a different SIG or configuration — e.g., a bridge-only parent scenario does
+  not cover an uninterrupted SR-IOV connectivity claim), and file a finding when neither plan
+  provides that matching coverage (see `## Before you judge` when the parent STP is unavailable)
 - A tier that does not match the described cost: a Tier 1 scenario needing a dedicated cluster, or
   Tier 3 runtime in a standard lane
 

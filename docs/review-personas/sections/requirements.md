@@ -98,9 +98,9 @@ You do not review tests, risks, environment, wording, or formatting. Other perso
   finding only when neither defines one (if the unchanged parent STP is unavailable, mark the
   parent-delegated value-claim check **partial / unverified** in `## Cleared` noting the missing
   parent input rather than silently clearing or falsely failing it). Verifying test coverage (a
-  Section `III` scenario or named existing regression coverage in `II.2`) for each matching criterion
-  — including when a child STP relies on a criterion in an unchanged parent STP's `I.1` — belongs to
-  [`traceability`](./traceability.md)
+  Section `III` scenario or named existing regression coverage in `II.2` that exercises the claimed
+  scope) for each matching criterion — including when a child STP relies on a criterion in an
+  unchanged parent STP's `I.1` — belongs to [`traceability`](./traceability.md)
 - A multi-phase feature whose scope does not state how the test scope relates to its DP/TP phases. The
   tag itself is optional — the template adds it only where a goal or scenario must also pass at an
   intermediate phase — so never require one
@@ -131,9 +131,9 @@ You do not review tests, risks, environment, wording, or formatting. Other perso
   Product Manager sign-off) or a signed Test Limitation entry (when an imposed
   environment/infrastructure constraint prevents QE from testing them); never waive retained Feature
   Overview claims (remove untested claims from Feature Overview instead) or Acceptance Criteria.
-  Verifying test coverage (a Section `III` scenario or named existing regression coverage in `II.2`)
-  for each matching criterion — including when a child STP relies on a criterion in an unchanged
-  parent STP's `I.1` — belongs to [`traceability`](./traceability.md)
+  Verifying test coverage (a Section `III` scenario or named existing regression coverage in `II.2`
+  that exercises the claimed scope) for each matching criterion — including when a child STP relies
+  on a criterion in an unchanged parent STP's `I.1` — belongs to [`traceability`](./traceability.md)
 - Parent STPs: use cases not in complete user-story form ("As a [role], I want [action], so that
   [benefit]") — must name a concrete customer role (e.g., VM owner, cluster admin, SRE — never a
   generic "user") AND a "so that [benefit]" outcome
