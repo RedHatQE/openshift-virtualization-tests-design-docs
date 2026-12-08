@@ -1,7 +1,9 @@
 # Tier 1 for sig-virt.
 description: >-
-  Go/Ginkgo tests for one virtualization feature in kubevirt/kubevirt, run
-  against a cluster with OpenShift Virtualization installed.
+  Go/Ginkgo tests for one virtualization feature in kubevirt/kubevirt and
+  related virtualization repositories, run against a cluster with OpenShift
+  Virtualization installed.
 default_package: "compute"
 reference_tests:
   - "https://github.com/kubevirt/kubevirt/blob/main/tests/compute/vm_lifecycle.go"
+  - "https://github.com/kubevirt/application-aware-quota/blob/main/tests/e2e_application_aware_resource_quota_test.go"

@@ -16,7 +16,9 @@ display_name: "Extended Validation"
 description: >-
   Python/pytest extended validation tests for scenarios with higher execution
   cost — longer runtime, heavier resource usage, non-default guests or storage
-  backends, or large-scale concurrent operations run in dedicated test cycles.
+  backends, hardware or platform-specific features requiring non-standard
+  cluster capabilities, or large-scale concurrent operations run in dedicated
+  test cycles.
 language: "python"
 framework: "pytest"
 reference_guide: "https://github.com/RedHatQE/openshift-virtualization-tests-design-docs/blob/main/docs/testing-tiers.md"
