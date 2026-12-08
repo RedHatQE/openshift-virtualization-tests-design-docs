@@ -92,14 +92,16 @@ missing parent input) rather than silently clearing or falsely failing it.
   payload expected to succeed validates a vulnerability as a feature
 - Regression tests listed in section `III` rather than referenced from Test Strategy
 - An acceptance criterion from `I.1` with no scenario tracing to it and no named existing regression
-  coverage in Test Strategy (`II.2`). For a **child STP** that makes a Feature Overview or in-scope
-  value claim ("isolated", "secure", "seamless", "non-disruptive", "safe multi-tenant") backed by a
-  criterion in the **parent STP's `I.1`**, check that **either the child STP or the parent STP**
-  covers that criterion via a Section `III` scenario or named existing regression coverage in Test
-  Strategy (`II.2`) that **exercises the child's claimed scope** (not merely satisfying a general
-  parent criterion for a different SIG or configuration — e.g., a bridge-only parent scenario does
-  not cover an uninterrupted SR-IOV connectivity claim), and file a finding when neither plan
-  provides that matching coverage (see `## Before you judge` when the parent STP is unavailable)
+  coverage in Test Strategy (`II.2`). Every Feature Overview or in-scope value claim ("isolated",
+  "secure", "seamless", "non-disruptive", "safe multi-tenant") gets the same claimed-scope check,
+  whichever `I.1` holds its matching criterion — the STP's own `I.1` (parent or child) or, for a
+  **child STP**, the parent STP's `I.1`: the Section `III` scenario or named existing regression
+  coverage in Test Strategy (`II.2`) tracing to that criterion must **exercise the claimed scope**
+  (not merely satisfy a general criterion for a different SIG or configuration — e.g., a bridge-only
+  scenario does not cover an uninterrupted SR-IOV connectivity claim). For a child STP relying on a
+  criterion in the parent STP's `I.1`, accept matching claimed-scope coverage in **either the child
+  STP or the parent STP** (see `## Before you judge` if the unchanged parent STP is unavailable).
+  File a finding whenever no matching coverage exercises the claimed scope
 - A tier that does not match the described cost: a Tier 1 scenario needing a dedicated cluster, or
   Tier 3 runtime in a standard lane
 
