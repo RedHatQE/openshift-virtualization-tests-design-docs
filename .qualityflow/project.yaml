@@ -12,8 +12,6 @@ description: "OpenShift Virtualization QE test planning"
 
 feature_toggles:
   test_strategy: "tier"    # Tier 1 is Go/Ginkgo and disabled for generation in tier1.yaml; Tier 2 and Tier 3 generate Python/pytest
-  tier1_tests: false
-  tier2_tests: true
 
 # first line of every CNV STP — the design-docs template's own header
 stp_document:

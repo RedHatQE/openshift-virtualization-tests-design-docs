@@ -14,7 +14,7 @@ Layers here deep-merge over that central configuration when the resolver runs.
 
 | Path | What it configures |
 |---|---|
-| `.qualityflow/project.yaml` | Identity marker (`version: 1`, `project_id: "cnv"`), feature toggles (including `test_strategy: "tier"`), and the STP header |
+| `.qualityflow/project.yaml` | Identity marker (`version: 1`, `project_id: "cnv"`), `feature_toggles` (`test_strategy: "tier"`), and the STP header |
 | `.qualityflow/repositories.yaml` | Shared read-only `additional_repos`: the Python client libraries, `kubevirt`, `kubevirt/enhancements`, and `kubev2v/forklift` |
 | `.qualityflow/components.yaml` | Component (owning team) to test package and features, and the reverse path-to-feature map |
 | `.qualityflow/environment.yaml` | The platform the tests run against |
@@ -99,6 +99,9 @@ HOSTPATH_PROVISIONER_REPO_PATH=
 # sig-virt
 NODE_HEALTHCHECK_OPERATOR_REPO_PATH=
 KUBEVIRT_PLUGIN_REPO_PATH=
+APPLICATION_AWARE_QUOTA_REPO_PATH=
+CLUSTER_KUBE_DESCHEDULER_OPERATOR_REPO_PATH=
+# (HCO_REPO_PATH and VIRT_PLATFORM_AUTOPILOT_REPO_PATH are listed under sig-iuo above)
 
 # Credentials - deliberately empty and never committed.
 GITHUB_PERSONAL_ACCESS_TOKEN=
