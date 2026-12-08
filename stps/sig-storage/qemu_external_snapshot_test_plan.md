@@ -59,9 +59,11 @@ This review records the source requirements and the decisions requiring confirma
 - [x] **Acceptance Criteria**
   - *List the acceptance criteria:*
     - A completed External snapshot restores the captured disk data, excluding writes acknowledged after capture.
+    - After an External snapshot is ready and its temporary storage is released, writes acknowledged after capture remain readable on the source VM.
     - The interval from filesystem freeze completion until thaw is triggered remains below 100 ms, including representative multi-disk cases with storage completion delayed beyond five seconds.
     - Guest operations continue during the storage completion interval without a VM restart or connection loss caused by snapshotting.
     - Snapshot deletion and failed requests preserve live guest data and safely release temporary storage when recovery completes.
+    - During External snapshot capture, conflicting VM operations are blocked or deferred and become usable once the snapshot is ready and temporary storage is released. An overlapping snapshot of the same VM waits, then completes without data corruption.
     - Missing guest agent or failed filesystem freeze produces a snapshot reported as crash-consistent. For a successful fallback, check the reported mode against the expected mode for the target build. Storage failures are distinguishable through user-visible error information.
     - Windows VSS writers remain healthy and restored application data is consistent across disks after delayed storage completion.
   - *Note any gaps or missing criteria:*
@@ -73,7 +75,7 @@ This review records the source requirements and the decisions requiring confirma
     - Connectivity: Keep the existing guest workload connection active throughout delayed storage completion during an External snapshot. Verify with TS-08.
     - Security: External snapshot create, restore and delete operations follow namespace permissions. Temporary storage for External snapshots stays within the namespace storage quota.
     - Observability: success, guest quiesce errors and storage failures remain distinguishable to the requesting user.
-    - Scalability: verify multi-disk capture and scratch-capacity boundaries, acknowledging storage throughput, provisioner capacity and API rate limits.
+    - Scalability: verify multi-disk capture and temporary capacity boundaries, acknowledging storage throughput, provisioner capacity and API rate limits.
     - Documentation: Before GA release, manually review the published documentation and release notes against the implemented behavior. Confirm they cover mode selection, prerequisites, errors, recovery, limitations and backup guidance. Tracked by [VIRTSTRAT-758](https://redhat.atlassian.net/browse/VIRTSTRAT-758); review owner to be confirmed.
   - *Note any NFRs not covered and why:*
     - UI: Console/UI QE owns validation of mode selection and actionable failure information for GA. [CNV-101390](https://redhat.atlassian.net/browse/CNV-101390)
@@ -83,7 +85,7 @@ This review records the source requirements and the decisions requiring confirma
 #### **2. Known Limitations**
 
 - **[DP] Only VM disk data reflects the filesystem freeze point**
-  - Persistent TPM and EFI state and files shared through virtiofs are captured while the guest is running. Their capture time can differ from the disk snapshot point. A fix was planned for Beta. [Development clarification](https://github.com/RedHatQE/openshift-virtualization-tests-design-docs/pull/208#discussion_r4626483439)
+  - Persistent TPM and EFI state and files shared through virtiofs are captured while the guest is running. Their capture time can differ from the disk snapshot point. A fix was planned for Tech Preview. [Development clarification](https://github.com/RedHatQE/openshift-virtualization-tests-design-docs/pull/208#discussion_r4626483439)
   - *Sign-off:* Noam Assouline / 2026-11-24 ([Dev Preview LGTM](https://github.com/RedHatQE/openshift-virtualization-tests-design-docs/pull/208#issuecomment-7127383666))
 
 - **Disk snapshots do not capture running memory state**
@@ -119,7 +121,7 @@ This review records the source requirements and the decisions requiring confirma
 - [x] **Test Environment Needs**
   - *See environment requirements in Section II.3 and testing tools in Section II.3.1*
     - Controlled slow storage, multi-disk Linux workloads, Windows VSS and recoverable fault injection are needed.
-    - The selected GA-target CNV build must support External snapshots and utility volumes. Confirm the supported enablement procedure and any package prerequisites before execution.
+    - The selected GA-target CNV build must support External snapshots and their temporary snapshot storage prerequisites. Confirm the supported enablement procedure and any package prerequisites before execution.
 
 - [x] **Topology Considerations**
   - *Describe topology requirements:*
@@ -144,6 +146,7 @@ This GA plan covers online snapshots selected through the API, guest capture lat
 - **[P1]** As an administrator, verify conflicting operations are refused or delayed while capture is active and become usable once the snapshot is ready and its temporary storage is released.
 - **[P1]** As a VM owner, verify stopping or deleting a VM during capture and sustained guest writes preserve acknowledged data through recovery.
 - **[P1]** As a VM owner, verify External mode rejects a snapshot of a stopped VM, captures persistent snapshot-capable hotplugged disks on a running VM, and excludes ephemeral disks.
+- **[P1]** As a cluster administrator, verify that requests are rejected when External mode is unavailable or the snapshot mode is unsupported, and that External snapshots accept valid temporary capacity settings and reject invalid ones.
 - **[P1]** As a Windows application owner, verify VSS multi-disk restore consistency and distinguish VSS failures from storage delay.
 - **[P1]** As a namespace administrator, verify authorized non-admin VM owners can create, restore and delete External snapshots, and users without the required permission are denied.
 - **[P1]** As a namespace administrator, verify namespace storage quota applies to both default and user-requested temporary storage for External snapshots.
@@ -225,7 +228,7 @@ None identified from the supplied lab information; environment readiness must be
 - **Network:** Guest connectivity permitting continuous application probes and post-recovery access; no new network topology is required.
 - **Required Operators:** OpenShift Virtualization and the supported storage operator/driver providing snapshots.
 - **Platform:** Supported bare-metal OpenShift lab, with node disruption isolated from other workloads.
-- **Special Configurations:** Enable External snapshot support and utility volumes for positive tests. Disable External snapshot support for feature availability rejection tests. Provision a connected guest agent, Linux freeze hooks, Windows VSS, hotplugged disks and reproducible fault injection for slow storage, temporary capacity and restarts.
+- **Special Configurations:** For positive tests, enable External snapshots and meet the temporary snapshot storage prerequisites. Disable External snapshot support for feature availability rejection tests. Provision a connected guest agent, Linux freeze hooks, Windows VSS, hotplugged disks and reproducible fault injection for slow storage, temporary capacity and restarts.
   - For permission checks, use an authorized non-admin VM owner and a user in the same test namespace who lacks the permission under test. For quota checks, use OCS with enough capacity for the source VM and insufficient remaining namespace storage quota for the temporary storage request.
 
 #### **3.1. Testing Tools & Frameworks**
@@ -238,7 +241,7 @@ None identified from the supplied lab information; environment readiness must be
 
 - [ ] Requirements and design documents are **approved and merged**; reconcile the remaining source conflicts with the release owner.
 - [ ] Test environment can be **set up and configured** (see Section II.3 - Test Environment), including recoverable fault injection and timing evidence.
-- [ ] Confirm and verify the supported GA setup for External snapshots and utility volumes, including any required packages and agreed enablement behavior.
+- [ ] Confirm and verify the supported GA setup for External snapshots and their temporary snapshot storage prerequisites, including any required packages and agreed enablement behavior.
 - [ ] Confirm the fallback behavior and expected reported mode for TS-10, TS-11 and TS-29 with the feature owner before executing those scenarios.
 - [ ] Confirm the GA target version, support matrix, non-disk state requirements and supported OCP pairing with the release owner.
 - [ ] Confirm and record the GA-supported snapshot-capable Filesystem storage class and access mode before executing TS-46 and TS-47.
@@ -323,7 +326,7 @@ None identified from the supplied lab information; environment readiness must be
     - *Priority:* P1
   - *Test Scenario:* **TS-11**: [Tier 1] Verify an External request with a failed Linux filesystem freeze yields a snapshot reported as crash-consistent and check whether it reports Direct or External mode
     - *Priority:* P1
-  - *Test Scenario:* **TS-12**: [Tier 1] Trigger a storage error during capture after temporary storage is allocated. Verify that the snapshot reports the storage error, never reports Ready, and releases temporary storage after recovery.
+  - *Test Scenario:* **TS-12**: [Tier 1] Trigger a storage error during capture after temporary storage is allocated. Verify that the snapshot reports the storage error and never reports Ready, and that the VM stays running and acknowledged writes stay readable. After recovery, verify that new guest writes succeed and temporary storage is released.
     - *Priority:* P1
 
 - **[CNV-97387]** — As an administrator, I want snapshot deletion to preserve current guest data
@@ -416,9 +419,9 @@ None identified from the supplied lab information; environment readiness must be
     - *Priority:* P1
 
 - **[CNV-102556]** — As a namespace administrator, I want snapshot temporary storage to stay within the namespace quota
-  - *Test Scenario:* **TS-44**: [Tier 2] Verify that when default temporary capacity exceeds remaining namespace storage quota, no usable External snapshot is produced, quota usage stays within the limit and source VM disk data remains intact
+  - *Test Scenario:* **TS-44**: [Tier 2] When default temporary capacity exceeds the remaining namespace storage quota, verify that the snapshot reports a namespace storage quota error and produces no usable External snapshot. Verify that usage stays within quota, the source VM stays running, its existing data remains readable, and new guest writes succeed.
     - *Priority:* P1
-  - *Test Scenario:* **TS-45**: [Tier 2] Verify that when an otherwise valid user-requested temporary capacity exceeds remaining namespace storage quota, no usable External snapshot is produced, quota usage stays within the limit and source VM disk data remains intact
+  - *Test Scenario:* **TS-45**: [Tier 2] When an otherwise valid user-requested temporary capacity exceeds the remaining namespace storage quota, verify that the snapshot reports a namespace storage quota error and produces no usable External snapshot. Verify that usage stays within quota, the source VM stays running, its existing data remains readable, and new guest writes succeed.
     - *Priority:* P1
 
 - **[CNV-102556]** — As a VM owner, I want to capture and restore disk data for a Linux VM using a GA-supported Filesystem volume
