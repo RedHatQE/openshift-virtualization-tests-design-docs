@@ -25,7 +25,7 @@ When a PR modifies a single STP, `STP:` names that path (`stps/<sig>/<file>.md` 
 excluding `stps/stp-template/`, deleted STPs, and moved-STP redirect stubs (`<!-- STP-MOVED-TO: ... -->`)
 — **plus** any live sibling parent `stps/<sig>/<feature>/stp.md` (when present at the PR head and not a
 moved-STP stub) whose child STP (`stps/<sig>/<feature>/<child>.md`, where the filename is not `stp.md`)
-was deleted in the PR, **even when other live STPs also changed in the same PR**. Deduplicate the
+was deleted or moved in the PR, **even when other live STPs also changed in the same PR**. Deduplicate the
 resulting paths, sort them lexicographically (`LC_ALL=C`), and comma-separate them
 (`stps/sig-network/<feature>/network.md, stps/sig-network/<feature>/stp.md`), so `## Coverage` explicitly
 records every STP reviewed by each persona while keeping deleted paths and moved-STP stubs out of
