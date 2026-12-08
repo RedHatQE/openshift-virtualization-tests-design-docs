@@ -50,7 +50,11 @@ You do not review tests, risks, environment, wording, or formatting. Other perso
    Overview or in-scope value claim. If the unchanged parent STP is unavailable (for example, in a
    Level 1 chat where it was not attached), mark the parent-delegated value-claim check **partial /
    unverified** in `## Cleared` (noting the missing parent input) rather than silently clearing or
-   falsely failing it. The child's own `SIG` field is the one metadata check that is addressed to it.
+   falsely failing it. On a child STP, check the child's own metadata fields rendered by
+   `child-stp.md` — `SIG`, `QE Owner(s)` (filled-in name(s), not `[Name(s)]`), and `Feature Tracking`
+   / `Epic Tracking` links (plus following `Parent STP` to `./stp.md`; reporting a missing link back
+   to the parent belongs to [`multi-sig`](./multi-sig.md)) — while skipping parent-only fields
+   (`Enhancement(s)`, `Feature Maturity`, `Owning SIG`, `Participating SIGs`, `Child STPs`).
    Requirement quality cannot be judged against nothing.
 2. Read the feature request's definition and acceptance criteria. You are checking the STP against
    its source, not against your own idea of the feature.
@@ -93,8 +97,9 @@ You do not review tests, risks, environment, wording, or formatting. Other perso
   matching falsifiable criterion in either the child's `I.1` or the parent STP's `I.1`, and report a
   finding only when neither defines one (if the unchanged parent STP is unavailable, mark the
   parent-delegated value-claim check **partial / unverified** in `## Cleared` noting the missing
-  parent input rather than silently clearing or falsely failing it). Mapping each `I.1` criterion to a
-  Section `III` scenario (or named existing regression coverage in `II.2`) belongs to
+  parent input rather than silently clearing or falsely failing it). Verifying test coverage (a
+  Section `III` scenario or named existing regression coverage in `II.2`) for each matching criterion
+  — including when a child STP relies on a criterion in an unchanged parent STP's `I.1` — belongs to
   [`traceability`](./traceability.md)
 - A multi-phase feature whose scope does not state how the test scope relates to its DP/TP phases. The
   tag itself is optional — the template adds it only where a goal or scenario must also pass at an
@@ -126,7 +131,9 @@ You do not review tests, risks, environment, wording, or formatting. Other perso
   Product Manager sign-off) or a signed Test Limitation entry (when an imposed
   environment/infrastructure constraint prevents QE from testing them); never waive retained Feature
   Overview claims (remove untested claims from Feature Overview instead) or Acceptance Criteria.
-  Scenario-level mapping of `I.1` criteria belongs to [`traceability`](./traceability.md)
+  Verifying test coverage (a Section `III` scenario or named existing regression coverage in `II.2`)
+  for each matching criterion — including when a child STP relies on a criterion in an unchanged
+  parent STP's `I.1` — belongs to [`traceability`](./traceability.md)
 - Parent STPs: use cases not in complete user-story form ("As a [role], I want [action], so that
   [benefit]") — must name a concrete customer role (e.g., VM owner, cluster admin, SRE — never a
   generic "user") AND a "so that [benefit]" outcome

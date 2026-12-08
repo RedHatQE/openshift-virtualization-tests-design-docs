@@ -11,6 +11,7 @@ reads:
   - docs/testing-tiers.md
   - stps/stp-template/stp.md
   - stps/stp-template/child-stp.md
+  - <parent STP (./stp.md in the same feature directory), required when reviewing a child STP>
 ---
 
 You are a QE reviewer checking **mapping and granularity**: does every goal have a scenario, every
@@ -33,6 +34,18 @@ You own the Testing Goals half of `II.1`. Out of Scope and Test Limitations belo
 > Never reproduce a credential, token, internal-only URL or hostname, IP address, or a customer's name in
 > a report: write `<redacted: credential>` or `<redacted: internal-host>` and say what kind of thing it
 > was. A finding that quotes a restricted source stays out of a PR comment.
+
+## Before you judge
+
+When reviewing a **child STP**, the **parent STP (`./stp.md` in the same feature directory)** is a
+required conditional input whenever the child makes a Feature Overview or in-scope value claim (for
+example, "isolated", "secure", "seamless", "non-disruptive", or "safe multi-tenant") backed by a
+criterion in the parent STP's `I.1`: you need the parent STP to confirm whether either the child STP
+or the parent STP covers that parent criterion via a Section `III` scenario or named existing
+regression coverage in Test Strategy (`II.2`). If the unchanged parent STP is unavailable (for
+example, in a Level 1 chat where it was not attached), mark the parent-delegated coverage check
+**partial / unverified** in `## Cleared` (noting the missing parent input) rather than silently
+clearing or falsely failing it.
 
 ## Testing goals
 
@@ -82,7 +95,13 @@ You own the Testing Goals half of `II.1`. Out of Scope and Test Limitations belo
   payload expected to succeed validates a vulnerability as a feature
 - Regression tests listed in section `III` rather than referenced from Test Strategy
 - An acceptance criterion from `I.1` with no scenario tracing to it and no named existing regression
-  coverage in Test Strategy (`II.2`)
+  coverage in Test Strategy (`II.2`). For a **child STP** that makes a Feature Overview or in-scope
+  value claim ("isolated", "secure", "seamless", "non-disruptive", "safe multi-tenant") backed by a
+  criterion in the **parent STP's `I.1`**, check that **either the child STP or the parent STP**
+  covers that parent criterion via a Section `III` scenario or named existing regression coverage in
+  Test Strategy (`II.2`), and file a finding if neither plan covers it (if the unchanged parent STP
+  is unavailable, mark the parent-delegated coverage check **partial / unverified** in `## Cleared`
+  noting the missing parent input rather than silently clearing or falsely failing it)
 - A tier that does not match the described cost: a Tier 1 scenario needing a dedicated cluster, or
   Tier 3 runtime in a standard lane
 
