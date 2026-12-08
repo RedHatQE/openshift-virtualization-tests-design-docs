@@ -119,8 +119,10 @@ how to run a review is restated here, because a second copy is a second thing to
   end-state alone (e.g., "X is present after the operation") is insufficient — it would also pass
   after a disruptive stop-and-restart cycle. The criterion must be one that *would fail* if a
   disrupt-then-restore sequence happened instead of the claimed seamless path. (Seamless use cases
-  outside the Feature Overview that are not Acceptance Criteria may instead be waived in Out of Scope
-  with Rationale and Quality Owner or Product Manager sign-off.)
+  outside the Feature Overview that are not Acceptance Criteria may instead be recorded as either a
+  signed Out of Scope entry with Rationale and Quality Owner or Product Manager sign-off, or a signed
+  Test Limitation entry when an imposed environment/infrastructure constraint prevents QE from testing
+  them; never waive retained Feature Overview claims or Acceptance Criteria.)
 - [ ] NFRs explicitly address every NFR the template lists, including monitoring and observability, Usability,
   Downtime, Connectivity and Portability
 - [ ] NFRs not covered have justification
@@ -136,7 +138,11 @@ how to run a review is restated here, because a second copy is a second thing to
 **Common rejection reasons:**
 - Acceptance criteria say "feature works" instead of specifying HOW we know it works
 - Acceptance criteria for retained Feature Overview or in-scope seamless/non-disruptive claims only
-  verify end-state — a disrupt-then-restore sequence would produce the same passing result
+  verify end-state — a disrupt-then-restore sequence would produce the same passing result (seamless
+  use cases outside the Feature Overview that are not Acceptance Criteria may instead be covered by a
+  signed Out of Scope entry or, when an imposed environment/infrastructure constraint prevents QE from
+  testing them, a signed Test Limitation entry; retained Feature Overview claims and Acceptance
+  Criteria cannot be waived)
 - Requirements repeat the feature overview instead of listing actual D/S Jira requirements
 - NFRs section says "N/A" without explaining why each NFR category doesn't apply
 - Scalability NFR dismissed as "no new requirements" when the feature depends on a mechanism with

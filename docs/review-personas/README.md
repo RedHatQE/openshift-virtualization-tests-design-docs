@@ -11,13 +11,14 @@ finding, so a checklist change and the persona that enforces it are updated in t
 
 **Review against the base branch, not the PR.** A persona, `AGENTS.md`, `docs/stp-guide.md`,
 `docs/testing-tiers.md`, both STP templates, `.markdownlint.yaml`,
-[`_output-contract.md`](./_output-contract.md), this file and [`CLAUDE.md`](../../CLAUDE.md) — which routes
-readers to this procedure — are the rulebook. Read from the PR head, a PR
-that weakens the rulebook is
-reviewed under the copy it just weakened — delete a CRITICAL row from `AGENTS.md` and the personas
-faithfully stop reporting it. The Level 2 recipe therefore takes the rulebook from a base ref with
-`git show "$BASE:<path>"`, and a PR touching any of those files needs a second reviewer who is not the
-author. `.pr_agent.toml` feeds automated reviewers the default-branch copy for the same reason.
+[`_output-contract.md`](./_output-contract.md), this file, [`CLAUDE.md`](../../CLAUDE.md) — which routes
+readers to this procedure — and `tools/check_stp_moves.py` (which Level 2 executes from `$BASE_SHA` to
+classify moved-STP stubs) are the base-branch-protected rulebook and helper files. Read from the PR head, a
+PR that weakens the rulebook is reviewed under the copy it just weakened — delete a CRITICAL row from
+`AGENTS.md` and the personas faithfully stop reporting it — or a PR could tamper with stub classification.
+The Level 2 recipe therefore takes those files from a base ref with `git show "$BASE:<path>"`, and a PR
+touching any of them needs a second reviewer who is not the author. `.pr_agent.toml` feeds automated
+reviewers the default-branch copy for the same reason.
 
 ## Tell your assistant to use them
 
@@ -134,13 +135,18 @@ The YAML block at the top of each persona is readable metadata; only the Level 2
 catches it. Quote a value that contains a colon, or YAML reads it as a mapping. The prose after it is
 the prompt.
 
-`reads:` lists what to give the assistant: repository paths, plus any external source written in angle
-brackets — the feature request, the VEP — which only a human can paste. The Level 2 recipe builds the
-rulebook from these entries, so a path you forget here is a file the reviewer never sees. An entry marked
-`if it exists` — `roles/feature-owner`'s implementation PR or branch — is conditional: when it does not
-exist, the run is not partial and the persona reviews the design source it does have. Every other entry is
-required for a run at full scope. A run missing one is partial: the persona names what it could not read
-and reports what it could not check, and the `## Coverage` block records it as partial.
+`reads:` lists what to give the assistant: repository rulebook paths snapshotted from `$BASE_SHA`, plus
+angle-bracketed entries covering both external sources — the feature request, the VEP — which only a human
+can supply, and dynamic per-PR context files such as
+`<parent STP (./stp.md in the same feature directory), required when reviewing a child STP>`, which Level 2
+stages from `$SHA` rather than `$BASE_SHA`. The Level 2 recipe builds the rulebook from the
+non-angle-bracketed entries, so a rulebook path you forget here is a file the reviewer never sees.
+Conditional entries — marked `if it exists` (such as `roles/feature-owner`'s implementation PR or branch) or
+`required when reviewing a child STP` (`sections/requirements`'s parent STP) — do not make a run partial
+when their condition does not apply; a run is partial only when the condition applies and the input is
+missing. Every other entry is required for a run at full scope. A run missing one is partial: the persona
+names what it could not read and reports what it could not check, and the `## Coverage` block records it as
+partial.
 
 ### Level 1 — paste it
 
@@ -175,13 +181,17 @@ Whichever persona you run, the message carries four things (five for a role run)
 4. the STP(s), the diff, the PR head commit SHA, the base rulebook commit SHA, the external sources
    stamp (`none`, `sha256:<digest>`, or an explicit identifier such as
    `Jira CNV-12345@2026-12-01, VEP-42@abc1234`), and any `<angle-bracketed>` source you were able to
-   paste — when a PR modifies multiple STPs (for example, a parent STP and a child STP), list every live
-   changed path under `stps/` (excluding `stps/stp-template/`, deleted STPs, and moved-STP stubs marked
-   with `<!-- STP-MOVED-TO: ... -->`), sorted lexicographically (`LC_ALL=C`) and comma-separated, in
-   `- STP:`. Only when a PR changes no live STP at all and deletes a child STP
-   (`stps/<sig>/<feature>/<child>.md`, where the filename is not `stp.md`), fall back to its live sibling
-   parent `stps/<sig>/<feature>/stp.md` (if it exists and is not a moved-STP stub) in `- STP:` while
-   keeping the deleted child path out of `- STP:`,
+   paste — in `- STP:`, list every live changed path under `stps/` (excluding `stps/stp-template/`,
+   deleted STPs, and moved-STP stubs marked with `<!-- STP-MOVED-TO: ... -->`) **plus** any live
+   sibling parent `stps/<sig>/<feature>/stp.md` (if it exists at the PR head and is not a moved-STP
+   stub) whose child STP (`stps/<sig>/<feature>/<child>.md`, where the filename is not `stp.md`) was
+   deleted in the PR — **even when other live STPs also changed in the same PR** — deduplicated,
+   sorted lexicographically (`LC_ALL=C`), and comma-separated, while keeping deleted paths and
+   moved-STP stubs out of `- STP:`. When reviewing a **child STP** whose parent `stp.md` did not
+   change in the PR, also attach or paste the unchanged parent `stps/<sig>/<feature>/stp.md` as
+   read-only context so `requirements` and `multi-sig` can verify parent `I.1` criteria and
+   `Child STPs` links without guessing (Level 2 already stages the full feature directory via
+   `stage_head()`),
 5. for a role run (`roles/*`), the current six section reports from the same PR commit SHA, rulebook
    commit SHA, sources stamp, and STP list — roles cite section findings rather than re-deriving them.
 
@@ -377,6 +387,16 @@ safe_read() {
   echo CLAUDE.md
 } | sort -u | while IFS= read -r f; do safe_read "$f"; snapshot "$f"; done
 
+# Snapshot the stub validator strictly from trusted $BASE_SHA (never the PR head, since Level 2
+# executes it with python3 -IB to classify moved-STP stubs using the same Markdown-aware rules as
+# the pre-commit validator).
+command -v python3 >/dev/null 2>&1 \
+  || { echo "python3 is required to classify moved-STP stubs" >&2; exit 1; }
+git -C "$ROOT" cat-file -e "$BASE_SHA:tools/check_stp_moves.py" 2>/dev/null \
+  || { echo "tools/check_stp_moves.py not found in $BASE_SHA" >&2; exit 1; }
+mkdir -p -- "$SCRATCH/base/tools"
+git -C "$ROOT" show "$BASE_SHA:tools/check_stp_moves.py" > "$SCRATCH/base/tools/check_stp_moves.py"
+
 # The recipe cannot review a change to itself: this file is the procedure, not an input to it.
 if git -C "$ROOT" cat-file -e "$BASE_SHA:docs/review-personas/README.md" 2>/dev/null \
    && ! git -C "$ROOT" diff --quiet "$MB" "$SHA" -- docs/review-personas/README.md; then
@@ -384,56 +404,81 @@ if git -C "$ROOT" cat-file -e "$BASE_SHA:docs/review-personas/README.md" 2>/dev/
 fi
 git -C "$ROOT" diff "$MB" "$SHA" > "$SCRATCH/pr.patch"
 git -C "$ROOT" -c core.quotePath=false diff --name-only "$MB" "$SHA" > "$SCRATCH/changed"
-# Record every live changed STP under stps/ (excluding templates, deleted STPs, and moved-STP stubs),
-# sorted deterministically and comma-separated, so multi-STP PRs (such as parent + child STPs) list
-# every reviewed STP in `- STP:` and `## Coverage`. Only when the PR changes no live STP at all
-# (a deletion-only child-STP PR where `stps/<sig>/<feature>/<child>.md` is absent at $SHA and
-# basename != stp.md), fall back to its live sibling parent `stps/<sig>/<feature>/stp.md` (when
-# present and not a moved-STP stub) so personas still check the parent for dangling child links while
-# keeping the deleted child path out of `- STP:`. Keep $SCRATCH/changed intact so stage_head still
-# stages untouched sibling STPs when a sibling was deleted or replaced by a stub.
+# Record every live changed STP under stps/ (excluding templates, deleted STPs, and moved-STP stubs)
+# PLUS any live sibling parent `stps/<sig>/<feature>/stp.md` whose child STP
+# (`stps/<sig>/<feature>/<child>.md`, basename != stp.md) was deleted in this PR (even when other
+# live STPs also changed in the same PR). Deduplicate, sort deterministically, and comma-separate so
+# `- STP:` and `## Coverage` record every reviewed STP while keeping deleted paths and moved-STP
+# stubs out of `- STP:`. Stub detection delegates to `$SCRATCH/base/tools/check_stp_moves.py` from
+# trusted `$BASE_SHA` via isolated `python3 -IB` (excluding CWD, `PYTHONPATH`, and user
+# site-packages so untrusted PR files cannot shadow stdlib modules) with distinct exit codes
+# (0 = live STP, 2 = moved-STP stub, 3 = absent or non-blob, any other non-zero = fatal error).
+# Keep `$SCRATCH/changed` intact so `stage_head` still stages untouched sibling STPs when a sibling
+# was deleted or replaced by a stub.
 is_live_stp() {
-  git -C "$ROOT" cat-file blob "$SHA:$1" 2>/dev/null \
-    | awk 'BEGIN { m = 0 } /<!--[[:space:]]*STP-MOVED-TO:[[:space:]]*[^[:space:]]+[[:space:]]*-->/ { m = 1 } END { exit m }'
+  [ "$(git -C "$ROOT" cat-file -t "$SHA:$1" 2>/dev/null)" = "blob" ] || return 3
+  git -C "$ROOT" cat-file blob "$SHA:$1" \
+    | python3 -IB -c '
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("check_stp_moves", sys.argv[1])
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+text = sys.stdin.buffer.read().decode("utf-8", errors="replace")
+marker_content = mod.without_html_tags(mod.without_inline_code(mod.without_fenced_blocks(text)))
+sys.exit(2 if mod.MARKER.findall(marker_content) else 0)
+' "$SCRATCH/base/tools/check_stp_moves.py"
 }
 STP_LIST=$(
   awk '/^stps\/.*\.md$/ && !/^stps\/stp-template\//' "$SCRATCH/changed" \
     | while IFS= read -r f; do
-        if is_live_stp "$f"; then
-          printf '%s\n' "$f"
-        fi
+        rc=0
+        is_live_stp "$f" || rc=$?
+        case "$rc" in
+          0)
+            printf '%s\n' "$f"
+            ;;
+          2)
+            ;;
+          3)
+            if ! git -C "$ROOT" cat-file -e "$SHA:$f" 2>/dev/null; then
+              case "$f" in
+                stps/*/*/*.md)
+                  if [ "$(basename -- "$f")" != "stp.md" ] \
+                     && [ "$(printf '%s\n' "$f" | awk -F/ '{print NF}')" -eq 4 ]; then
+                    parent="$(dirname -- "$f")/stp.md"
+                    parent_rc=0
+                    is_live_stp "$parent" || parent_rc=$?
+                    case "$parent_rc" in
+                      0)
+                        printf '%s\n' "$parent"
+                        ;;
+                      2|3)
+                        ;;
+                      *)
+                        echo "failed to classify sibling parent STP '$parent' (exit $parent_rc)" >&2
+                        exit "$parent_rc"
+                        ;;
+                    esac
+                  fi
+                  ;;
+              esac
+            fi
+            ;;
+          *)
+            echo "failed to classify STP '$f' (exit $rc)" >&2
+            exit "$rc"
+            ;;
+        esac
       done \
     | LC_ALL=C sort -u \
     | awk 'NR > 1 { printf ", " } { printf "%s", $0 } END { if (NR) printf "\n" }'
 )
-if [ -z "$STP_LIST" ]; then
-  STP_LIST=$(
-    awk '/^stps\/.*\.md$/ && !/^stps\/stp-template\//' "$SCRATCH/changed" \
-      | while IFS= read -r f; do
-          if ! git -C "$ROOT" cat-file -e "$SHA:$f" 2>/dev/null; then
-            case "$f" in
-              stps/*/*/*.md)
-                if [ "$(basename -- "$f")" != "stp.md" ] \
-                   && [ "$(printf '%s\n' "$f" | awk -F/ '{print NF}')" -eq 4 ]; then
-                  parent="$(dirname -- "$f")/stp.md"
-                  if is_live_stp "$parent"; then
-                    printf '%s\n' "$parent"
-                  fi
-                fi
-                ;;
-            esac
-          fi
-        done \
-      | LC_ALL=C sort -u \
-      | awk 'NR > 1 { printf ", " } { printf "%s", $0 } END { if (NR) printf "\n" }'
-  )
-fi
 [ -n "$STP_LIST" ] \
   || { echo "PR #$PR changes no live STP under stps/ (excluding stps/stp-template/, deleted STPs without a live parent STP, and moved-STP stubs) — nothing for STP review personas to review" >&2; exit 1; }
 stage_head() {
-  git -C "$ROOT" cat-file -e "$SHA:$1" 2>/dev/null || return 0    # deleted by this PR
+  [ "$(git -C "$ROOT" cat-file -t "$SHA:$1" 2>/dev/null)" = "blob" ] || return 0    # deleted or non-blob
   mkdir -p -- "$SCRATCH/head/$(dirname -- "$1")"
-  git -C "$ROOT" show "$SHA:$1" > "$SCRATCH/head/$1"
+  git -C "$ROOT" cat-file blob "$SHA:$1" > "$SCRATCH/head/$1"
 }
 # Stage every PR-changed file plus any untouched sibling files in a multi-SIG feature directory
 # (`stps/<sig>/<feature>/`), so child-STP and parent-STP cross-checks have the full directory on disk.
@@ -698,11 +743,13 @@ asked too early re-asks questions QE is about to fix.
 Key safeguards in the recipe. Guards exit instead of continuing — a base ref that does not resolve, is not
 a remote-tracking branch, cannot be refreshed from its remote, or does not match the PR's target repository
 and branch, a `HEAD` that is not the PR, a PR that changes no live STP under `stps/` (excluding
-`stps/stp-template/`, deleted STPs without a live parent STP, and moved-STP stubs marked with
-`<!-- STP-MOVED-TO: ... -->`; only when a PR changes no live STP at all and deletes a child STP
-`stps/<sig>/<feature>/<child>.md` (a true deletion-only child-STP PR), its live sibling parent
-`stps/<sig>/<feature>/stp.md` is added to `- STP:` and staged for review while the deleted child path
-stays out of `- STP:`), a persona set this PR adds, renames or
+`stps/stp-template/`, deleted STPs without a live parent STP, and moved-STP stubs classified using
+`tools/check_stp_moves.py` snapshotted strictly from `$BASE_SHA` — the same Markdown-aware rules as
+the repository's pre-commit validator, so inline or fenced example markers in live STPs are never
+misclassified as stubs; whenever a PR deletes a child STP `stps/<sig>/<feature>/<child>.md`, its live
+sibling parent `stps/<sig>/<feature>/stp.md` is added to `- STP:` and staged for review even when
+other live STPs also changed in the same PR, while deleted paths and moved-STP stubs stay out of
+`- STP:`), a persona set this PR adds, renames or
 drops, a `PHASE` that is neither value, a `reads:` entry that is not a repo-relative path, a `SOURCES_DIR`
 that does not exist or contains no regular files, a report (either pre-existing in `review-out/` for
 `PHASE=roles` or newly generated in either phase) that fails `validate_report()` — empty, missing or
@@ -718,7 +765,8 @@ the one case that does not exit — it bootstraps from the head copy with a note
 needs a reviewer who is not its author. The rulebook is read from the personas' own `reads:` plus the two
 files that are not persona inputs — `_output-contract.md` and `CLAUDE.md` — rather than from a list in
 this file, which lost two entries before it was derived: an entry a persona forgets is a file its
-reviewer never sees.
+reviewer never sees. Level 2 also snapshots `tools/check_stp_moves.py` from `$BASE_SHA` for moved-STP stub
+classification.
 
 The loop reads names on fd 3 and the persona invocation points its own stdin at `/dev/null`, because a CLI
 that reads stdin as prompt content would otherwise swallow the rest of the list and end the run after one

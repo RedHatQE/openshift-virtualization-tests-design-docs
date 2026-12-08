@@ -13,6 +13,7 @@ reads:
   - docs/stp-guide.md
   - stps/stp-template/stp.md
   - stps/stp-template/child-stp.md
+  - <parent STP (./stp.md in the same feature directory), required when reviewing a child STP>
   - <feature request, epic, and acceptance criteria linked from Metadata & Tracking>
   - <VEP, design doc, or HLD linked from Metadata & Tracking>
 ---
@@ -39,11 +40,17 @@ You do not review tests, risks, environment, wording, or formatting. Other perso
 
 ## Before you judge
 
-1. Follow the links in `Metadata & Tracking` — Enhancement, Feature Tracking, Epic Tracking. A child
-   STP renders no `Enhancement(s)` field at all: read the parent's, and never report its absence as a
-   defect at the child. `Feature Maturity`, Owning and Participating SIGs, and the customer-value reading
-   belong to the parent too, and a child's `Epic Tracking` is the SIG-specific epic, not the feature's.
-   The child's own `SIG` field is the one metadata check that is addressed to it.
+1. Follow the links in `Metadata & Tracking` — Enhancement, Feature Tracking, Epic Tracking. When
+   reviewing a **child STP**, the **parent STP (`./stp.md` in the same feature directory)** is a
+   required conditional input: a child STP renders no `Enhancement(s)` field at all (read the
+   parent's, and never report its absence as a defect at the child), `Feature Maturity`, Owning and
+   Participating SIGs, and the customer-value reading belong to the parent too, and a child's
+   `Epic Tracking` is the SIG-specific epic, not the feature's. The parent STP is also needed to
+   verify whether the parent's `I.1` defines a matching falsifiable criterion for a child Feature
+   Overview or in-scope value claim. If the unchanged parent STP is unavailable (for example, in a
+   Level 1 chat where it was not attached), mark the parent-delegated value-claim check **partial /
+   unverified** in `## Cleared` (noting the missing parent input) rather than silently clearing or
+   falsely failing it. The child's own `SIG` field is the one metadata check that is addressed to it.
    Requirement quality cannot be judged against nothing.
 2. Read the feature request's definition and acceptance criteria. You are checking the STP against
    its source, not against your own idea of the feature.
@@ -84,8 +91,11 @@ You do not review tests, risks, environment, wording, or formatting. Other perso
   either add a falsifiable `I.1` criterion or remove the claim from Feature Overview). For **parent
   STPs**, the falsifiable criterion must be in the parent's own `I.1`; for **child STPs**, accept a
   matching falsifiable criterion in either the child's `I.1` or the parent STP's `I.1`, and report a
-  finding only when neither defines one. Mapping each `I.1` criterion to a Section `III` scenario (or
-  named existing regression coverage in `II.2`) belongs to [`traceability`](./traceability.md)
+  finding only when neither defines one (if the unchanged parent STP is unavailable, mark the
+  parent-delegated value-claim check **partial / unverified** in `## Cleared` noting the missing
+  parent input rather than silently clearing or falsely failing it). Mapping each `I.1` criterion to a
+  Section `III` scenario (or named existing regression coverage in `II.2`) belongs to
+  [`traceability`](./traceability.md)
 - A multi-phase feature whose scope does not state how the test scope relates to its DP/TP phases. The
   tag itself is optional — the template adds it only where a goal or scenario must also pass at an
   intermediate phase — so never require one
@@ -108,12 +118,15 @@ You do not review tests, risks, environment, wording, or formatting. Other perso
   "seamless"/"non-disruptive", or cross-tenant access/leakage is never checked for "isolated"). Each
   such claim requires at least one falsifiable `I.1` acceptance criterion that would fail when the
   claim is violated — in the parent's own `I.1` for **parent STPs**, or in either the child's `I.1`
-  or the parent STP's `I.1` for **child STPs** (report a finding only when neither defines one).
-  Seamless use cases outside the Feature Overview that are not Acceptance Criteria may instead be
-  waived in Out of Scope with Rationale and Quality Owner or Product Manager sign-off; never waive
-  retained Feature Overview claims (remove untested claims from Feature Overview instead) or
-  Acceptance Criteria. Scenario-level mapping of `I.1` criteria belongs to
-  [`traceability`](./traceability.md)
+  or the parent STP's `I.1` for **child STPs** (report a finding only when neither defines one; if the
+  unchanged parent STP is unavailable, mark the parent-delegated value-claim check **partial /
+  unverified** in `## Cleared` noting the missing parent input rather than silently clearing or falsely
+  failing it). Seamless use cases outside the Feature Overview that are not Acceptance Criteria may
+  instead be recorded as either a signed Out of Scope entry (with Rationale and Quality Owner or
+  Product Manager sign-off) or a signed Test Limitation entry (when an imposed
+  environment/infrastructure constraint prevents QE from testing them); never waive retained Feature
+  Overview claims (remove untested claims from Feature Overview instead) or Acceptance Criteria.
+  Scenario-level mapping of `I.1` criteria belongs to [`traceability`](./traceability.md)
 - Parent STPs: use cases not in complete user-story form ("As a [role], I want [action], so that
   [benefit]") — must name a concrete customer role (e.g., VM owner, cluster admin, SRE — never a
   generic "user") AND a "so that [benefit]" outcome

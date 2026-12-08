@@ -21,18 +21,15 @@ stem. Copy the block above exactly: a trailing comment inside it, however helpfu
 recipe's exact-match validation of these lines.
 
 When a PR modifies a single STP, `STP:` names that path (`stps/<sig>/<file>.md` or
-`stps/<sig>/<feature>/stp.md`). When a PR modifies multiple STPs (for example, a parent STP and a child
-STP in the same PR), `STP:` lists every live changed STP path under `stps/` — excluding
-`stps/stp-template/`, deleted STPs, and moved-STP redirect stubs (`<!-- STP-MOVED-TO: ... -->`) —
-sorted lexicographically (`LC_ALL=C`) and comma-separated
+`stps/<sig>/<feature>/stp.md`). In general, `STP:` lists every live changed STP path under `stps/` —
+excluding `stps/stp-template/`, deleted STPs, and moved-STP redirect stubs (`<!-- STP-MOVED-TO: ... -->`)
+— **plus** any live sibling parent `stps/<sig>/<feature>/stp.md` (when present at the PR head and not a
+moved-STP stub) whose child STP (`stps/<sig>/<feature>/<child>.md`, where the filename is not `stp.md`)
+was deleted in the PR, **even when other live STPs also changed in the same PR**. Deduplicate the
+resulting paths, sort them lexicographically (`LC_ALL=C`), and comma-separate them
 (`stps/sig-network/<feature>/network.md, stps/sig-network/<feature>/stp.md`), so `## Coverage` explicitly
-records every changed STP reviewed by each persona. Deleted STPs and moved-STP stubs
-(`<!-- STP-MOVED-TO: ... -->`) are excluded from `- STP:`. Exception for true deletion-only child-STP
-PRs: **only when the PR changes no live STP at all** and deletes a child STP
-(`stps/<sig>/<feature>/<child>.md`, where the filename is not `stp.md`), fall back to the live sibling
-parent `stps/<sig>/<feature>/stp.md` (if it exists at the PR head and is not a moved-STP stub) in
-`- STP:` so personas still check the parent for dangling child links, while keeping the deleted child
-path itself out of `- STP:`.
+records every STP reviewed by each persona while keeping deleted paths and moved-STP stubs out of
+`- STP:`.
 
 Both `Reviewed at` and `Rulebook` must be **full 40-character commit SHAs**, not abbreviations and not
 "the working tree". `Reviewed at` is the PR head commit SHA; `Rulebook` is the resolved commit SHA of the
