@@ -9,8 +9,8 @@
 - **Epic Tracking:** [CNV-79308](https://redhat.atlassian.net/browse/CNV-79308)
 - **Feature Maturity:**
   - DP: CNV v5.1.0
-  - TP: CNV v5.2.0 [confirm]
-  - GA: CNV v5.3.0 [confirm]
+  - TP: CNV v5.2.0
+  - GA: CNV v5.3.0
 - **QE Owner(s):** [Emanuele Prella](https://github.com/ema-aka-young)
 - **Owning SIG:** sig-storage
 - **Participating SIGs:** N/A
@@ -27,6 +27,7 @@
 - **Declarative and implicit VMState:** With declarative VMState, the VM owner references or requests a PVC in the VM configuration. With implicit VMState, OpenShift Virtualization creates the PVC automatically.
 - **Declarative-source snapshot:** A snapshot taken from a VM that explicitly references an existing VMState PVC or requests one through a volume claim template.
 - **Source storage:** The storage class or volume used before a clone or migration operation.
+- **`[PARTIAL_COVERAGE]`:** An existing test verifies part of the behavior. The listed scenario covers the remaining feature-specific gap.
 
 ### **Feature Overview**
 
@@ -64,7 +65,7 @@ QE interprets the clone and migration requirements as preserving usable guest st
     - After storage migration, the VM can start from the same target VMState PVC and read its saved vTPM-protected data and EFI variables while the original VMState volume cannot be mounted.
     - A clone from a declarative-source snapshot without captured VMState reports the missing state. With a claim template inherited from the snapshot, the clone warns and starts with fresh independent state. Without an inherited template, the clone is rejected.
     - The same VM can take an incremental backup from its pre-migration checkpoint after RWO VMState storage migration.
-    - A different VM adopting the released PVC takes a full backup of the tracked disk.
+    - A different VM adopting the released PVC backs up the tracked disk in full, then takes an incremental backup from its own new checkpoint.
   - *Note any gaps or missing criteria:* The epic leaves failure recovery and Windows continuity thresholds unspecified. The plan uses preservation of saved guest state and uninterrupted guest runtime as observable QE criteria. VEP templating and PVC sizing workflows are outside the clone, storage migration, and released-state adoption scope tracked here.
 
 - [x] **Non-Functional Requirements (NFRs)**
@@ -135,8 +136,8 @@ QE interprets the clone and migration requirements as preserving usable guest st
 - **[P1] [TP]** Verify that a VM with a source-only RWO VMState PVC reports why live migration is blocked and can migrate after the owner adds a volume claim template and restarts the VM.
 - **[P1] [TP]** Verify that after native RWO storage migration or Windows live storage migration, the VM can start from the migrated VMState PVC and use saved vTPM and EFI state while the original VMState volume cannot be mounted.
 - **[P1] [TP]** Verify that Windows can adopt released state and retain saved vTPM and EFI state across reboot. Run the existing Linux adoption and startup-error checks in II.2.
-- **[P1]** Verify that a different VM adopting a released VMState PVC starts its own backup chain with a full backup. The ownership regression in II.2 verifies that adoption clears the previous VM's CBT data.
-- **[P1]** Verify that the same VM retains its CBT checkpoint and can continue incremental backups after its RWO VMState PVC moves to the target storage class.
+- **[P1]** At GA, verify that a different VM adopting a released VMState PVC starts its own backup chain with a full backup and continues it with an incremental backup. The upstream ownership unit test in II.2 verifies that adoption clears the previous VM's CBT data.
+- **[P1]** At GA, verify that the same VM retains its CBT checkpoint and can continue incremental backups after its RWO VMState PVC moves to the target storage class.
 - **[P1]** Verify that Linux and Windows still use their previously migrated VMState PVCs and can read saved vTPM and EFI state after a supported upgrade to GA.
 - **[P2]** Verify that changing vTPM and EFI test values in a Windows clone leaves the source VM's saved values intact.
 
@@ -170,20 +171,18 @@ QE interprets the clone and migration requirements as preserving usable guest st
   - *Details:* Cover VM clone, native storage migration, Windows live storage migration, persistent-state usability, target-volume reference, and source-storage independence. Exercise direct and snapshot clones with captured state from declarative sources on Linux and Windows. Repeat with legacy sources when the build includes the fix in I.2.
 
 - [x] **Automation Testing** — Confirms test automation plan is in place for CI and regression coverage (all tests are expected to be automated)
-  - *Details:* Run the existing Tier 1 contracts listed under Regression Testing. Automate Tier 2 Linux workflows and Tier 3 Windows workflows in RedHatQE/openshift-virtualization-tests. Run the TP-tagged cases at Tech Preview and GA. Run the Linux and Windows upgrade cases for GA. Partial-coverage tags identify existing assertions to reuse in the feature-specific cases in III.
+  - *Details:* Run the existing cluster regressions listed under Regression Testing. Automate Tier 2 Linux workflows and Tier 3 Windows workflows in RedHatQE/openshift-virtualization-tests. Run the TP-tagged cases at Tech Preview and GA. Run the Linux and Windows upgrade cases for GA.
 
 - [x] **Regression Testing** — Verifies that new changes do not break existing functionality
-  - *Details:* Run these existing SIG Storage checks on the feature build.
-    - [KubeVirt VMState adoption](https://github.com/kubevirt/kubevirt/blob/a9a239a1058dbdb0cd75709c6ba3a5b55d62e75b/tests/storage/vmstate.go#L321-L353) starts a second Fedora VM on released storage and reads the saved TPM secret and EFI variable.
-    - [KubeVirt missing-source reporting](https://github.com/kubevirt/kubevirt/blob/a9a239a1058dbdb0cd75709c6ba3a5b55d62e75b/tests/storage/vmstate.go#L355-L376) reports the missing PVC when the VM attempts to start.
-    - [KubeVirt exclusive-use reporting](https://github.com/kubevirt/kubevirt/blob/a9a239a1058dbdb0cd75709c6ba3a5b55d62e75b/tests/storage/vmstate.go#L378-L414) reports that the PVC is in use when a second VM attempts to start while the first VM holds it.
-    - [KubeVirt restore to a new Fedora VM](https://github.com/kubevirt/kubevirt/blob/a9a239a1058dbdb0cd75709c6ba3a5b55d62e75b/tests/storage/vmstate.go#L525-L597) checks saved state and a distinct PVC. TS-001 and TS-002 cover both clone entry points and check the clone's active PVC.
-    - [KubeVirt RWO VMState migration](https://github.com/kubevirt/kubevirt/blob/a9a239a1058dbdb0cd75709c6ba3a5b55d62e75b/tests/vm_state_test.go#L134-L188) checks saved TPM and EFI values across migration and restart. TS-009 reuses those assertions for declarative RWO storage migration across storage classes. TS-010 checks the new active target PVC.
-    - KubeVirt unit tests cover the source-only RWO migratability condition and the VM update that adds the template. TS-013 covers rejection and TS-014 covers successful retry. [Migratability checks](https://github.com/kubevirt/kubevirt/blob/a9a239a1058dbdb0cd75709c6ba3a5b55d62e75b/pkg/virt-handler/vm_test.go#L3032-L3065) · [VM update validation](https://github.com/kubevirt/kubevirt/blob/a9a239a1058dbdb0cd75709c6ba3a5b55d62e75b/pkg/virt-api/webhooks/validating-webhook/admitters/vms-admitter_test.go#L1800-L1808)
-    - The [KubeVirt CBT ownership unit test](https://github.com/kubevirt/kubevirt/blob/a9a239a1058dbdb0cd75709c6ba3a5b55d62e75b/pkg/virt-launcher/virtwrap/manager_test.go#L5719-L5731) verifies that a change of VM ownership clears the PVC's previous CBT data. TS-022 verifies that the adopter starts a new backup chain with a full backup.
-    - The existing test verifies that a backup remains incremental after the VM moves to another node. Reuse its backup setup and assertions in TS-023 with declarative RWO VMState migrated across storage classes. [Incremental backup after live migration](https://github.com/RedHatQE/openshift-virtualization-tests/blob/7b8e0c0900f66c1d7e9415af60f1cf9126212bda/tests/storage/cbt/test_cbt.py#L389-L439)
-    - [Windows vTPM storage migration](https://github.com/RedHatQE/openshift-virtualization-tests/blob/7b8e0c0900f66c1d7e9415af60f1cf9126212bda/tests/storage/storage_migration/test_storage_class_migration.py#L252-L330) checks boot time, guest-file integrity, and disk placement. TS-017 adds active VMState placement. TS-018 verifies continuous guest runtime during declarative RWO VMState storage migration.
+  - *Details:* Run the existing SIG Storage cluster regressions on the feature build. Use upstream unit coverage for the contracts listed separately below.
+    - Existing KubeVirt startup checks cover released-storage adoption by a second Fedora VM, including reads of the saved TPM secret and EFI variable. They also cover missing-PVC and in-use reporting at startup.
+    - Existing Fedora snapshot restore checks cover saved state and a distinct PVC on the restored VM. TS-001 and TS-002 cover both clone entry points and check the clone's active PVC.
+    - Existing RWO VMState migration checks cover saved TPM and EFI values across migration and restart. TS-009 applies those checks to declarative RWO storage migration across storage classes. TS-010 checks the new active target PVC.
+    - Existing Windows vTPM storage migration checks cover boot time, guest-file integrity, and disk placement. TS-017 adds active VMState placement. TS-018 verifies continuous guest runtime during declarative RWO VMState storage migration.
+    - Existing backup checks verify that backups remain incremental after a VM moves to another node. TS-023 applies that check to declarative RWO VMState migration across storage classes.
     - Existing platform coverage owns the broader Windows guest-version and application matrix, storage-class provisioning, and basic PVC binding. This plan verifies VMState workflows on the selected guest images and storage classes.
+    - Upstream unit tests cover the source-only RWO migration restriction and the VM update that adds the claim template. TS-013 covers rejection and TS-014 covers successful retry on a cluster.
+    - An upstream unit test verifies that adoption by a different VM clears the previous VM's CBT data. TS-022 verifies that the adopter starts and continues its own backup chain on a cluster.
 
 - [ ] **Self-Validation Testing** — Should any of the new tests be included in the self-validation test package?
   - *Details:* No new package inclusion is proposed for the multi-operation clone/storage migration workflows. Tier 1 adoption and reporting reuse existing feature checks. Curated downstream self-validation package membership is a separate selection decision.
@@ -237,7 +236,7 @@ QE interprets the clone and migration requirements as preserving usable guest st
 - **Network:** OVN-Kubernetes, IPv4
 - **Required Operators:** For Windows live storage migration, use an OpenShift Virtualization build with the KubeVirt Migration Operator, its controller, and the storage migration plan API.
 - **Platform:** Planned bare-metal OpenShift cluster with ODF and HPP. Confirm the lab against the storage and migration requirements in II.4.
-- **Special Configurations:** On gated downstream builds, verify that `DeclarativeVMState` is enabled through HCO before creating declarative VM fixtures. [CNV-102716](https://redhat.atlassian.net/browse/CNV-102716) tracks HCO support. Use Fedora and Windows Server 2022 guests with persistent vTPM and EFI, reusing the guest setup in II.2. For RWO storage migration, adopt a VMState PVC from the source class and set the target class in the volume claim template. Use a [KubeVirt storage migration plan](https://github.com/kubevirt/kubevirt-migration-controller/blob/main/api/migrationcontroller/v1alpha1/virtualmachinestoragemigrationplan_types.go) to map the Windows guest disks to the target class. Enable BitLocker in the Windows guest for TS-006 and TS-021. [Existing Tier 3 BitLocker setup](https://github.com/RedHatQE/openshift-virtualization-tests/blob/73ff32cd33af8d45f19b46d9cfbcf22d19ef2f0d/tests/virt/node/general/test_windows_vtpm_bitlocker.py#L48-L85)
+- **Special Configurations:** On gated downstream builds, verify that `DeclarativeVMState` is enabled through HCO before creating declarative VM fixtures. [CNV-102716](https://redhat.atlassian.net/browse/CNV-102716) tracks HCO support. Use Fedora and Windows Server 2022 guests with persistent vTPM and EFI, reusing the guest setup in II.2. For RWO storage migration, adopt a VMState PVC from the source class and set the target class in the volume claim template. Use a KubeVirt storage migration plan to map the Windows guest disks to the target class. Reuse the existing Tier 3 Windows guest setup to enable BitLocker for TS-006 and TS-021.
 - **CBT Configurations:** Enable `IncrementalBackup` and VM-level CBT on both source and adopter. Qualify the CBT test disk with a successful incremental backup before the VMState operation. Provision backup destination storage.
 
 #### **3.1. Testing Tools & Frameworks**
@@ -302,12 +301,13 @@ QE interprets the clone and migration requirements as preserving usable guest st
 ### **III. Test Scenarios & Traceability**
 
 - **[CNV-98256](https://redhat.atlassian.net/browse/CNV-98256)** — As a VM owner, I want to clone a VM with usable and independent vTPM and EFI state.
-  - *Shared setup* — For TS-001, TS-002, TS-006, and TS-008, clone declarative sources directly and from snapshots with captured VMState. Repeat both methods from implicit sources to declarative targets when the build includes [CNV-100645](https://redhat.atlassian.net/browse/CNV-100645). TS-003–TS-005 use ready declarative-source snapshots with all guest disk PVCs captured and VMState omitted.
+  - *Shared setup* — For TS-001, TS-002, and TS-006–TS-008, clone declarative sources directly and from snapshots with captured VMState. Repeat both methods from implicit sources to declarative targets when the build includes [CNV-100645](https://redhat.atlassian.net/browse/CNV-100645). TS-003–TS-005 use ready declarative-source snapshots with all guest disk PVCs captured and VMState omitted.
   - *Test Scenario:* **TS-001**: [Tier 2] [PARTIAL_COVERAGE] Verify Linux clones retain saved vTPM and EFI state
     - *Priority:* P0 [TP]
     - *Check* — The booted clone reads the source's saved vTPM-protected data and EFI variable.
   - *Test Scenario:* **TS-002**: [Tier 2] [PARTIAL_COVERAGE] Verify Linux clones report a distinct active VMState PVC
     - *Priority:* P0 [TP]
+    - *Check* — VM status names an active VMState PVC distinct from the source VM's PVC.
   - *Test Scenario:* **TS-003**: [Tier 2] Verify rejected Linux clone leaves source VMState usable
     - *Priority:* P1 [TP]
     - *Check* — After the TS-004 rejection, the source still reads its original vTPM and EFI values.
@@ -325,6 +325,7 @@ QE interprets the clone and migration requirements as preserving usable guest st
     - *Check* — Changes to the clone's vTPM-protected data and EFI variable leave the source values intact.
   - *Test Scenario:* **TS-008**: [Tier 3] Verify Windows clones report a distinct active VMState PVC
     - *Priority:* P0 [TP]
+    - *Check* — VM status names an active VMState PVC distinct from the source VM's PVC.
 
 - **[CNV-98256](https://redhat.atlassian.net/browse/CNV-98256)** — As a VM owner, I want to migrate RWO VMState storage and keep using saved state on the target.
   - *Shared setup* — Use the live migration pair in II.3 with a declarative RWO VMState source and a claim template for the target class. TS-013 starts without the template.
@@ -378,10 +379,10 @@ QE interprets the clone and migration requirements as preserving usable guest st
     - *Check* — Windows unlocks the original BitLocker volume using the saved vTPM state.
 
 - **[CNV-98256](https://redhat.atlassian.net/browse/CNV-98256)** — As a backup administrator, I want to continue the same VM's backup chain after storage migration and start a new chain when a different VM adopts the storage.
-  - *Shared setup* — Record the original VM's checkpoint on the CBT test disk before each operation.
-  - *Test Scenario:* **TS-022**: [Tier 2] Verify VMState adoption starts a new full backup chain
+  - *Shared setup* — Run TS-022 and TS-023 for GA. Record the original VM's checkpoint on the CBT test disk before each operation.
+  - *Test Scenario:* **TS-022**: [Tier 2] Verify VMState adoption starts an independent backup chain
     - *Priority:* P1
-    - *Check* — A different VM adopts the released PVC. On its own tracker, the first completed backup reports Full for the same disk and records a new checkpoint.
+    - *Check* — A different VM adopts the released PVC. Its first backup on its own tracker reports Full for the tracked disk and records a new checkpoint. The next backup uses that checkpoint on the same tracker and reports Incremental for the same disk.
   - *Test Scenario:* **TS-023**: [Tier 2] [PARTIAL_COVERAGE] Verify incremental backups continue after same-VM VMState storage migration
     - *Priority:* P1
     - *Check* — The same VM reports a new active PVC on the target class. Its next backup uses the original tracker and recorded checkpoint and reports Incremental for the tracked disk.
