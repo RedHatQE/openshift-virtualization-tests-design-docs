@@ -136,8 +136,8 @@ QE interprets the clone and migration requirements as preserving usable guest st
 - **[P1] [TP]** Verify that a VM with a source-only RWO VMState PVC reports why live migration is blocked and can migrate after the owner adds a volume claim template and restarts the VM.
 - **[P1] [TP]** Verify that after native RWO storage migration or Windows live storage migration, the VM can start from the migrated VMState PVC and use saved vTPM and EFI state while the original VMState volume cannot be mounted.
 - **[P1] [TP]** Verify that Windows can adopt released state and retain saved vTPM and EFI state across reboot. Run the existing Linux adoption and startup-error checks in II.2.
-- **[P1]** At GA, verify that a different VM adopting a released VMState PVC starts its own backup chain with a full backup and continues it with an incremental backup. The upstream ownership unit test in II.2 verifies that adoption clears the previous VM's CBT data.
-- **[P1]** At GA, verify that the same VM retains its CBT checkpoint and can continue incremental backups after its RWO VMState PVC moves to the target storage class.
+- **[P1] [TP]** Verify that a different VM adopting a released VMState PVC starts its own backup chain with a full backup and continues it with an incremental backup. The upstream ownership unit test in II.2 verifies that adoption clears the previous VM's CBT data.
+- **[P1] [TP]** Verify that the same VM retains its CBT checkpoint and can continue incremental backups after its RWO VMState PVC moves to the target storage class.
 - **[P1]** Verify that Linux and Windows still use their previously migrated VMState PVCs and can read saved vTPM and EFI state after a supported upgrade to GA.
 - **[P2]** Verify that changing vTPM and EFI test values in a Windows clone leaves the source VM's saved values intact.
 
@@ -379,12 +379,12 @@ QE interprets the clone and migration requirements as preserving usable guest st
     - *Check* — Windows unlocks the original BitLocker volume using the saved vTPM state.
 
 - **[CNV-98256](https://redhat.atlassian.net/browse/CNV-98256)** — As a backup administrator, I want to continue the same VM's backup chain after storage migration and start a new chain when a different VM adopts the storage.
-  - *Shared setup* — Run TS-022 and TS-023 for GA. Record the original VM's checkpoint on the CBT test disk before each operation.
+  - *Shared setup* — Record the original VM's checkpoint on the CBT test disk before each operation.
   - *Test Scenario:* **TS-022**: [Tier 2] Verify VMState adoption starts an independent backup chain
-    - *Priority:* P1
+    - *Priority:* P1 [TP]
     - *Check* — A different VM adopts the released PVC. Its first backup on its own tracker reports Full for the tracked disk and records a new checkpoint. The next backup uses that checkpoint on the same tracker and reports Incremental for the same disk.
   - *Test Scenario:* **TS-023**: [Tier 2] [PARTIAL_COVERAGE] Verify incremental backups continue after same-VM VMState storage migration
-    - *Priority:* P1
+    - *Priority:* P1 [TP]
     - *Check* — The same VM reports a new active PVC on the target class. Its next backup uses the original tracker and recorded checkpoint and reports Incremental for the tracked disk.
 
 - **[CNV-98256](https://redhat.atlassian.net/browse/CNV-98256)** — As a VM owner, I want Windows to start using its saved state on the target after live storage migration.
