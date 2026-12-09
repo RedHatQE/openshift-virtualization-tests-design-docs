@@ -31,3 +31,11 @@ additional_repos:
     default_branch: "master"
     language: "shell"
     local_path_env: "COMMON_TEMPLATES_REPO_PATH"
+
+  - name: "virt-template"
+    org: "kubevirt"
+    full_name: "kubevirt/virt-template"
+    url: "https://github.com/kubevirt/virt-template"
+    default_branch: "main"
+    language: "go"
+    local_path_env: "VIRT_TEMPLATE_REPO_PATH"
