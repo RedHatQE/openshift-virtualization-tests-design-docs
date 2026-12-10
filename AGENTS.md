@@ -4,23 +4,12 @@ This document is a review checklist for AI review tools (CodeRabbit, Claude Code
 in this repository. It is an index and a review workflow, not a source of rules: the STP structure, format
 and content requirements are defined by the template (`stps/stp-template/stp.md`), and purpose and process
 are described in `docs/stp-guide.md`. When this checklist and the template differ, the template is right and
-this checklist needs fixing. The one exception is
-[Template Structure Compliance](#template-structure-compliance), whose rule text is normative here and
-is kept in sync with the other four copies — the templates, `docs/stp-guide.md`, the
-`.coderabbit.yaml` structure block and the `.pr_agent.toml` `extra_instructions` — so no copy drifts
-from the others. The five copies are `AGENTS.md`, the templates (`stps/stp-template/stp.md`
-and `stps/stp-template/child-stp.md`, counted as one copy),
-`docs/stp-guide.md`, `.coderabbit.yaml` and `.pr_agent.toml`. `README.md` and `CLAUDE.md` only
-point at these rules and carry no copy of them. The templates define what an STP must contain; this
-section defines how that is reviewed.
-If they ever disagree, the copies are out of sync: that is a template-PR defect to fix in all five,
-not an STP finding.
+this checklist needs fixing.
 
 Evaluate new and edited STPs against the current template and guide. Existing STPs do not have to comply
 with updated guidelines and templates. For merged STPs still under refinement, untouched legacy entries
 keep the shape they were approved with (do not flag them); an entry a PR adds or modifies follows the
-current template, and divergence there is CRITICAL (see
-[Template Structure Compliance](#template-structure-compliance)).
+current template (see [The Template Is Fixed](docs/stp-guide.md#the-template-is-fixed)).
 
 ---
 
@@ -37,164 +26,9 @@ current template, and divergence there is CRITICAL (see
 4. **Traceability is mandatory** — every test scenario must map to a Jira requirement ID with tier and priority.
 5. **Concise and actionable** — no walls of text, no template boilerplate left in, no vague statements.
 6. **The template structure is fixed** — an STP fills the existing template; it never extends it.
-   New sections, fields, or per-scenario keys require a separate PR that changes the template.
-   See [Template Structure Compliance](#template-structure-compliance).
-
----
-
-## Template Structure Compliance
-
-The section structure and the field set of an STP are defined by the templates only:
-`stps/stp-template/stp.md` for feature STPs and `stps/stp-template/child-stp.md` for child STPs.
-An STP **fills** the template — it does not change it. Moved-STP stubs (`# MOVED` files containing
-`<!-- STP-MOVED-TO: ... -->`, validated by `tools/check_stp_moves.py`) and non-STP files under
-`stps/` (such as `OWNERS` and `.qualityflow/*.yaml`) are exempt from both the fixed-template
-structure check and the HTML-comment rules below.
-
-**CRITICAL — an STP PR that changes the structure blocks approval.** Structural changes are:
-
-- **Adding** a section, numbered subsection, checklist item, metadata field, field inside a
-  checklist item, or Section III key
-- **Renaming** or **reordering** any of those
-- **Removing** any of those that is not listed as conditional below
-- **Splitting** one field into several, or nesting new keys inside an existing field
-- **Field-shaped content inside a field**: a bold or italic run followed by `:` and a value, a
-  `Key: value` line, or a table column that behaves like a field is a new field wherever it appears.
-  Occasional non-schema prose emphasis (such as `**Note:**` starting an explanatory sentence) is
-  allowed, but repeating a bold/italic `Label:` prefix across sibling entries or using it to encode
-  per-entry attributes is a new field (CRITICAL). Template-defined lines that use a term or
-  key-value shape — the `Document Conventions` term line (`- **Term** — definition` or
-  `- **Term:** definition`) and the template's named NFR category lines (`Category: ...`) — follow
-  the template and are not invented fields.
-- **A new group heading inside a section** — a standalone bold or italic line, or a heading, that
-  introduces a group of items — is a new subsection, wherever it appears.
-- **Inside a field, only two things are allowed:** plain sentences, and the template's own lines
-  repeated — nested, or at the same level for the `Document Conventions` term line
-  (`- **Term** — definition` / `- **Term:** definition`). Any other nested list item, ordered list,
-  table, or content-bearing HTML element inside a field is a new field (HTML comments are governed
-  by the rule below).
-
-The bracketed *labels* the template itself defines stay in a filled field: `[Jira-ID]` on a
-Section III entry, `[P0]`/`[P1]`/`[P2]` on a Testing Goal, the optional phase tag on a goal as
-`[P0][TP]` or on a scenario as `- *Priority:* P0 [TP]`, and `[Tier N]` (that is `[Tier 1]`,
-`[Tier 2]`, or `[Tier 3]`) at the start of `Test Scenario`. Also sanctioned, because the template
-itself writes them: Markdown link labels
-(`[sig-network](./network.md)`, `([Risks](./stp.md#5-risks))`) and the checklist markers `[ ]`/`[x]`.
-Bracketed placeholders (such as `[version or N/A]` or `[Name]`) are replaced when the field is
-filled. Any other bracketed *token acting as a key or label* is a new field.
-
-**Repeating a template line is content, not structure.** Extra entry criteria, extra risk entries
-inside one category, extra scenarios, and extra requirements, criteria, NFRs, or limitations all
-repeat an item the template already defines — that is allowed and expected. Testing Goals
-(`[P0]`/`[P1]`/`[P2]`) are repeatable content rows, so unused priority placeholder lines may be
-dropped. Likewise, moving the template's named NFR category lines (`Category: ...`) from
-`*Applicable NFRs:*` to `*Non-applicable or uncovered NFRs:*` follows the template — it is neither
-a field removal nor an invented `Key: value` field.
-
-**Conditional items — the only permitted omissions:**
-
-- `Document Conventions` (in both feature and child STPs)
-- in a feature STP, the supplemental field and `Sign-off` line of a risk category that has no
-  risk — such a category reads `None — [why]` in `Risk`, gives the matching justification in
-  `Mitigation`, and drops the supplemental field and `Sign-off`
-- in a child STP, risk categories with no SIG-specific risk — collapsing Section II.5 to
-  `"None beyond the parent STP"` when no SIG-specific risks apply (whenever a SIG-specific risk is
-  listed, it keeps its exact standard category heading from the 7 standard categories and all
-  fields: `Risk`, `Mitigation`, its category-specific supplemental field where present, and
-  `Sign-off`)
-
-Nothing else is optional in a feature or child STP. Template wording such as "if applicable",
-"if needed", or "if separate" never licenses deleting a labelled field — every field the template
-shows stays.
-
-Child STPs are held to their own field set — `child-stp.md` has no `Enhancement(s)`, `Feature
-Maturity`, `Owning SIG`, `Participating SIGs`, or `Child STPs` field — it carries `Parent STP` and
-its own `SIG` instead — and no `Value`/`Use cases` item, and that is correct. The no-extend rule
-applies to a child STP exactly as it does to a feature STP: it must not add fields the child
-template does not define.
-
-**Section III has a fixed shape.** Each entry is a bullet with the Jira ID bold, the requirement
-summary as a user story, then two keys — tier inline as the first token of `Test Scenario`:
-
-```markdown
-- **[Jira-ID]** — As a [role], I want [action], so that [benefit]
-  - *Test Scenario:* [Tier N] [scenario]
-  - *Priority:* P0
-```
-
-A child STP uses the same shape. `Test ID`, `Upstream coverage`, `Downstream required`,
-`Covered upstream`, `Pending (Tier 2 downstream)`, `Gap resolution`, and a separate `Tier` key are
-new fields.
-
-**HTML comments are not part of a filled STP.** They carry guidance only — never a field, value, or
-key the visible document does not show. A comment carrying a field, key, or value is CRITICAL
-structure smuggling; any other surviving comment is HIGH. This does not apply to the templates under
-`stps/stp-template/`, to `AGENTS.md`, to `docs/*.md`, to moved-STP stubs (`# MOVED` files containing
-`<!-- STP-MOVED-TO: ... -->`, validated by `tools/check_stp_moves.py`), or to non-STP files under
-`stps/` (such as `OWNERS` and `.qualityflow/*.yaml`) — none of those are filled STPs, so a comment
-there is never a finding.
-
-**Common rejection reasons:**
-
-- Metadata fields added to carry links the template has no field for, e.g. `Implementation PR`,
-  `Upstream e2e PR`
-- A numbered `III.1` subsection invented inside one STP
-- Renaming a supplemental risk field the template already defines (e.g. writing
-  `Missing or unavailable environments` where the template says `Missing resources or
-  infrastructure`, or `Reason untestable and mitigation approach` where it says `Alternative
-  validation approach`), or relabelling `Sign-off` as `PM/DEV Sign-off`, instead of proposing the
-  rename in a template PR
-- Turning a template section into a different shape — e.g. rewriting the `**Timeline/Schedule**`
-  risk headings as `- [x] **Timeline/Schedule**` checklist items
-- Structure smuggled in through field text: an extra bold label, a nested key-value line, or a
-  table inside a field
-
-**Where structural changes belong:** a separate PR to this repository that changes
-`stps/stp-template/stp.md` and/or `child-stp.md` together with the `Template Structure Compliance`
-section of `AGENTS.md`, `docs/stp-guide.md`, the structure block in `.coderabbit.yaml` and the
-`extra_instructions` in `.pr_agent.toml` — the five copies, reviewed on its own. STPs may use
-a new field only after that template PR is merged.
-
-**A PR must not bundle a dependency.** If an STP change uses a field, key, or section that the same
-PR adds, renames, or removes in a template, `AGENTS.md`, `docs/stp-guide.md`,
-`docs/testing-tiers.md`, `.coderabbit.yaml` or `.pr_agent.toml`, flag it CRITICAL and ask for a
-split: the structure change must be reviewed alone. The same applies to any PR that changes a rule
-source — `AGENTS.md`, `docs/stp-guide.md`, `docs/testing-tiers.md`, `.coderabbit.yaml`,
-`.pr_agent.toml`, or a template — and an STP in the same diff: split it, so the rule cannot be
-rewritten under cover of the STP that benefits from it. An unrelated typo fix in a template or rule
-source is fine.
-
-**Where the content belongs instead:** details a proposed field would carry go into free prose in
-an existing field, or outside the STP (design doc, VEP, tests repository). A detail that is
-genuinely useful but has no matching field is a template discussion — not a reason to add a key to
-one STP.
-
-**Template and rule-copy PRs replace the STP shape check with their own gate.** For files under
-`stps/stp-template/`, and for rule-only PRs editing any of the other four synced rule-copy files
-(`AGENTS.md`, `docs/stp-guide.md`, `.coderabbit.yaml`, `.pr_agent.toml`) even when
-`stps/stp-template/` is untouched, verify that the PR:
-
-- does not silently remove a required structure rule, section, or field/item not listed as
-  conditional above — a rename or a documented replacement is allowed, an unexplained deletion is
-  not
-- when it changes structure (such as adding, renaming, reordering, or removing a section, numbered
-  subsection, checklist item, metadata field, field inside a checklist item, or Section III key) or
-  shared rule guidance, updates all four rule-copy files — `AGENTS.md` (this section),
-  `docs/stp-guide.md`, `.coderabbit.yaml` (the structure and rule-copy blocks), and the
-  `extra_instructions` in `.pr_agent.toml` — plus the affected template(s)
-  (`stps/stp-template/stp.md` and `stps/stp-template/child-stp.md`, both where the item or rule
-  applies) whenever STP structure, template fields, or the templates' top rule notice are affected,
-  in the same PR, so no copy drifts
-
-A typo, wording, or comment-only edit in a template or rule-copy file that leaves fields and shared
-rules unchanged is exempt: it needs no rule-copy update and must not be flagged for one.
-
-**Already-merged STPs are exempt** (see also Content Quality Rules). Template rules are not
-retroactively enforced. The exemption is per entry, not per section: entries a PR adds or modifies
-follow the current template, and legacy entries the PR leaves alone keep the shape they were
-approved with. Re-shaping a legacy entry onto the current template is exactly that required update —
-renaming its fields to the current names is the re-shape, not a structure change, and is not
-CRITICAL. Only divergence from the **current** template counts.
+   Structural compliance is enforced deterministically by `tools/check_stp_structure.py` in
+   pre-commit and PR CI, so AI reviewers focus on semantic content quality.
+   See [The Template Is Fixed](docs/stp-guide.md#the-template-is-fixed).
 
 ---
 
@@ -459,21 +293,23 @@ Reviewers must verify these cross-references between sections:
 
 - [ ] ALL standard risk categories are addressed — Timeline/Schedule, Test Coverage, Test Environment,
   Untestable Aspects, Resource Constraints, Dependencies, and Other — and no category is dropped
-  where the template keeps it: a feature STP keeps all 7 categories, while a child STP omits
+  where the template keeps it: a feature STP keeps every category the template defines, while a child
+  STP omits
   categories with no SIG-specific risk (collapsing Section II.5 to `"None beyond the parent STP"`
   when none apply) and keeps the exact standard category heading and full fields whenever a
   SIG-specific risk exists (see "Multi-SIG Features and Child STPs" in `docs/stp-guide.md`)
 - [ ] "Other" category is present in feature STPs (and in child STPs when a SIG-specific risk does
-  not fit the six categories above), holding risks that don't fit the standard categories — or
+  not fit the other standard categories above), holding risks that don't fit the standard categories — or
   `None — [why]` in a feature STP when nothing fits it
 - [ ] When a risk exists: full entry required — Risk description, Mitigation strategy, Sign-off,
-  and the category-specific supplemental field:
-  *Estimated impact on schedule* (Timeline/Schedule),
+  and the category-specific supplemental field where present
+  (*Estimated impact on schedule* (Timeline/Schedule),
   *Areas with reduced coverage* (Test Coverage),
   *Missing resources or infrastructure* (Test Environment),
   *Current capacity gaps* (Resource Constraints),
   *Dependent teams or components* (Dependencies),
-  *Alternative validation approach* (Untestable Aspects)
+  *Alternative validation approach* (Untestable Aspects);
+  `Other` has none)
 - [ ] When no risk exists in a category that stays in the STP: the shape is explicit — `Risk` reads
   `None — [why]`, `Mitigation` gives the matching justification (not just "N/A"), and the category's
   supplemental field and `Sign-off` line are dropped
@@ -607,11 +443,10 @@ must link to the parent STP and `SIG` must name the SIG the child covers.
 - Clearly separate: Feature Limitations | Test Limitations | Out of Scope | Risks
 - Use the current template format for STPs being added or modified in the PR
   (do not retroactively enforce on already-merged STPs —
-  see [Template Structure Compliance](#template-structure-compliance))
-- Fill the template exactly as defined — every section, checklist item, metadata field, and
-  scenario key keeps its template name, shape, and position (see [Template Structure Compliance](#template-structure-compliance))
-- Put content that has no matching field as free prose inside an existing field (no new bullet,
-  label, `Key: value` line, table, or HTML element), or outside the
+  see [The Template Is Fixed](docs/stp-guide.md#the-template-is-fixed))
+- Fill the template exactly as defined — an STP fills its template and never extends it
+  (see [The Template Is Fixed](docs/stp-guide.md#the-template-is-fixed))
+- Put content that has no matching field as free prose inside an existing field, or outside the
   STP (design doc, VEP, tests repository) — never in a new field
 - Remove all template HTML comments and example text before submitting
 - Handle each P0 functional goal's negative/failure path via a negative/failure-path Testing Goal
@@ -632,14 +467,16 @@ must link to the parent STP and `SIG` must name the SIG the child covers.
 - List standard tools in Testing Tools section
 - Define standard acronyms in Document Conventions (VM, PVC, CDI are known)
 - Repeat the Feature Overview in the Requirements section
-- Leave completed or applicable checklist items unchecked (leaving `[ ]` is only valid when the
-  item's lines explain why it is N/A, incomplete, or pending)
+- Leave completed or applicable checklist items unchecked — leaving `[ ]` for N/A is valid only
+  in Section II.2 (Test Strategy); elsewhere an item answered "None" or "N/A" is marked `[x]`,
+  and `[ ]` is reserved for genuinely incomplete items (with the reason recorded) or pending
+  Entry Criteria (II.4)
 - List items as "Out of Scope" when they are already covered by existing tests or other teams
 - Describe Topology Considerations in terms of internal resource creation — use cluster/network topology only
 - Include QE internal process language in Test Strategy (triage, bug filing, defect classification)
 - Submit child STPs that duplicate content from the parent STP
-- Add, rename, reorder, or remove a template item in an STP — or let an STP change depend on a
-  structure change made in the same PR; propose the structure change separately instead
+- Add, rename, reorder, or remove a template item in an STP — structural changes belong in a
+  separate template PR, reviewed on its own (see docs/stp-guide.md#the-template-is-fixed)
 
 ---
 
@@ -651,9 +488,8 @@ must link to the parent STP and `SIG` must name the SIG the child covers.
 - No multiple consecutive blank lines
 - Trailing whitespace will be removed by pre-commit hooks
 - Files must end with a newline
-- Inline HTML is permitted in general repository docs where `.markdownlint.yaml` allows it, but
-  content-bearing HTML elements are not allowed inside filled STP fields (see
-  [Template Structure Compliance](#template-structure-compliance))
+- Inline HTML is allowed for complex formatting outside structured template fields; avoid
+  wrapping template fields in HTML elements
 
 ---
 
