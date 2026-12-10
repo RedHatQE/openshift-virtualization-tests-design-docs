@@ -68,7 +68,11 @@ locally before submitting to see the exact lines it flags.
 - **Legacy STPs.** Existing pre-template STPs listed in `tools/legacy_stps.txt` are checked
   only on added or modified entries (plus any newly deleted required items). Remove a file
   from `tools/legacy_stps.txt` in the same PR that brings it into full compliance; a template
-  PR adds any previously compliant STPs affected by a breaking template change.
+  PR adds any previously compliant STPs affected by a breaking template change. Legacy status is
+  bound to the STP's template kind: a cross-kind move (feature path ↔ child path) validates
+  the destination in full and requires removing the old path from `tools/legacy_stps.txt`;
+  same-kind moves preserve legacy status when the entry is replaced from the old
+  redirect-stub path to the new path in `tools/legacy_stps.txt` in the same PR.
 
 The only permitted omissions are `Document Conventions`; unused `[P0]`/`[P1]`/`[P2]` Testing Goal
 placeholder rows; in a feature STP, individual NFR category lines may be moved under

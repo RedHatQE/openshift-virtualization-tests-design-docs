@@ -6,12 +6,15 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 from check_stp_structure import (
+    _deletion_affected_head_ranges,
+    _map_base_line_to_head,
     fixture_git_env,
     git_env,
     load_legacy_stps,
@@ -451,6 +454,11 @@ def _isolated_fixture_git_env() -> dict[str, str]:
 
 
 class CheckStpStructureTest(unittest.TestCase):
+    def setUp(self) -> None:
+        env_patch = patch.dict(os.environ, _isolated_fixture_git_env(), clear=True)
+        env_patch.start()
+        self.addCleanup(env_patch.stop)
+
     def make_repo(self, extra_files: dict[str, str] | None = None) -> Path:
         root = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, root, ignore_errors=True)
@@ -739,6 +747,25 @@ class CheckStpStructureTest(unittest.TestCase):
         child_bad_risk = child_with_risk.replace("  - *Sign-off:* Carol White (@cwhite)\n", "")
         errors3 = validate(self.make_repo({"stps/sig-virt/feat/network.md": child_bad_risk}), legacy_stps=frozenset())
         self.assertTrue(any("missing required risk sub-key 'Sign-off'" in e for e in errors3), errors3)
+
+        # Parent "Risk: None — ..." with bare "Mitigation: N/A" fails, while continuation justification passes
+        bare_na = VALID_PARENT_STP.replace(
+            "  - **Mitigation:** Not applicable — no other risks apply.",
+            "  - **Mitigation:** N/A",
+            1,
+        )
+        errors_bare_na = validate(self.make_repo({"stps/sig-virt/bare-na.md": bare_na}), legacy_stps=frozenset())
+        self.assertTrue(any("requires a short justification" in e for e in errors_bare_na), errors_bare_na)
+
+        na_with_continuation = VALID_PARENT_STP.replace(
+            "  - **Mitigation:** Not applicable — no other risks apply.",
+            "  - **Mitigation:** N/A\n\n    Covered by acceptance tests.",
+            1,
+        )
+        self.assertEqual(
+            validate(self.make_repo({"stps/sig-virt/na-cont.md": na_with_continuation}), legacy_stps=frozenset()),
+            [],
+        )
 
         # Child with unknown risk category -> fails
         child_custom = VALID_CHILD_STP.replace(
@@ -1975,6 +2002,466 @@ class CheckStpStructureTest(unittest.TestCase):
         )
         self.assertFalse(is_filled)
         self.assertEqual(diags, [])
+
+    def test_markdown_table_detection_short_delimiters_one_col_and_mismatched_widths(self) -> None:
+        overview_line = (
+            "This feature lets cluster administrators cap VM live migration bandwidth so migrations "
+            "do not saturate production networks."
+        )
+        # #1: Short delimiter cells accepted by GFM / markdown-it-py are rejected as tables
+        short_delim = VALID_PARENT_STP.replace(
+            overview_line,
+            "This feature caps migration bandwidth.\n\n| A | B |\n:-: | ---:\n| 1 | 2 |",
+            1,
+        )
+        errors_short = validate(self.make_repo({"stps/sig-virt/short.md": short_delim}), legacy_stps=frozenset())
+        self.assertTrue(any("table" in e.lower() for e in errors_short), errors_short)
+
+        # #4: Genuine 1-column tables (with or without data rows) are rejected as tables
+        for tbl in ("| Result |\n| --- |\n| Pass |", "| Result |\n| --- |"):
+            one_col = VALID_PARENT_STP.replace(
+                overview_line,
+                f"This feature caps migration bandwidth.\n\n{tbl}",
+                1,
+            )
+            errors_one = validate(self.make_repo({"stps/sig-virt/one.md": one_col}), legacy_stps=frozenset())
+            self.assertTrue(any("table" in e.lower() for e in errors_one), (tbl, errors_one))
+
+        # #4: Mismatched header/delimiter widths are left as paragraphs by markdown-it-py -> NOT rejected as tables
+        mismatched = VALID_PARENT_STP.replace(
+            overview_line,
+            "This feature caps migration bandwidth.\n\n| A | B |\n| --- |\n| 1 |",
+            1,
+        )
+        self.assertEqual(
+            validate(self.make_repo({"stps/sig-virt/mismatch.md": mismatched}), legacy_stps=frozenset()),
+            [],
+        )
+
+    def test_emphasized_inline_code_not_flagged_as_field_label(self) -> None:
+        overview_line = (
+            "This feature lets cluster administrators cap VM live migration bandwidth so migrations "
+            "do not saturate production networks."
+        )
+        # #2: Emphasized inline-code-only spans followed by a colon are NOT embedded field labels
+        for prose in (
+            "**`virtctl`**: use this command to inspect the VM migration bandwidth cap.",
+            "**`virtctl:`** use this command to inspect the VM migration bandwidth cap.",
+            "**`virtctl`:** use this command to inspect the VM migration bandwidth cap.",
+            "**`a` `b`:** use these commands to inspect the VM migration bandwidth cap.",
+        ):
+            ok_stp = VALID_PARENT_STP.replace(overview_line, prose, 1)
+            self.assertEqual(
+                validate(self.make_repo({"stps/sig-virt/ok.md": ok_stp}), legacy_stps=frozenset()),
+                [],
+                prose,
+            )
+
+        # Real bold field label is still rejected
+        bad_stp = VALID_PARENT_STP.replace(
+            overview_line,
+            "**Owner:** Alice inspects the VM migration bandwidth cap.",
+            1,
+        )
+        errors = validate(self.make_repo({"stps/sig-virt/bad.md": bad_stp}), legacy_stps=frozenset())
+        self.assertTrue(any("embedded field label" in e and "Owner" in e for e in errors), errors)
+
+    def test_nested_emphasis_field_labels_inspected_independently(self) -> None:
+        overview_line = (
+            "This feature lets cluster administrators cap VM live migration bandwidth so migrations "
+            "do not saturate production networks."
+        )
+        # #3: Nested emphasis spans with field labels are rejected
+        for bad_prose in (
+            "*Use **Owner:** Alice to coordinate migration testing.*",
+            "*Use **Owner**: Alice to coordinate migration testing.*",
+        ):
+            bad_stp = VALID_PARENT_STP.replace(overview_line, bad_prose, 1)
+            errors = validate(self.make_repo({"stps/sig-virt/bad.md": bad_stp}), legacy_stps=frozenset())
+            self.assertTrue(any("embedded field label" in e and "Owner" in e for e in errors), (bad_prose, errors))
+
+        # Link and inline-code exclusions remain intact inside outer emphasis
+        for ok_prose in (
+            "*Use [**Owner:** Alice](https://example.com/owner) to coordinate migration testing.*",
+            "*Use **`virtctl`**: inspect live migration status.*",
+        ):
+            ok_stp = VALID_PARENT_STP.replace(overview_line, ok_prose, 1)
+            self.assertEqual(
+                validate(self.make_repo({"stps/sig-virt/ok.md": ok_stp}), legacy_stps=frozenset()),
+                [],
+                ok_prose,
+            )
+
+    def test_template_missing_section_iii_priority_reports_schema_error(self) -> None:
+        # #5: Removing *Priority:* from Section III in the template fails cleanly with template error (no IndexError)
+        root = self.make_repo({"stps/sig-virt/bandwidth.md": VALID_PARENT_STP})
+        base = self.init_git(root)
+
+        tmpl = root / "stps/stp-template/stp.md"
+        orig = tmpl.read_text(encoding="utf-8")
+        target = "  - *Priority:* [P0/P1/P2; add phase tag such as P0 [TP] only if needed]\n"
+        self.assertIn(target, orig)
+        tmpl.write_text(orig.replace(target, "", 1), encoding="utf-8")
+
+        offline_errors = validate(root, legacy_stps=frozenset())
+        self.assertEqual(len(offline_errors), 1, offline_errors)
+        self.assertIn("template error:", offline_errors[0])
+        self.assertIn("Priority", offline_errors[0])
+
+        self.git(root, "add", ".")
+        self.git(root, "commit", "-m", "drop Priority from parent template")
+        pr_errors = validate(root, base_ref=base)
+        self.assertEqual(len(pr_errors), 1, pr_errors)
+        self.assertIn("template error:", pr_errors[0])
+        self.assertIn("Priority", pr_errors[0])
+
+    def test_continuation_paragraph_embedded_field_label_rejected(self) -> None:
+        # #6: Blank line + indented embedded field label under a keyed bullet is rejected
+        bad_stp = VALID_PARENT_STP.replace(
+            "- **Owning SIG:** sig-virt\n",
+            "- **Owning SIG:** sig-virt\n\n  **Implementation PR:** #123\n",
+            1,
+        )
+        errors = validate(self.make_repo({"stps/sig-virt/bad.md": bad_stp}), legacy_stps=frozenset())
+        self.assertTrue(
+            any("embedded field label" in e and "Implementation PR" in e for e in errors),
+            errors,
+        )
+
+        # Ordinary continuation paragraph without embedded field labels is allowed
+        ok_stp = VALID_PARENT_STP.replace(
+            "- **Owning SIG:** sig-virt\n",
+            "- **Owning SIG:** sig-virt\n\n  Additional context about live migration ownership.\n",
+            1,
+        )
+        self.assertEqual(validate(self.make_repo({"stps/sig-virt/ok.md": ok_stp}), legacy_stps=frozenset()), [])
+
+    def test_nfr_category_requires_nonempty_target_or_reason(self) -> None:
+        # #7: Bare `Documentation:` without a target or reason does not count toward NFR coverage
+        bare_doc = VALID_PARENT_STP.replace(
+            "    - Documentation: Verified by docs team release notes review.\n",
+            "    - Documentation:\n",
+            1,
+        )
+        errors_bare = validate(self.make_repo({"stps/sig-virt/bare.md": bare_doc}), legacy_stps=frozenset())
+        self.assertTrue(any("missing NFR category 'Documentation'" in e for e in errors_bare), errors_bare)
+
+        # Continuation paragraph supplies the reason -> passes
+        cont_doc = VALID_PARENT_STP.replace(
+            "    - Documentation: Verified by docs team release notes review.\n",
+            "    - Documentation:\n\n      Verified by docs team release notes review.\n",
+            1,
+        )
+        self.assertEqual(
+            validate(self.make_repo({"stps/sig-virt/cont.md": cont_doc}), legacy_stps=frozenset()),
+            [],
+        )
+
+        # Whole-prefix match before splitting handles multi-word categories with '&'
+        root = self.make_repo({"stps/sig-virt/multi.md": VALID_PARENT_STP})
+        tmpl = root / "stps/stp-template/stp.md"
+        tmpl.write_text(
+            tmpl.read_text(encoding="utf-8").replace(
+                "    - Connectivity: [Target, or move below with reason]\n",
+                "    - Connectivity: [Target, or move below with reason]\n    - UI & UX: [Target, or move below with reason]\n",
+                1,
+            ),
+            encoding="utf-8",
+        )
+        (root / "stps/sig-virt/multi.md").write_text(
+            VALID_PARENT_STP.replace(
+                "    - Documentation: Verified by docs team release notes review.\n",
+                "    - Documentation: Verified by docs team release notes review.\n    - UI & UX: API-only feature.\n",
+                1,
+            ),
+            encoding="utf-8",
+        )
+        self.assertEqual(validate(root, legacy_stps=frozenset()), [])
+
+    def test_flat_checklist_bullets_reject_embedded_field_labels(self) -> None:
+        # #8: Embedded field label inside a flat child bullet under *Use cases:* is rejected
+        use_case_line = (
+            "    - As a cluster admin, I want to cap live migration bandwidth, so that production traffic "
+            "remains unaffected during node maintenance.\n"
+        )
+        bad_inline = VALID_PARENT_STP.replace(
+            use_case_line,
+            "    - As a cluster admin **Owner:** Alice, I want to cap live migration bandwidth.\n",
+            1,
+        )
+        errors_inline = validate(self.make_repo({"stps/sig-virt/bad.md": bad_inline}), legacy_stps=frozenset())
+        self.assertTrue(any("embedded field label" in e and "Owner" in e for e in errors_inline), errors_inline)
+
+        # Also caught in continuation paragraph under a flat child bullet
+        bad_cont = VALID_PARENT_STP.replace(
+            use_case_line,
+            use_case_line + "\n      **Owner:** Alice\n",
+            1,
+        )
+        errors_cont = validate(self.make_repo({"stps/sig-virt/bad-cont.md": bad_cont}), legacy_stps=frozenset())
+        self.assertTrue(any("embedded field label" in e and "Owner" in e for e in errors_cont), errors_cont)
+
+    def test_no_risk_mitigation_rejects_bare_na_without_restoring_waived_fields(self) -> None:
+        # #9: Bare N/A in Mitigation under a no-risk entry is rejected without demanding waived fields
+        orig_mit = "  - **Mitigation:** Not applicable — no coverage gap expected.\n"
+        for bare in ("N/A", "n/a", "N/A.", "N/A —", "N/A -", "N/A :"):
+            bad_stp = VALID_PARENT_STP.replace(orig_mit, f"  - **Mitigation:** {bare}\n", 1)
+            errors = validate(self.make_repo({"stps/sig-virt/na.md": bad_stp}), legacy_stps=frozenset())
+            self.assertEqual(len(errors), 1, (bare, errors))
+            self.assertIn("justification", errors[0])
+            self.assertNotIn("Sign-off", errors[0])
+            self.assertNotIn("Areas not covered", errors[0])
+
+        # N/A with a short justification passes
+        ok_stp = VALID_PARENT_STP.replace(
+            orig_mit,
+            "  - **Mitigation:** N/A — all acceptance criteria are covered by automated tests.\n",
+            1,
+        )
+        self.assertEqual(validate(self.make_repo({"stps/sig-virt/ok.md": ok_stp}), legacy_stps=frozenset()), [])
+
+    def test_base_ref_decodes_utf8_under_c_locale(self) -> None:
+        # #10: --base-ref blob reads explicitly decode UTF-8 even under LC_ALL=C PYTHONUTF8=0
+        root = self.make_repo({"stps/sig-virt/existing.md": VALID_PARENT_STP})
+        base = self.init_git(root)
+        (root / "stps/sig-virt/new.md").write_text(VALID_PARENT_STP, encoding="utf-8")
+        self.git(root, "add", ".")
+        self.git(root, "commit", "-m", "add STP with UTF-8 em-dash")
+
+        env = _isolated_fixture_git_env()
+        env["LC_ALL"] = "C"
+        env["PYTHONUTF8"] = "0"
+        proc = subprocess.run(
+            [sys.executable, str(REPO_ROOT / "tools/check_stp_structure.py"), "--root", str(root), "--base-ref", base],
+            capture_output=True,
+            text=True,
+            check=False,
+            env=env,
+        )
+        self.assertEqual(proc.returncode, 0, (proc.stdout, proc.stderr))
+
+    def test_legacy_diff_ignores_inter_hunk_context_config(self) -> None:
+        # #11: diff.interHunkContext=4 must not merge separate edits across an untouched legacy heading
+        legacy_text = VALID_PARENT_STP.replace(
+            "#### **2. Feature Limitations**",
+            "#### **2. Known Limitations**",
+            1,
+        )
+        root = self.make_repo(
+            {
+                "stps/sig-virt/legacy.md": legacy_text,
+                "tools/legacy_stps.txt": "stps/sig-virt/legacy.md\n",
+            }
+        )
+        base = self.init_git(root)
+        self.git(root, "config", "diff.interHunkContext", "4")
+
+        edited = legacy_text.replace(
+            "    - Scalability, Portability: Not applicable — single-node migration rate control without platform variance.",
+            "    - Scalability, Portability: Not applicable — single-node control without platform variance.",
+            1,
+        ).replace(
+            "- **Bandwidth caps do not apply to post-copy migration phases.**",
+            "- **Bandwidth caps do not apply to post-copy live migration phases.**",
+            1,
+        )
+        (root / "stps/sig-virt/legacy.md").write_text(edited, encoding="utf-8")
+        self.git(root, "add", ".")
+        self.git(root, "commit", "-m", "edit lines on both sides of untouched legacy heading")
+
+        self.assertEqual(validate(root, base_ref=base), [])
+
+    def test_deletion_only_edit_inside_surviving_legacy_entry_is_caught(self) -> None:
+        # #12: Deleting broken Scenario A AND deleting only Scenario B's *Priority:* line catches Scenario B
+        scenario_a_broken = (
+            "- **[CNV-10001]** — As a cluster admin, I want to cap live migration bandwidth, so that production traffic stays unaffected\n"
+            "  - *Test Scenario:* [Tier 1] Configure a 100MiB/s bandwidth cap, live migrate a memory-dirtying VM, and verify migration completes with observed throughput within 10% of the cap\n"
+        )
+        scenario_b_ok = (
+            "- **[CNV-10001](https://issues.redhat.com/browse/CNV-10001)** — As a cluster admin, I want invalid bandwidth caps rejected, so that misconfiguration does not break running VMs\n"
+            "  - *Test Scenario:* [Tier 2] Submit a negative bandwidth cap value and verify the API returns a validation error while leaving running VMs unchanged\n"
+            "  - *Priority:* P0\n"
+        )
+        legacy_text = VALID_PARENT_STP.replace("  - *Priority:* P0 [TP]\n", "", 1)
+        self.assertIn(scenario_a_broken, legacy_text)
+        self.assertIn(scenario_b_ok, legacy_text)
+
+        root = self.make_repo(
+            {
+                "stps/sig-virt/legacy.md": legacy_text,
+                "tools/legacy_stps.txt": "stps/sig-virt/legacy.md\n",
+            }
+        )
+        base = self.init_git(root)
+
+        # (a) Delete broken Scenario A and delete only Scenario B's *Priority:* line -> MUST fail on Scenario B
+        edited_a = legacy_text.replace(scenario_a_broken, "", 1).replace("  - *Priority:* P0\n", "", 1)
+        (root / "stps/sig-virt/legacy.md").write_text(edited_a, encoding="utf-8")
+        self.git(root, "add", ".")
+        self.git(root, "commit", "-m", "delete Scenario A and strip Priority from Scenario B")
+        errors_a = validate(root, base_ref=base)
+        self.assertEqual(len(errors_a), 1, errors_a)
+        self.assertIn("Priority", errors_a[0])
+
+        # (b) Delete only an entire sibling (Scenario B) adjacent to pre-existing broken Scenario A -> MUST pass
+        self.git(root, "reset", "--hard", base)
+        edited_b = legacy_text.replace(scenario_b_ok, "", 1)
+        (root / "stps/sig-virt/legacy.md").write_text(edited_b, encoding="utf-8")
+        self.git(root, "add", ".")
+        self.git(root, "commit", "-m", "delete sibling Scenario B next to untouched broken Scenario A")
+        self.assertEqual(validate(root, base_ref=base), [])
+
+        # (c) Delete only a blank line after an untouched broken legacy heading -> MUST still pass
+        self.git(root, "reset", "--hard", base)
+        legacy_heading = VALID_PARENT_STP.replace(
+            "#### **2. Feature Limitations**\n\n",
+            "#### **2. Known Limitations**\n\n\n",
+            1,
+        )
+        (root / "stps/sig-virt/legacy.md").write_text(legacy_heading, encoding="utf-8")
+        self.git(root, "add", ".")
+        self.git(root, "commit", "-m", "seed legacy heading with extra blank line")
+        base_blank = self.git(root, "rev-parse", "HEAD")
+        (root / "stps/sig-virt/legacy.md").write_text(
+            legacy_heading.replace("#### **2. Known Limitations**\n\n\n", "#### **2. Known Limitations**\n\n", 1),
+            encoding="utf-8",
+        )
+        self.git(root, "add", ".")
+        self.git(root, "commit", "-m", "delete blank line after untouched legacy heading")
+        self.assertEqual(validate(root, base_ref=base_blank), [])
+
+    def test_moving_legacy_stp_across_template_kinds_validates_in_full(self) -> None:
+        # #13: Moving a listed legacy parent STP to a child STP path cannot preserve legacy status
+        legacy_parent = VALID_PARENT_STP.replace(
+            "#### **2. Feature Limitations**",
+            "#### **2. Known Limitations**",
+            1,
+        )
+        root = self.make_repo(
+            {
+                "stps/sig-virt/old-parent.md": legacy_parent,
+                "tools/legacy_stps.txt": "stps/sig-virt/old-parent.md\n",
+            }
+        )
+        base = self.init_git(root)
+
+        stub = (
+            "<!-- STP-MOVED-TO: stps/sig-virt/feature/network.md -->\n\n"
+            "# MOVED\n\n"
+            "Moved to [network child STP](feature/network.md).\n"
+        )
+        (root / "stps/sig-virt/old-parent.md").write_text(stub, encoding="utf-8")
+        (root / "stps/sig-virt/feature").mkdir(parents=True, exist_ok=True)
+        (root / "stps/sig-virt/feature/network.md").write_text(legacy_parent, encoding="utf-8")
+        (root / "tools/legacy_stps.txt").write_text("stps/sig-virt/feature/network.md\n", encoding="utf-8")
+        self.git(root, "add", ".")
+        self.git(root, "commit", "-m", "move legacy parent STP to child path and transfer legacy entry")
+
+        errors = validate(root, base_ref=base)
+        self.assertTrue(any("Only template PRs may add entries" in e for e in errors), errors)
+        self.assertTrue(any("Parent STP" in e for e in errors), errors)
+
+        # Moving to child path while converting into a valid child STP WITHOUT removing old legacy entry fails
+        self.git(root, "reset", "--hard", base)
+        (root / "stps/sig-virt/old-parent.md").write_text(stub, encoding="utf-8")
+        (root / "stps/sig-virt/feature").mkdir(parents=True, exist_ok=True)
+        (root / "stps/sig-virt/feature/network.md").write_text(VALID_CHILD_STP, encoding="utf-8")
+        self.git(root, "add", ".")
+        self.git(root, "commit", "-m", "move legacy parent STP to valid child STP leaving stale legacy entry")
+        errors_stale_stub = validate(root, base_ref=base)
+        self.assertEqual(len(errors_stale_stub), 1, errors_stale_stub)
+        self.assertIn("remove stale entry 'stps/sig-virt/old-parent.md'", errors_stale_stub[0])
+
+        # Moving to child path while converting into a valid child STP and removing old legacy entry passes
+        (root / "tools/legacy_stps.txt").write_text("# empty\n", encoding="utf-8")
+        self.git(root, "add", ".")
+        self.git(root, "commit", "-m", "remove stale legacy entry after cross-kind move")
+        self.assertEqual(validate(root, base_ref=base), [])
+
+        # Deleting a listed legacy STP without removing it from tools/legacy_stps.txt fails, then passes once removed
+        self.git(root, "reset", "--hard", base)
+        (root / "stps/sig-virt/old-parent.md").unlink()
+        self.git(root, "add", "-A")
+        self.git(root, "commit", "-m", "delete legacy STP without updating legacy_stps.txt")
+        errors_stale_del = validate(root, base_ref=base)
+        self.assertEqual(len(errors_stale_del), 1, errors_stale_del)
+        self.assertIn("remove stale entry 'stps/sig-virt/old-parent.md'", errors_stale_del[0])
+
+        (root / "tools/legacy_stps.txt").write_text("# empty\n", encoding="utf-8")
+        self.git(root, "add", ".")
+        self.git(root, "commit", "-m", "remove deleted legacy STP from legacy_stps.txt")
+        self.assertEqual(validate(root, base_ref=base), [])
+
+    def test_first_line_deletion_in_surviving_paragraph_and_mixed_hunks(self) -> None:
+        # (a) Deleting line 1 of a 2-line surviving paragraph in a legacy STP marks the surviving paragraph as edited
+        two_line_legacy = VALID_PARENT_STP.replace(
+            "This feature lets cluster administrators cap VM live migration bandwidth so migrations do not saturate production networks.",
+            "Intro context line.\n[TBD] bandwidth control overview.",
+            1,
+        )
+        root = self.make_repo(
+            {
+                "stps/sig-virt/legacy.md": two_line_legacy,
+                "tools/legacy_stps.txt": "stps/sig-virt/legacy.md\n",
+            }
+        )
+        base = self.init_git(root)
+
+        edited = two_line_legacy.replace("Intro context line.\n", "", 1)
+        (root / "stps/sig-virt/legacy.md").write_text(edited, encoding="utf-8")
+        self.git(root, "add", ".")
+        self.git(root, "commit", "-m", "delete first line of 2-line paragraph in legacy STP")
+        errors = validate(root, base_ref=base)
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("placeholder", errors[0].lower())
+
+        # (b) Mixed insertion hunk before a deletion hunk accumulates delta cleanly in _map_base_line_to_head
+        #     and _deletion_affected_head_ranges maps the surviving paragraph at its shifted HEAD line
+        base_doc = "Heading\n\nFirst line.\nSecond line.\n"
+        head_doc = "Heading\n\nInserted one.\nInserted two.\n\nSecond line.\n"
+        # Insertion of 3 lines after base line 2 (@@ -2,0 +3,3 @@), then deletion of base line 3 (@@ -3,1 +5,0 @@)
+        hunks = [(2, 0, 3, 3), (3, 1, 5, 0)]
+        self.assertEqual(_map_base_line_to_head(1, hunks), 1)
+        self.assertEqual(_map_base_line_to_head(2, hunks), 2)
+        self.assertIsNone(_map_base_line_to_head(3, hunks))
+        self.assertEqual(_map_base_line_to_head(4, hunks), 6)
+        self.assertEqual(_deletion_affected_head_ranges(hunks, base_doc, head_doc), [(6, 6)])
+
+        # End-to-end git diff with an insertion hunk above and first-line deletion below
+        self.git(root, "reset", "--hard", base)
+        mixed = two_line_legacy.replace(
+            "- **Bandwidth cap** — Maximum network throughput allowed during VM live migration.\n",
+            "- **Bandwidth cap** — Maximum network throughput allowed during VM live migration.\n"
+            "- **Post-copy** — Live migration phase after guest execution moves to target.\n",
+            1,
+        ).replace("Intro context line.\n", "", 1)
+        (root / "stps/sig-virt/legacy.md").write_text(mixed, encoding="utf-8")
+        self.git(root, "add", ".")
+        self.git(root, "commit", "-m", "insert convention bullet above and delete first line of overview paragraph")
+        mixed_errors = validate(root, base_ref=base)
+        self.assertEqual(len(mixed_errors), 1, mixed_errors)
+        self.assertIn("placeholder", mixed_errors[0].lower())
+
+    def test_fixture_git_isolation_ignores_host_global_config(self) -> None:
+        # #14: Bogus diff.orderFile in host GIT_CONFIG_GLOBAL does not break isolated fixture validation
+        root = self.make_repo({"stps/sig-virt/ok.md": VALID_PARENT_STP})
+        base = self.init_git(root)
+        (root / "stps/sig-virt/new.md").write_text(VALID_PARENT_STP, encoding="utf-8")
+        self.git(root, "add", ".")
+        self.git(root, "commit", "-m", "add valid STP")
+
+        bad_cfg_dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, bad_cfg_dir, ignore_errors=True)
+        bad_cfg = bad_cfg_dir / "bad.gitconfig"
+        bad_cfg.write_text("[diff]\n\torderFile = /nonexistent/stp-orderfile\n", encoding="utf-8")
+
+        # Un-isolated global config with broken diff.orderFile breaks git diff
+        with patch.dict(os.environ, {"GIT_CONFIG_GLOBAL": str(bad_cfg)}):
+            unisolated_errors = validate(root, base_ref=base)
+            self.assertTrue(unisolated_errors, "expected bogus diff.orderFile to fail without isolation")
+            # Re-applying isolated env restores clean fixture validation
+            with patch.dict(os.environ, _isolated_fixture_git_env(), clear=True):
+                self.assertEqual(validate(root, base_ref=base), [])
 
 
 if __name__ == "__main__":
