@@ -126,11 +126,24 @@ rather than requiring it.
 - [ ] API Extensions mentions only user-facing APIs — no internal component APIs
 - [ ] Topology Considerations specifies cluster requirements and impact on test design
 - [ ] Topology Considerations describes cluster and network topology — not internal resource creation
+- [ ] If the feature (or a child STP's SIG scope) touches Windows guest-facing areas
+  (virtual networking & virtio network drivers; storage, virtio disk hotplug & VSS snapshots;
+  CPU/memory/device hotplug, ballooning, Hyper-V/timers & passthrough; firmware, Secure Boot,
+  persistent vTPM/EFI, Sysprep/preferences & Guest Agent/virtio drivers; or live migration),
+  confirm Technology Challenges evaluated the Windows guest divergence risks. Windows relies
+  on virtio guest drivers and platform features that can diverge from Linux guests, but the
+  submitted STP prose stays user-facing per Core Principle 1 (e.g., "Windows guest driver
+  differences", not internal implementation code details)
 
 **Common rejection reasons:**
 - Developer Handoff is a single generic sentence with no substance
 - API Extensions lists 10+ internal API fields (belongs in design doc, not STP)
 - Technology Challenges mentions implementation mechanisms instead of testing impact
+- Technology Challenges for a feature touching Windows guest-facing areas (virtual networking
+  & virtio network drivers; storage, virtio disk hotplug & VSS snapshots; CPU/memory/device
+  hotplug, ballooning, Hyper-V/timers & passthrough; firmware, Secure Boot, persistent vTPM/EFI,
+  Sysprep/preferences & Guest Agent/virtio drivers; or live migration) omit Windows guest
+  divergence risks
 
 ### II.1 — Scope of Testing
 
@@ -199,6 +212,30 @@ rather than requiring it.
 - [ ] Upgrade Testing: even if N/A, confirm the upgrade path was evaluated
 - [ ] Performance/Scale: even if deferred, document the consideration and plans
 - [ ] UI: if the feature has UI work, document who tests it (QE or UI team) with Jira link
+- [ ] Compatibility Testing (Windows / guest OS): if the feature (or a child STP's SIG scope)
+  touches Windows guest-facing areas (virtual networking & virtio network drivers; storage,
+  virtio disk hotplug & VSS snapshots; CPU/memory/device hotplug, ballooning, Hyper-V/timers
+  & passthrough; firmware, Secure Boot, persistent vTPM/EFI, Sysprep/preferences & Guest
+  Agent/virtio drivers; or live migration), verify **Windows guest coverage** was explicitly
+  evaluated. Windows relies on virtio guest drivers and platform features that can diverge
+  from Linux guests, but all written STP prose
+  (Details, Out of Scope Rationale, Goals, Scenarios) stays user-facing per Core
+  Principle 1 (e.g., "Windows guest driver differences", not internal implementation code
+  details). Flag silent omission of Windows or a bare `"tested on Linux/Fedora/RHEL"`
+  dismissal unless one of these sanctioned escapes appears:
+  - New user-facing Testing Goal(s) (II.1) and Section III scenario(s)
+  - A named existing Windows regression suite under **Regression Testing** (II.2)
+  - Signed-off **Out of Scope** (II.1, with a user-facing risk rationale and a
+    **Quality Owner or Product Manager** sign-off)
+  - Signed-off **Feature Limitations** (I.2, if unsupported by the product) or
+    **Test Limitations** (II.1, if blocked by infra/hardware)
+  - Child STPs only: `"Covered by parent STP"` / `"Covered by [SIG name]"`, or
+    `"N/A — [reason, when non-guest-facing]"` when this SIG's scope does not touch Windows
+    guest-facing areas
+
+  Note: A guest-OS-agnostic explanation in the Compatibility Testing details is valid only when the
+  feature does not touch these Windows guest-facing areas; on a guest-facing area, skipping
+  Windows requires a signed-off Out of Scope / Feature Limitation / Test Limitation entry.
 - [ ] If any testing type's details state something "must be verified/tested/validated,"
   a corresponding Testing Goal (II.1) and Section III scenario must exist. Claims in
   Test Strategy that aren't backed by goals/scenarios are empty promises.
@@ -211,6 +248,13 @@ rather than requiring it.
 - Items marked N/A without justification
 - Upgrade Testing marked N/A without confirming upgrade path was considered
 - Test Strategy details claim something "must be verified" but no Testing Goal or scenario covers it
+- Feature touches Windows guest-facing areas (virtual networking & virtio network drivers;
+  storage, virtio disk hotplug & VSS snapshots; CPU/memory/device hotplug, ballooning,
+  Hyper-V/timers & passthrough; firmware, Secure Boot, persistent vTPM/EFI, Sysprep/preferences
+  & Guest Agent/virtio drivers; or live migration) but Windows guest coverage is omitted or
+  dismissed (e.g., "tested on Linux" or an unsigned claim in Details) without scenarios, an
+  existing Windows regression / parent-SIG delegation reference, or a signed-off
+  Out of Scope / Feature Limitation / Test Limitation entry
 
 ### II.3 — Test Environment
 
