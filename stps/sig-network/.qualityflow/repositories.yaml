@@ -31,3 +31,11 @@ additional_repos:
     default_branch: "main"
     language: "go"
     local_path_env: "OVN_KUBERNETES_REPO_PATH"
+
+  - name: "ipam-extensions"
+    org: "kubevirt"
+    full_name: "kubevirt/ipam-extensions"
+    url: "https://github.com/kubevirt/ipam-extensions"
+    default_branch: "main"
+    language: "go"
+    local_path_env: "IPAM_EXTENSIONS_REPO_PATH"
