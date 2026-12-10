@@ -16,6 +16,22 @@ repos:
         language: python
         pass_filenames: false
         files: ^(stps/.*\.md|tools/check_stp_moves\.py|tools/test_check_stp_moves\.py|\.pre-commit-config\.yaml)$
+      - id: check-stp-structure
+        name: Check STP structure
+        # language: python invokes the hook's isolated virtualenv python (where additional_dependencies are installed).
+        entry: python tools/check_stp_structure.py
+        language: python
+        additional_dependencies: ["markdown-it-py==3.0.0", "mdurl==0.1.2"]
+        pass_filenames: false
+        files: ^(stps/.*\.md|tools/check_stp_structure\.py|tools/check_stp_moves\.py|tools/legacy_stps\.txt|tools/requirements-stp-structure\.txt|\.pre-commit-config\.yaml)$
+      - id: test-stp-structure
+        name: Test STP structure validator
+        # language: python invokes the hook's isolated virtualenv python (where additional_dependencies are installed).
+        entry: python tools/test_check_stp_structure.py
+        language: python
+        additional_dependencies: ["markdown-it-py==3.0.0", "mdurl==0.1.2"]
+        pass_filenames: false
+        files: ^(stps/stp-template/.*\.md|tools/check_stp_structure\.py|tools/check_stp_moves\.py|tools/test_check_stp_structure\.py|tools/legacy_stps\.txt|tools/requirements-stp-structure\.txt|\.pre-commit-config\.yaml)$
 
   # Markdownlint for Markdown file linting
   - repo: https://github.com/igorshubovych/markdownlint-cli
