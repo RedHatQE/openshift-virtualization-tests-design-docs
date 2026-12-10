@@ -332,6 +332,11 @@ Reviewers must verify these cross-references between sections:
   refer to their coverage in Test Strategy (II.2)
 - [ ] Every Acceptance Criterion from Section I.1 is covered by a scenario here, or by named existing
   regression coverage in Test Strategy (II.2)
+- [ ] For a parent STP, every Customer Use Case from Section I.1 is covered by a scenario here or by
+  named existing regression coverage in Test Strategy (II.2), unless it is outside the Feature
+  Overview, is not an Acceptance Criterion, and the coverage gap is recorded as a signed Out of Scope entry (with
+  Rationale and Quality Owner or Product Manager sign-off) or a signed Test Limitation entry (when an
+  imposed environment/infrastructure constraint prevents QE from testing it)
 - [ ] Granularity: if one scenario can fail while another passes, they are separate items
 - [ ] Scenario descriptions include observable pass criteria — not just "verify X works correctly."
   Define what "correctly" means (e.g., "metrics are non-zero and consistent with the observed

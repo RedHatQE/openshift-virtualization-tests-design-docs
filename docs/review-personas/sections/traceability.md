@@ -106,6 +106,11 @@ missing parent input) rather than silently clearing or falsely failing it.
   signed Test Limitation entry (when an imposed environment/infrastructure constraint prevents QE
   from testing it) or a signed Out of Scope entry (with Rationale and Quality Owner or Product
   Manager sign-off); never waive retained Feature Overview claims or Acceptance Criteria
+- For a **parent STP**, a Customer Use Case from `I.1` with no Section `III` scenario tracing to it
+  and no named existing regression coverage in Test Strategy (`II.2`), unless it is outside the
+  Feature Overview, is not an Acceptance Criterion, and the coverage gap is recorded as a signed Out of Scope entry
+  (with Rationale and Quality Owner or Product Manager sign-off) or a signed Test Limitation entry
+  (when an imposed environment/infrastructure constraint prevents QE from testing it)
 - A tier that does not match the described cost: a Tier 1 scenario needing a dedicated cluster, or
   Tier 3 runtime in a standard lane
 
