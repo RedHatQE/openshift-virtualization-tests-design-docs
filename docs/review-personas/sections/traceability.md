@@ -101,7 +101,7 @@ missing parent input) rather than silently clearing or falsely failing it.
   scenario does not cover an uninterrupted SR-IOV connectivity claim). For a child STP relying on a
   criterion in the parent STP's `I.1`, accept matching claimed-scope coverage in **either the child
   STP or the parent STP** (see `## Before you judge` if the unchanged parent STP is unavailable).
-  File a finding whenever no matching coverage exercises the claimed scope — except for a seamless
+  File a finding whenever no matching coverage exercises the claimed scope — except for a
   use case outside the Feature Overview that is not an Acceptance Criterion and is covered by a
   signed Test Limitation entry (when an imposed environment/infrastructure constraint prevents QE
   from testing it) or a signed Out of Scope entry (with Rationale and Quality Owner or Product

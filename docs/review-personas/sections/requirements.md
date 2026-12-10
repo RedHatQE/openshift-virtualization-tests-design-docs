@@ -126,7 +126,7 @@ You do not review tests, risks, environment, wording, or formatting. Other perso
   or the parent STP's `I.1` for **child STPs** (report a finding only when neither defines one; if the
   unchanged parent STP is unavailable, mark the parent-delegated value-claim check **partial /
   unverified** in `## Cleared` noting the missing parent input rather than silently clearing or falsely
-  failing it). Seamless use cases outside the Feature Overview that are not Acceptance Criteria may
+  failing it). Use cases outside the Feature Overview that are not Acceptance Criteria may
   instead be recorded as either a signed Out of Scope entry (with Rationale and Quality Owner or
   Product Manager sign-off) or a signed Test Limitation entry (when an imposed
   environment/infrastructure constraint prevents QE from testing them); never waive retained Feature
