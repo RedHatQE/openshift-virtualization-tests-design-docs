@@ -44,6 +44,48 @@ If this guide and the template ever disagree, the template wins and the guide mu
 | III. Test Scenarios & Traceability | Each new scenario traced to a Jira requirement, with tier and priority |
 | IV. Sign-off and Approval | Sign-off by at least one person per function (Feature Owner, Quality Owner, Product Manager) |
 
+### The Template Is Fixed
+
+[`stps/stp-template/stp.md`](../stps/stp-template/stp.md) (feature STPs) and
+[`stps/stp-template/child-stp.md`](../stps/stp-template/child-stp.md) (child STPs) are the single
+source of truth for the section structure and the field set of an STP: an STP fills the template and
+never extends it — no new, renamed, reordered, or split sections, subsections, fields, checklist
+items, or per-scenario keys; repeating a template line (extra criteria, risks, scenarios,
+requirements, NFRs, limitations) is content, not structure. Moved-STP stubs (`# MOVED` files
+containing `<!-- STP-MOVED-TO: ... -->`, validated by `tools/check_stp_moves.py`) are exempt.
+
+Structural compliance — sections and fields, NFR categories, risk categories with their
+supplemental fields, the Section III/IV entry shapes, surviving template HTML comments, and
+unreplaced placeholders — is enforced deterministically by
+[`tools/check_stp_structure.py`](../tools/check_stp_structure.py), which parses the templates
+directly, so the rules never drift from them. It runs as part of pre-commit and PR CI: in CI
+(`--base-ref`) it validates new and non-legacy modified STPs in full, checks only added or
+modified entries (and newly deleted required items) of legacy STPs listed in
+`tools/legacy_stps.txt`, and rejects PRs that mix STP changes with template, guide,
+review-configuration, or validator changes (see `tools/check_stp_structure.py`). Run it
+locally before submitting to see the exact lines it flags.
+
+- **Legacy STPs.** Existing pre-template STPs listed in `tools/legacy_stps.txt` are checked
+  only on added or modified entries (plus any newly deleted required items). Remove a file
+  from `tools/legacy_stps.txt` in the same PR that brings it into full compliance; a template
+  PR adds any previously compliant STPs affected by a breaking template change. Legacy status is
+  bound to the STP's template kind: a cross-kind move (feature path ↔ child path) validates
+  the destination in full and requires removing the old path from `tools/legacy_stps.txt`;
+  same-kind moves preserve legacy status when the entry is replaced from the old
+  redirect-stub path to the new path in `tools/legacy_stps.txt` in the same PR.
+
+The only permitted omissions are `Document Conventions`; unused `[P0]`/`[P1]`/`[P2]` Testing Goal
+placeholder rows; in a feature STP, individual NFR category lines may be moved under
+`*Non-applicable or uncovered NFRs:*` with a reason (every listed category must appear under one
+of the two headings), and the supplemental field and `Sign-off` line of a risk category with no
+risk (its `Risk` reads `None — [why]`, its `Mitigation` gives the matching justification); and in a
+child STP, risk categories with no SIG-specific risk (collapsing Section II.5 to
+`"None beyond the parent STP"` when none apply).
+
+A missing or badly shaped field is a **template change**, not a matter for one STP: structural
+changes belong in a separate template PR, reviewed and merged on their own before STPs adopt the
+new structure.
+
 ### Purpose of Each Part
 
 The template says what to fill in. This section explains why each part exists and when it happens.
@@ -74,6 +116,9 @@ different from standard test infrastructure.
 
 **II.4 Entry Criteria.** The conditions that must hold before test execution starts, such as approved
 requirements and design and an environment that can be set up. Feature-specific conditions are added as needed.
+Mark items `[x]` when completed, `[ ]` when pending; a "None" feature-specific entry criterion is
+also marked `[x]` (recording that the question was answered), whereas real pending blockers stay
+`[ ]`.
 
 **II.5 Risks.** Uncertainties that might affect testing, each with a mitigation, grouped by the template's
 risk categories. See Constraint Categories below for how risks differ from limitations and Out of Scope.
@@ -123,13 +168,18 @@ stps/<owning-sig>/<feature-name>/
 **Child STPs** — define SIG-specific testing goals, scenarios, strategy, and risks. They reference
 the parent for shared context and do NOT duplicate it. A child STP differs from the parent in these ways:
 
-- It omits Enhancement(s), Feature Maturity, Owning/Participating SIGs and the customer value and use cases of
-  the feature; it names only its own SIG.
+- It omits `Enhancement(s)`, `Feature Maturity`, `Owning SIG`, `Participating SIGs`, `Child STPs`, and
+  the `Value` and `Use cases` items of the feature — carrying `Parent STP` and its own `SIG` instead.
 - Its Feature Overview describes only the SIG's scope.
-- Test Environment and Entry Criteria are covered by the parent; the child adds only SIG-specific needs.
-- It lists only SIG-specific risks and links to the parent for the rest. Risk categories with no
-  SIG-specific risk are omitted; if there are none, it states "None beyond the parent STP", and the rule that
-  every risk category is addressed applies to the parent STP.
+- Feature-wide Test Environment (II.3) and Entry Criteria (II.4) are owned by the parent STP (the
+  parent's required environment fields and minimum entry criteria do not apply to a child STP). The
+  child adds only SIG-specific needs; any SIG-specific Entry Criteria in II.4 use `- [ ]` / `- [x]`
+  checkboxes (`[x]` when met or answered `"None — covered by the parent STP"`, `[ ]` while pending).
+- It lists only SIG-specific risks and links to the parent for the rest; feature-wide risks belong to
+  the parent. In Section II.5, risk categories with no SIG-specific risk are omitted — collapsing to
+  `"None beyond the parent STP"` when no SIG-specific risks apply; whenever a SIG-specific risk is
+  listed, it uses its exact standard category heading and keeps all
+  fields (`Risk`, `Mitigation`, its category-specific supplemental field where present, and `Sign-off`).
 
 All other rules in this guide apply to child STPs unchanged.
 
@@ -148,8 +198,10 @@ An STP keeps the following kinds of constraints apart. Never mix them.
 
 Rule of thumb: Feature Limitations and Test Limitations are *known facts* (about the product and about what QE
 can test), risks are *uncertainties*, Out of Scope is a *decision*.
-Every entry that states a limitation, an exclusion or a risk is signed off; a risk category marked "N/A"
-needs only a justification in the Mitigation field. The template shows where each sign-off goes.
+Every entry that states a limitation, an exclusion or a risk is signed off. A risk category that stays
+in the STP with no risk reads `None — [why]` in `Risk`, gives the matching justification in
+`Mitigation` — not a bare "N/A" — and drops the category's supplemental field and `Sign-off` line.
+The template shows where each sign-off goes.
 
 ## Priority and Tier
 
@@ -161,10 +213,14 @@ section; they apply to testing goals and scenarios alike. See "Phase tag" there 
 ## Checklist Before Requesting Review
 
 - Template HTML comments and example text removed; no template placeholder text is left (`[Add details]`,
-  `[Name/Date]`, `[TBD]`); the `[Tier N]` marker is not a placeholder
+  `[Name]`, `[TBD]`); the `[Tier N]` marker is not a placeholder
 - Traceability holds: every non-regression Testing Goal has a Section III scenario, and every acceptance
   criterion is covered by a scenario or by named existing regression coverage in Test Strategy
-- Every limitation, exclusion and risk entry is signed off (see Constraint Categories)
+- Every limitation, exclusion and real risk entry is signed off (see Constraint Categories; a risk
+  category with no risk drops its `Sign-off` line)
+- Structure matches the template — `tools/check_stp_structure.py` (pre-commit and PR CI) reports
+  any structural divergence, left-behind HTML comment, or unreplaced placeholder
+  (see "The Template Is Fixed")
 
 ## Moving an STP
 

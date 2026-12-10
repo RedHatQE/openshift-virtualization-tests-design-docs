@@ -7,8 +7,9 @@ are described in `docs/stp-guide.md`. When this checklist and the template diffe
 this checklist needs fixing.
 
 Evaluate new and edited STPs against the current template and guide. Existing STPs do not have to comply
-with updated guidelines and templates. For merged STPs still under refinement, recommend the new format
-rather than requiring it.
+with updated guidelines and templates. For merged STPs still under refinement, untouched legacy entries
+keep the shape they were approved with (do not flag them); an entry a PR adds or modifies follows the
+current template (see [The Template Is Fixed](docs/stp-guide.md#the-template-is-fixed)).
 
 ---
 
@@ -18,12 +19,16 @@ rather than requiring it.
    No internal API field names, internal component references, or implementation mechanisms.
    User-facing objects that the user must create or edit (for example a resource kind or feature gate
    named in the feature's documentation) may be named; explain them in Document Conventions.
-2. **Every claim needs evidence** — sign-offs, Jira links, dates. No empty placeholders in approved STPs.
+2. **Every claim needs evidence** — sign-offs and Jira links. No empty placeholders in approved STPs.
 3. **Distinguish constraint categories** — Feature Limitations, Test Limitations, Out of Scope, and Risks
    are distinct concepts. Never mix them.
    See the "Constraint Categories" section of `docs/stp-guide.md` for definitions.
 4. **Traceability is mandatory** — every test scenario must map to a Jira requirement ID with tier and priority.
 5. **Concise and actionable** — no walls of text, no template boilerplate left in, no vague statements.
+6. **The template structure is fixed** — an STP fills the existing template; it never extends it.
+   Structural compliance is enforced deterministically by `tools/check_stp_structure.py` in
+   pre-commit and PR CI, so AI reviewers focus on semantic content quality.
+   See [The Template Is Fixed](docs/stp-guide.md#the-template-is-fixed).
 
 ---
 
@@ -63,7 +68,7 @@ rather than requiring it.
 - [ ] Claims made in the Feature Overview (e.g., "isolated," "secure," "non-disruptive,"
   "seamless") must have matching acceptance criteria and test scenarios. If the feature
   doesn't test a claim: remove the claim from the Overview, document it in Out of Scope
-  with Rationale and Sign-off (Quality Owner or Product Manager, name/date), or reference existing coverage
+  with Rationale and Sign-off (Quality Owner or Product Manager, name), or reference existing coverage
   elsewhere (do not use Out of Scope for work already covered by other teams/suites).
 
 **Common rejection reasons:**
@@ -74,9 +79,16 @@ rather than requiring it.
 
 ### I.1 — Requirement & User Story Review
 
-- [ ] All checklist items have checkboxes marked `[x]` with content filled in
-- [ ] Requirements are listed as specific, testable items — not a repetition of the Feature Overview
-- [ ] Customer use cases are in user story format ("As a [role], I want to [action]")
+- [ ] All checklist items have checkboxes marked `[x]` with content filled in, or are left `[ ]`
+  with the reason recorded in the item's own lines (as the template instructs)
+- [ ] Requirements are specific and testable — each names a behavior **and** the condition it must
+  hold under, and does not repeat the Feature Overview ("Support migration" is not a requirement)
+- [ ] *Value* states the customer cost of *not* having the feature (broken workflow, unmet SLA,
+  paid-for workaround) — not a list of product capabilities
+- [ ] Customer use cases are in user story format ("As a [role], I want [action], so that [benefit]")
+- [ ] Use cases name a concrete role a customer would recognize (VM owner, cluster admin, SRE),
+  not a generic "user", and each maps to a Section III scenario, to named existing regression
+  coverage in Test Strategy, or to a signed-off Out of Scope or Test Limitation entry
 - [ ] Acceptance criteria are individual list items — each is a specific, verifiable pass/fail condition
 - [ ] Acceptance criteria describe observable user outcomes, not internal system behavior
 - [ ] For features claiming seamless or non-disruptive behavior, acceptance criteria must include
@@ -101,6 +113,11 @@ rather than requiring it.
 - Acceptance criteria for seamless/non-disruptive features only verify end-state — a disrupt-then-restore
   sequence would produce the same passing result
 - Requirements repeat the feature overview instead of listing actual D/S Jira requirements
+- Requirements are one generic sentence that could describe any feature, with no behavior and no
+  condition to test against
+- *Value* or use cases list product capabilities instead of customer consequence, or use cases are
+  written for an unnamed "user" and trace to no scenario, named existing regression coverage, or
+  signed-off Out of Scope / Test Limitation entry
 - NFRs section says "N/A" without explaining why each NFR category doesn't apply
 - Scalability NFR dismissed as "no new requirements" when the feature depends on a mechanism with
   existing cluster-level scale limits
@@ -108,9 +125,11 @@ rather than requiring it.
 
 ### I.2 — Feature Limitations
 
-- [ ] Each limitation has a sign-off: `*Sign-off:* [Name/Date]`
+- [ ] Each limitation has a sign-off: `*Sign-off:* [Name]`
 - [ ] Limitations are constraints (not scope decisions)
-- [ ] If no limitations: "None — reviewed and confirmed with [Name/Date]"
+- [ ] If no limitations: `"None — reviewed and confirmed that no feature limitations apply for
+  this release."` (or `"None — reviewed and confirmed that no SIG-specific feature limitations
+  apply"` in a child STP) above `*Sign-off:* [Name]`
 - [ ] Open bugs that affect the feature are listed with Jira links
 
 **Common rejection reasons:**
@@ -143,10 +162,20 @@ rather than requiring it.
 - [ ] If regression goals are included in Testing Goals, they identify which SIG test suites
   run on the feature cluster. Regression testing is primarily documented in Test Strategy (II.2),
   and regression tests are NOT included in the Test Scenarios section (III).
-- [ ] At least one negative or failure-path Testing Goal exists for each P0 functional goal
-  (e.g., "what happens if migration fails?", "what if the VM starts during the operation?",
-  "what about error handling?"). If negative scenarios are out of scope, they must be
-  documented in Out of Scope with Quality Owner or Product Manager sign-off — "considered" alone is insufficient.
+- [ ] Each P0 functional goal's negative/failure path (e.g., "what happens if migration fails?",
+  "what if the VM starts during the operation?", "what about error handling?") is handled via one of
+  three mutually exclusive outcomes:
+  1. a new negative/failure-path Testing Goal with a matching Section III scenario, OR
+  2. named existing regression coverage in Test Strategy (II.2), never marked Out of Scope — in a
+     child STP, pair it with a plain-prose `[P0]` negative/failure-path Testing Goal naming the
+     existing SIG test suite and referencing Test Strategy (II.2) instead of Section III (no extra
+     bracket tag such as `[Regression]` or bold `Regression:` prefix); in a feature/parent STP,
+     naming the suite under Regression Testing in II.2 suffices and a regression Testing Goal in
+     II.1 is optional (if included, the same plain-prose form referencing II.2), OR
+  3. an Out of Scope entry with Rationale and Quality Owner or Product Manager sign-off
+     ("considered" alone is insufficient) — unless it is also an Acceptance Criterion, which cannot
+     be moved to Out of Scope and must be tested (via a Section III scenario or named existing
+     regression coverage in Test Strategy (II.2)).
 - [ ] Goals are ordered by priority (P0 first, then P1, then P2); phase tags do not change the ordering
 - [ ] Testing goals are fully actionable: they name all configuration dimensions needed to implement
   the test (e.g., for networking: both the binding type and the CNI in use). A goal that names
@@ -158,27 +187,36 @@ rather than requiring it.
   feature's prior execution would produce a different outcome than a baseline reaching the same state.
 
 **Out of Scope:**
-- [ ] Each item has Rationale and a Quality Owner or Product Manager Sign-off with name and date
+- [ ] Each item has Rationale and a Quality Owner or Product Manager Sign-off with a name
 - [ ] Items are decisions QE made (not constraints imposed on QE — those are Test Limitations)
 - [ ] Format per template: `- **Item** / *Rationale:* / *Sign-off (Quality Owner or Product Manager):*`
 - [ ] Items are genuinely out of scope — if already tested elsewhere,
   document as existing coverage, not out of scope
 
 **Test Limitations:**
-- [ ] Each limitation has sign-off: `*Sign-off:* [Name/Date]`
+- [ ] Each limitation has sign-off: `*Sign-off:* [Name]`
 - [ ] Items are constraints imposed on QE (not decisions QE made — those are Out of Scope)
 
 **Common rejection reasons:**
 - Testing goals use implementation language ("verify boot sources are provisioned")
   instead of user language ("deploy a VM from each available boot source")
-- Out of Scope items have `[Name/Date]` placeholder instead of actual sign-offs
-- Regression tests mixed with new functional tests in Testing Goals
+- Out of Scope items have `[Name]` placeholder instead of actual sign-offs
+- Regression tests mixed with new functional tests in Testing Goals without naming the existing
+  SIG test suite and referencing Test Strategy (II.2) — a plain-prose regression-coverage goal
+  naming the SIG test suite and referencing II.2 is permitted (and required in a child STP when
+  existing regression coverage satisfies a P0 functional goal's negative/failure path), not a
+  finding
 - Missing priority levels on goals
 - Testing goal names only one configuration dimension (e.g., binding type) when others are required
   (e.g., CNI) to make the goal implementable
 - Test scenario added for post-stable-state behavior without justifying why the feature's
   execution history would produce a different outcome than baseline
-- No negative or failure-path Testing Goal (with matching Section III scenario) for P0 functional goals — only happy-path coverage, and no Out of Scope entry with Quality Owner or Product Manager sign-off
+- No negative or failure-path coverage for P0 functional goals — only happy-path coverage, with
+  neither a negative/failure-path Testing Goal with a matching Section III scenario, nor named
+  existing regression coverage in Test Strategy (II.2) (paired in a child STP with a plain-prose
+  [P0] negative/failure-path Testing Goal naming the existing SIG test suite and referencing II.2;
+  optional in a feature/parent STP), nor an Out of Scope entry with Rationale and Quality Owner or
+  Product Manager sign-off (or moving an Acceptance Criterion to Out of Scope)
 
 ### II.2 — Test Strategy
 
@@ -231,7 +269,9 @@ rather than requiring it.
 
 - [ ] At minimum: requirements approved + test environment configured
 - [ ] Feature-specific entry criteria added where applicable
-- [ ] Items marked `[x]` when completed, `[ ]` when pending
+- [ ] Items marked `[x]` when completed, `[ ]` when pending; a "None" feature-specific entry
+  criterion is also marked `[x]` (recording that the question was answered), whereas real pending
+  blockers stay `[ ]`.
 
 ### II.4.1 — Cross-Section Consistency
 
@@ -251,21 +291,28 @@ Reviewers must verify these cross-references between sections:
 
 ### II.5 — Risks
 
-- [ ] ALL standard risk categories are addressed — parent STPs only; child STPs follow the Risk bullet under
-  "Multi-SIG Features and Child STPs" in `docs/stp-guide.md` (even if no risk, include Mitigation with brief justification):
-  Timeline/Schedule, Test Coverage, Test Environment, Untestable Aspects,
-  Resource Constraints, Dependencies
-- [ ] "Other" category is included only if risks exist that don't fit the standard categories above
+- [ ] ALL standard risk categories are addressed — Timeline/Schedule, Test Coverage, Test Environment,
+  Untestable Aspects, Resource Constraints, Dependencies, and Other — and no category is dropped
+  where the template keeps it: a feature STP keeps every category the template defines, while a child
+  STP omits
+  categories with no SIG-specific risk (collapsing Section II.5 to `"None beyond the parent STP"`
+  when none apply) and keeps the exact standard category heading and full fields whenever a
+  SIG-specific risk exists (see "Multi-SIG Features and Child STPs" in `docs/stp-guide.md`)
+- [ ] "Other" category is present in feature STPs (and in child STPs when a SIG-specific risk does
+  not fit the other standard categories above), holding risks that don't fit the standard categories — or
+  `None — [why]` in a feature STP when nothing fits it
 - [ ] When a risk exists: full entry required — Risk description, Mitigation strategy, Sign-off,
-  and the category-specific supplemental field:
-  *Estimated impact on schedule* (Timeline/Schedule),
+  and the category-specific supplemental field where present
+  (*Estimated impact on schedule* (Timeline/Schedule),
   *Areas with reduced coverage* (Test Coverage),
   *Missing resources or infrastructure* (Test Environment),
   *Current capacity gaps* (Resource Constraints),
   *Dependent teams or components* (Dependencies),
-  *Alternative validation approach* (Untestable Aspects)
-- [ ] When no risk exists: only a short justification in the Mitigation field is needed
-  (not just "N/A"); no Sign-off or category-specific supplemental fields are required
+  *Alternative validation approach* (Untestable Aspects);
+  `Other` has none)
+- [ ] When no risk exists in a category that stays in the STP: the shape is explicit — `Risk` reads
+  `None — [why]`, `Mitigation` gives the matching justification (not just "N/A"), and the category's
+  supplemental field and `Sign-off` line are dropped
 - [ ] Mitigations are specific and actionable (not "we will address this")
 
 **Common rejection reasons:**
@@ -326,7 +373,8 @@ Reviewers must verify these cross-references between sections:
 When an STP spans multiple SIGs:
 
 - All participating SIGs must be listed and must have confirmed their test scope
-- Child STPs (per-SIG) should NOT duplicate the parent STP — they extend it
+- Child STPs (per-SIG) should NOT duplicate the parent STP — they cover the SIG-specific part of it
+  and add scope, never fields
 - Each SIG's regression responsibility must be explicitly documented
 - Cross-SIG test scenarios (e.g., cross-architecture VM connectivity) must have a clear owner
 
@@ -368,9 +416,11 @@ stps/sig-iuo/multiarch/
 Intentional differences from the parent STP are listed under "Multi-SIG Features and Child STPs" in
 `docs/stp-guide.md`. Review the child STP against that list instead of re-deriving it here.
 
-Test Environment (II.3) and Entry Criteria (II.4) are owned by the parent: the field-filled and
-completion-status checks do not apply to a child STP. In Metadata, the child's own `SIG` field must name the
-SIG the child covers.
+Feature-wide Test Environment (II.3) and Entry Criteria (II.4) are owned by the parent STP: the
+parent's required environment fields and minimum entry criteria do not apply to a child STP. Any
+SIG-specific Entry Criteria in a child STP (II.4) use `- [ ]` / `- [x]` checkboxes (`[x]` when met
+or answered `"None — covered by the parent STP"`, `[ ]` while pending). In Metadata, `Parent STP`
+must link to the parent STP and `SIG` must name the SIG the child covers.
 
 - [ ] Parent STP lists all child STPs in the feature directory with links
 - [ ] Child STP follows the child STP template (`stps/stp-template/child-stp.md`)
@@ -392,27 +442,41 @@ SIG the child covers.
 - Link every test scenario to a Jira requirement
 - Clearly separate: Feature Limitations | Test Limitations | Out of Scope | Risks
 - Use the current template format for STPs being added or modified in the PR
-  (do not retroactively enforce on already-merged STPs)
+  (do not retroactively enforce on already-merged STPs —
+  see [The Template Is Fixed](docs/stp-guide.md#the-template-is-fixed))
+- Fill the template exactly as defined — an STP fills its template and never extends it
+  (see [The Template Is Fixed](docs/stp-guide.md#the-template-is-fixed))
+- Put content that has no matching field as free prose inside an existing field, or outside the
+  STP (design doc, VEP, tests repository) — never in a new field
 - Remove all template HTML comments and example text before submitting
-- Include at least one negative or failure-path Testing Goal for each P0 functional goal,
-  with a matching Section III scenario — or document the omission in Out of Scope with Quality Owner or Product Manager sign-off
+- Handle each P0 functional goal's negative/failure path via a negative/failure-path Testing Goal
+  with a matching Section III scenario, named existing regression coverage in Test Strategy (II.2)
+  (in a child STP paired with a plain-prose regression-coverage negative `[P0]` Testing Goal
+  referencing II.2, while in a feature/parent STP naming the suite there suffices — never Out of
+  Scope), or an Out of Scope entry with Rationale and Quality Owner or Product Manager sign-off
+  (unless it is also an Acceptance Criterion, which cannot be moved to Out of Scope)
 - Document what is NOT tested with explicit sign-off — anything untested must be visible
 - Order testing goals by priority (P0 first)
 
 ### DON'T
 - Use implementation terms (internal API field names, internal component names), other than documented
   user-facing objects the user must create or edit
-- Leave template placeholder text ("[Add details]", "[Name/Date]", "[TBD]")
+- Leave template placeholder text ("[Add details]", "[Name]", "[TBD]")
 - Mark all risks as N/A
 - Mix constraint categories (limitations vs. out-of-scope vs. risks)
 - List standard tools in Testing Tools section
 - Define standard acronyms in Document Conventions (VM, PVC, CDI are known)
 - Repeat the Feature Overview in the Requirements section
-- Leave checklist items unchecked when content is filled in
+- Leave completed or applicable checklist items unchecked — leaving `[ ]` for N/A is valid only
+  in Section II.2 (Test Strategy); elsewhere an item answered "None" or "N/A" is marked `[x]`,
+  and `[ ]` is reserved for genuinely incomplete items (with the reason recorded) or pending
+  Entry Criteria (II.4)
 - List items as "Out of Scope" when they are already covered by existing tests or other teams
 - Describe Topology Considerations in terms of internal resource creation — use cluster/network topology only
 - Include QE internal process language in Test Strategy (triage, bug filing, defect classification)
 - Submit child STPs that duplicate content from the parent STP
+- Add, rename, reorder, or remove a template item in an STP — structural changes belong in a
+  separate template PR, reviewed on its own (see docs/stp-guide.md#the-template-is-fixed)
 
 ---
 
@@ -424,7 +488,8 @@ SIG the child covers.
 - No multiple consecutive blank lines
 - Trailing whitespace will be removed by pre-commit hooks
 - Files must end with a newline
-- Inline HTML is allowed for complex formatting
+- Inline HTML is allowed for complex formatting outside structured template fields; avoid
+  wrapping template fields in HTML elements
 
 ---
 
@@ -432,7 +497,7 @@ SIG the child covers.
 
 | Level | Meaning | Action |
 |-------|---------|--------|
-| **CRITICAL** | Blocks approval. Missing traceability, empty sign-offs, contradictions | Must fix before merge |
+| **CRITICAL** | Blocks approval. Missing traceability, empty sign-offs, contradictions, template structure changes in an STP | Must fix before merge |
 | **HIGH** | Template non-compliance, incomplete sections, vague content | Must fix before merge |
 | **MEDIUM** | Formatting issues, minor content improvements | Should fix |
 | **LOW** | Style suggestions, optional enhancements | Nice to have |

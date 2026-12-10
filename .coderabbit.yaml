@@ -29,12 +29,23 @@ reviews:
   abort_on_close: true
 
   path_instructions:
-    - path: "stps/**"
+    - path: "stps/**/*.md"
       instructions: |
+        ## Template structure & review focus
+
+        Structural compliance with the fixed template — sections and fields (including
+        NFR categories and risk categories with their supplemental fields), the Section III/IV
+        entry shapes, surviving HTML comments, unreplaced placeholders, and the separation of
+        STP PRs from PRs with template, guide, review-configuration, or validator changes — is enforced deterministically by
+        `tools/check_stp_structure.py` in pre-commit and CI. Focus the review on semantic
+        content quality per AGENTS.md, `docs/stp-guide.md`, and the templates in
+        `stps/stp-template/` (`stp.md`, `child-stp.md`).
+
         ## Test implementation cross-reference (STP → tests)
 
-        Skip this check entirely for files under `stps/stp-template/` — those are
-        templates, not feature STPs.
+        Skip this check entirely for files under `stps/stp-template/` (those are
+        templates, not STPs) and for moved-STP stubs (`# MOVED` files containing
+        `<!-- STP-MOVED-TO: ... -->`, validated by `tools/check_stp_moves.py`).
 
         When a feature STP file under `stps/` is modified, determine whether the change
         is **meaningful** (affects test implementation) or **cosmetic** (no test impact).

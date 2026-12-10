@@ -1,0 +1,29 @@
+# Pre-template legacy STPs exempted from full-file checks in offline pre-commit
+# mode and validated via diff-scoped + newly-introduced diagnostics in PR CI mode.
+# Remove an entry in the same PR that modernizes that STP to the current template.
+# Only template PRs (modifying stps/stp-template/**) may add new entries.
+stps/sig-infra/virtual-machine-template.md
+stps/sig-iuo/CNV-63822-role-aggregation-opt-out.md
+stps/sig-iuo/multiarch_arm_support.md
+stps/sig-network/EVPN.md
+stps/sig-network/hotpluggable-nad-ref.md
+stps/sig-network/ip-request.md
+stps/sig-network/ipv6-single-stack-stp.md
+stps/sig-network/ovs-dpdk-tp-stp.md
+stps/sig-network/stuntime_measurement.md
+stps/sig-storage/VIRTSTRAT-480_file_level_restore.md
+stps/sig-storage/cbt/cbt-offline-support.md
+stps/sig-storage/cbt/cbt.md
+stps/sig-storage/remove-velero-hooks-stp.md
+stps/sig-storage/scratch_space_sc_selection_logic.md
+stps/sig-storage/storage_mig_cleanup.md
+stps/sig-storage/storage_mig_offline.md
+stps/sig-virt/dual-stream-cluster-rhcos9-rhcos10/infra.md
+stps/sig-virt/dual-stream-cluster-rhcos9-rhcos10/iuo.md
+stps/sig-virt/dual-stream-cluster-rhcos9-rhcos10/network.md
+stps/sig-virt/dual-stream-cluster-rhcos9-rhcos10/storage.md
+stps/sig-virt/dual-stream-cluster-rhcos9-rhcos10/stp.md
+stps/sig-virt/mig-vgpu-stp.md
+stps/sig-virt/pci-topology-stability.md
+stps/sig-virt/sriov-vgpu.md
+stps/sig-virt/workload-disruption-migration.md

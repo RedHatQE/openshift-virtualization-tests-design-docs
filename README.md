@@ -41,6 +41,8 @@ Centralize QE documentation and test planning to ensure:
 | [STP Template](./stps/stp-template/stp.md) | Software Test Plan template for feature testing |
 | [Child STP Template](./stps/stp-template/child-stp.md)      | Per-SIG child STP for multi-SIG features        |
 
+The template structure is fixed — see [The Template Is Fixed](./docs/stp-guide.md#the-template-is-fixed).
+
 ## Key Concepts
 
 ### Glossary
@@ -117,6 +119,7 @@ This repository uses automated linting to maintain consistent Markdown formattin
 | Tool | Purpose |
 |------|---------|
 | `tools/check_stp_moves.py` | Validates existing moved-STP stubs as part of pre-commit. |
+| `tools/check_stp_structure.py` | Validates the structure of STPs against the templates, in pre-commit and PR CI. |
 
 #### Prerequisites
 
@@ -182,7 +185,7 @@ author's lead. The QE Owner(s) named in the metadata own and write the testing p
 
 ## Contributing
 
-1. Create the STP from the [template](./stps/stp-template/stp.md), which defines structure and format
+1. Create the STP from the [template](./stps/stp-template/stp.md), which defines structure and format — fill its existing fields only
 2. Follow the [STP Guide](./docs/stp-guide.md) for purpose and process
 3. Ensure proper test tier coverage per [Testing Tiers Guide](./docs/testing-tiers.md)
 4. Get stakeholder approval before testing begins
