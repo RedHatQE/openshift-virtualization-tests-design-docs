@@ -8,6 +8,7 @@ import os
 import re
 import subprocess
 import sys
+from bisect import bisect_left
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
@@ -57,16 +58,16 @@ GOVERNANCE_EXACT_PATHS = frozenset(
     }
 )
 
-TABLE_SEP_RE = re.compile(
-    r"^(?:\|\s*:?-{3,}:?\s*\||(?:\|\s*)?:?-{3,}:?(?:\s*\|\s*:?-{3,}:?)+\s*\|?)$"
-)
-HUNK_HEADER_RE = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
+# Enable GFM tables only for is_pipe_table_text(); _md_parser() keeps tables off so pipe tables stay paragraph tokens.
+_TABLE_PARSER = MarkdownIt("commonmark").enable("table")
+HUNK_HEADER_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 CHECKBOX_PREFIX_RE = re.compile(r"^\[([ xX])\]\s*")
 JIRA_KEY_RE = re.compile(r"^[A-Z][A-Z0-9]+-\d+(?:\s*,\s*[A-Z][A-Z0-9]+-\d+)*$")
 SCENARIO_JIRA_KEY_RE = re.compile(r"^[A-Za-z][A-Za-z0-9]+-\d+(?:\s*,\s*[A-Za-z][A-Za-z0-9]+-\d+)*$")
 GENERIC_PLACEHOLDER_RE = re.compile(r"^(?:tbd|todo|tba|wip|fixme|placeholder)(?:\b|$)")
 NONE_START_RE = re.compile(r"^none(?:\s*[—–]|\s+-|$)", re.IGNORECASE)
 NO_RISK_RE = re.compile(r"^none(?:\s*[—–]\s*|\s+-\s+)\S", re.IGNORECASE)
+BARE_NA_RE = re.compile(r"^(?:n/?a|n\.a\.|not\s+applicable)[\s.:—–-]*$", re.IGNORECASE)
 PLAIN_KEY_RE = re.compile(r"^([^:\n]+?):\s*(.*)$")
 EM_DASH_SPLIT_RE = re.compile(r"^\s*[—–-]\s+(.+)$")
 OID_RE = re.compile(r"[0-9a-f]{40,64}")
@@ -159,6 +160,7 @@ class ListItem:
     children: list[ListItem]
     has_table: bool = False
     has_ordered_sublist: bool = False
+    continuation_inlines: tuple[tuple[Token, int, int], ...] = ()
 
 
 @dataclass
@@ -518,10 +520,21 @@ def parse_any_key(token: Token) -> tuple[Style, str, str] | None:
     return None
 
 
+@dataclass
+class _EmphasisFrame:
+    open_type: str
+    open_idx: int
+    has_link: bool = False
+    has_non_code_text: bool = False
+    last_non_ws_char: str = ""
+    child_matched: bool = False
+
+
 def _find_embedded_field_labels(token: Token, *, skip_leading: bool = False) -> list[str]:
     """Return bold/italic field labels (e.g. `**Implementation PR:**` or `*Extra:*`) embedded in a value.
 
-    Inline code spans (`code_inline`) and markdown links (`link_open`..`link_close`) are excluded.
+    Spans made solely of inline code (`code_inline`) and markdown links (`link_open`..`link_close`)
+    are excluded; nested emphasis spans are inspected independently.
     """
     children = _strip_empty_text(token.children or [])
     if not children:
@@ -544,52 +557,66 @@ def _find_embedded_field_labels(token: Token, *, skip_leading: bool = False) -> 
 
     labels: list[str] = []
     link_depth = 0
-    while idx < len(children):
-        tok = children[idx]
+    stack: list[_EmphasisFrame] = []
+    for pos in range(idx, len(children)):
+        tok = children[pos]
         if tok.type == "link_open":
             link_depth += 1
-            idx += 1
-            continue
-        if tok.type == "link_close":
+            if stack:
+                stack[-1].has_link = True
+        elif tok.type == "link_close":
             link_depth = max(0, link_depth - 1)
-            idx += 1
+        elif link_depth > 0:
             continue
-        if link_depth == 0 and tok.type in ("strong_open", "em_open"):
-            open_t = tok.type
-            close_t = "strong_close" if open_t == "strong_open" else "em_close"
-            depth = 0
-            span_parts: list[str] = []
-            span_has_link = False
-            close_idx = -1
-            for scan in range(idx, len(children)):
-                cur = children[scan]
-                if cur.type == open_t:
-                    depth += 1
-                elif cur.type == close_t:
-                    depth -= 1
-                    if depth == 0:
-                        close_idx = scan
-                        break
-                elif cur.type == "link_open":
-                    span_has_link = True
-                elif cur.type in ("text", "code_inline", "html_inline"):
-                    span_parts.append(cur.content)
-                elif cur.type in ("softbreak", "hardbreak"):
-                    span_parts.append(" ")
-            if close_idx != -1:
-                if not span_has_link:
-                    styled_text = "".join(span_parts).strip()
-                    if styled_text.endswith(":"):
-                        label = styled_text[:-1].strip()
-                        if label:
-                            labels.append(label)
-                    elif styled_text and close_idx + 1 < len(children):
-                        nxt = children[close_idx + 1]
-                        if nxt.type == "text" and nxt.content.startswith(":"):
-                            labels.append(styled_text)
-                idx = close_idx + 1
+        elif tok.type in ("strong_open", "em_open"):
+            stack.append(_EmphasisFrame(tok.type, pos))
+        elif tok.type in ("strong_close", "em_close"):
+            expected_open = "strong_open" if tok.type == "strong_close" else "em_open"
+            if not stack or stack[-1].open_type != expected_open:
                 continue
-        idx += 1
+            frame = stack.pop()
+            matched_here = False
+            if not frame.has_link and frame.has_non_code_text and not frame.child_matched:
+                ends_colon = frame.last_non_ws_char == ":"
+                next_colon = (
+                    not ends_colon
+                    and pos + 1 < len(children)
+                    and children[pos + 1].type == "text"
+                    and children[pos + 1].content.startswith(":")
+                )
+                if ends_colon or next_colon:
+                    parts: list[str] = []
+                    for inner in children[frame.open_idx + 1 : pos]:
+                        if inner.type in ("text", "code_inline", "html_inline"):
+                            parts.append(inner.content)
+                        elif inner.type in ("softbreak", "hardbreak"):
+                            parts.append(" ")
+                    styled_text = "".join(parts).strip()
+                    label = styled_text[:-1].strip() if ends_colon else styled_text
+                    if label:
+                        labels.append(label)
+                        matched_here = True
+            if stack:
+                parent = stack[-1]
+                if frame.has_link:
+                    parent.has_link = True
+                if frame.has_non_code_text:
+                    parent.has_non_code_text = True
+                if frame.last_non_ws_char:
+                    parent.last_non_ws_char = frame.last_non_ws_char
+                if matched_here or frame.child_matched:
+                    parent.child_matched = True
+        elif stack:
+            if tok.type in ("text", "html_inline"):
+                stripped = tok.content.strip()
+                if stripped:
+                    if stripped.strip(":"):
+                        stack[-1].has_non_code_text = True
+                    stack[-1].last_non_ws_char = stripped[-1]
+            elif tok.type == "code_inline":
+                stripped = tok.content.strip()
+                if stripped:
+                    stack[-1].last_non_ws_char = stripped[-1]
     return labels
 
 
@@ -617,13 +644,46 @@ def _check_embedded_field_labels(
         )
 
 
+def _check_item_embedded_field_labels(
+    relpath: str,
+    item: ListItem,
+    diags: list[Diagnostic],
+    context: str,
+    *,
+    skip_leading: bool = False,
+    span_anchor: tuple[int, int] | None = None,
+) -> None:
+    anchor = span_anchor if span_anchor is not None else (item.start_line, item.end_line)
+    _check_embedded_field_labels(
+        relpath,
+        item.inline,
+        item.start_line,
+        item.end_line,
+        diags,
+        context,
+        skip_leading=skip_leading,
+        span_anchor=anchor,
+    )
+    for cont_inline, cont_start, cont_end in item.continuation_inlines:
+        _check_embedded_field_labels(
+            relpath,
+            cont_inline,
+            cont_start,
+            cont_end,
+            diags,
+            context,
+            skip_leading=False,
+            span_anchor=anchor,
+        )
+
+
 def _check_item_embedded_labels_recursive(
     relpath: str,
     item: ListItem,
     diags: list[Diagnostic],
     context: str,
 ) -> None:
-    _check_embedded_field_labels(relpath, item.inline, item.start_line, item.end_line, diags, context)
+    _check_item_embedded_field_labels(relpath, item, diags, context)
     for child in item.children:
         _check_item_embedded_labels_recursive(relpath, child, diags, context)
 
@@ -649,11 +709,9 @@ def is_standalone_italic(token: Token) -> str | None:
 
 
 def is_pipe_table_text(text: str) -> bool:
-    lines = [line for line in text.splitlines() if line.strip()]
-    for idx in range(len(lines) - 1):
-        if "|" in lines[idx] and TABLE_SEP_RE.match(lines[idx + 1].strip()):
-            return True
-    return False
+    if "|" not in text or "\n" not in text:
+        return False
+    return any(tok.type == "table_open" for tok in _TABLE_PARSER.parse(text))
 
 
 def parse_checkbox_item(token: Token) -> tuple[bool, str | None, str] | None:
@@ -697,6 +755,7 @@ def _parse_list_items(tokens: list[Token], open_idx: int) -> tuple[list[ListItem
         if tokens[i].type == "list_item_open":
             start_line, end_line = _span(tokens[i])
             first_inline: Token | None = None
+            continuation_inlines: list[tuple[Token, int, int]] = []
             children: list[ListItem] = []
             has_table = False
             has_ordered = False
@@ -707,6 +766,9 @@ def _parse_list_items(tokens: list[Token], open_idx: int) -> tuple[list[ListItem
                     inl = tokens[j + 1]
                     if first_inline is None:
                         first_inline = inl
+                    else:
+                        p_start, p_end = _span(tok, start_line)
+                        continuation_inlines.append((inl, p_start, p_end))
                     if is_pipe_table_text(inl.content):
                         has_table = True
                     j += 3
@@ -736,6 +798,7 @@ def _parse_list_items(tokens: list[Token], open_idx: int) -> tuple[list[ListItem
                     children=children,
                     has_table=has_table,
                     has_ordered_sublist=has_ordered,
+                    continuation_inlines=tuple(continuation_inlines),
                 )
             )
             i = j + 1
@@ -1264,6 +1327,12 @@ def parse_template_text(
     if not sec3_items:
         raise ValueError(f"{label}: Section III has no template scenario")
     section_iii_sub_keys = _extract_item_sub_keys(sec3_items[0])
+    priority_keys = [sk for sk in section_iii_sub_keys if sk.name == "Priority"]
+    non_priority_keys = [sk for sk in section_iii_sub_keys if sk.name != "Priority"]
+    if len(priority_keys) != 1 or not non_priority_keys:
+        raise ValueError(
+            f"{label}:{sec3_items[0].start_line}: Section III scenario must define a scenario sub-key and a 'Priority' sub-key"
+        )
 
     # Section IV (Sign-off and Approval)
     sec4_items = _first_bullet_list(sec4_slice.blocks)
@@ -1539,11 +1608,9 @@ def _validate_ordered_key_items(
             )
         last_idx = max(last_idx, idx)
 
-        _check_embedded_field_labels(
+        _check_item_embedded_field_labels(
             relpath,
-            item.inline,
-            item.start_line,
-            item.end_line,
+            item,
             diags,
             f"{context} -> '{name}'",
             skip_leading=(style != "plain"),
@@ -1623,21 +1690,34 @@ def _validate_ordered_key_items(
 
 def _extract_nfr_categories_from_item(item: ListItem, known_lower: dict[str, str]) -> set[str]:
     found: set[str] = set()
-    candidates: list[str] = []
+    candidates: list[tuple[str, bool]] = []
     parsed = parse_styled_key(item.inline)
     if parsed and parsed[2]:
-        candidates.append(parsed[2])
+        has_extra = any(inline_plain_text(inl).strip() for inl, _, _ in item.continuation_inlines)
+        candidates.append((parsed[2], has_extra))
     for child in item.children:
-        candidates.append(inline_plain_text(child.inline).strip())
+        has_extra = any(inline_plain_text(inl).strip() for inl, _, _ in child.continuation_inlines) or any(
+            inline_plain_text(gc.inline).strip() for gc in child.children
+        )
+        candidates.append((inline_plain_text(child.inline).strip(), has_extra))
 
-    for text in candidates:
+    for text, has_extra in candidates:
         cleaned = text.strip()
         if not cleaned or NONE_START_RE.match(cleaned):
             continue
-        first_line = cleaned.splitlines()[0].strip()
+        lines = cleaned.splitlines()
+        first_line = lines[0].strip()
+        trailing_has_content = any(ln.strip() for ln in lines[1:])
         delim_match = re.search(r"[:—–]|(?<=\s)-(?=\s)", first_line)
-        prefix = first_line[: delim_match.start()].rstrip() if delim_match else first_line.strip()
-        if not prefix:
+        if delim_match is None:
+            continue
+        prefix = first_line[: delim_match.start()].rstrip()
+        after = first_line[delim_match.end() :].strip()
+        if not prefix or not (after or trailing_has_content or has_extra):
+            continue
+        whole_norm = prefix.strip().strip("*_").lower()
+        if whole_norm in known_lower:
+            found.add(known_lower[whole_norm])
             continue
         tokens = re.split(r",|/|&|\band\b", prefix, flags=re.IGNORECASE)
         for tok in tokens:
@@ -1784,11 +1864,9 @@ def _validate_checklist_section(
                             f"{context} -> '{label}': sub-key '{c_name}' must not be empty",
                         )
                     )
-                _check_embedded_field_labels(
+                _check_item_embedded_field_labels(
                     relpath,
-                    child.inline,
-                    child.start_line,
-                    child.end_line,
+                    child,
                     diags,
                     f"{context} -> '{label}' -> '{c_name}'",
                     skip_leading=True,
@@ -1815,6 +1893,13 @@ def _validate_checklist_section(
                                     f"{context} -> '{label}' -> '{c_name}': unexpected styled sub-key '{invented[1]}' under flat bullet list",
                                 )
                             )
+                        _check_item_embedded_field_labels(
+                            relpath,
+                            flat_child,
+                            diags,
+                            f"{context} -> '{label}' -> '{c_name}'",
+                            skip_leading=(invented is not None),
+                        )
                 if c_name not in seen_sub:
                     if first_seen_order and s_idx < first_seen_order[-1]:
                         diags.append(
@@ -1861,11 +1946,9 @@ def _validate_checklist_section(
                             f"{context} -> '{label}': expected structured sub-key ({', '.join(k.name for k in spec.sub_keys)})",
                         )
                     )
-                _check_embedded_field_labels(
+                _check_item_embedded_field_labels(
                     relpath,
-                    child.inline,
-                    child.start_line,
-                    child.end_line,
+                    child,
                     diags,
                     f"{context} -> '{label}'",
                     skip_leading=(outside is not None),
@@ -2169,11 +2252,9 @@ def _validate_risk_entry(
                 f"{context}: '**{spec.top_key.name}:**' must not be empty",
             )
         )
-    _check_embedded_field_labels(
+    _check_item_embedded_field_labels(
         relpath,
-        entry.inline,
-        entry.start_line,
-        entry.end_line,
+        entry,
         diags,
         f"{context} -> '{spec.top_key.name}'",
         skip_leading=True,
@@ -2183,7 +2264,7 @@ def _validate_risk_entry(
     full_keys = (spec.mitigation_key, *spec.supplemental_keys, spec.signoff_key)
     required_names = frozenset({spec.mitigation_key.name} if is_none_risk else {k.name for k in full_keys})
 
-    _validate_ordered_key_items(
+    matched = _validate_ordered_key_items(
         relpath,
         entry.children,
         full_keys,
@@ -2194,6 +2275,21 @@ def _validate_risk_entry(
         span_anchor=(entry.start_line, entry.end_line),
         key_noun="risk sub-key",
     )
+    if is_none_risk and spec.mitigation_key.name in matched:
+        mit_item, mit_val = matched[spec.mitigation_key.name]
+        has_extra = any(inline_plain_text(inl).strip() for inl, _, _ in mit_item.continuation_inlines) or any(
+            inline_plain_text(child.inline).strip() for child in mit_item.children
+        )
+        if BARE_NA_RE.match(mit_val.strip()) and not has_extra:
+            diags.append(
+                Diagnostic(
+                    relpath,
+                    mit_item.start_line,
+                    entry.start_line,
+                    entry.end_line,
+                    f"{context}: '{spec.mitigation_key.name}' requires a short justification, not bare '{mit_val.strip()}'",
+                )
+            )
 
 
 def _validate_scenario_top(token: Token) -> bool:
@@ -2567,11 +2663,9 @@ def _validate_section_ii1_scope(relpath: str, sl: SectionSlice, schema: Template
             last_rank = -1
             for item in g_items:
                 _check_item_hygiene(relpath, item, diags, sub_spec.heading, max_child_depth=0)
-                _check_embedded_field_labels(
+                _check_item_embedded_field_labels(
                     relpath,
-                    item.inline,
-                    item.start_line,
-                    item.end_line,
+                    item,
                     diags,
                     sub_spec.heading,
                     skip_leading=True,
@@ -2688,7 +2782,7 @@ def _validate_section_ii3_environment(
                 )
             )
         else:
-            _check_embedded_field_labels(relpath, item.inline, item.start_line, item.end_line, diags, sl.title)
+            _check_item_embedded_field_labels(relpath, item, diags, sl.title)
 
 
 def _validate_section_ii4_entry_criteria(relpath: str, sl: SectionSlice, diags: list[Diagnostic]) -> None:
@@ -2699,7 +2793,7 @@ def _validate_section_ii4_entry_criteria(relpath: str, sl: SectionSlice, diags: 
         diags.append(Diagnostic(relpath, sl.line, sl.line, sl.line, f"{sl.title}: missing entry criteria checkboxes"))
     for item in criteria:
         _check_item_hygiene(relpath, item, diags, sl.title, max_child_depth=0)
-        _check_embedded_field_labels(relpath, item.inline, item.start_line, item.end_line, diags, sl.title)
+        _check_item_embedded_field_labels(relpath, item, diags, sl.title)
         parsed = parse_checkbox_item(item.inline)
         if parsed is None or not parsed[2]:
             diags.append(
@@ -2773,8 +2867,8 @@ def _validate_section_iii_scenarios(
         if phase_alt
         else re.compile(rf"^(?:{prio_alt})(?:\s+[^\[\s].*)?$")
     )
-    scenario_key_name = schema.section_iii_sub_keys[0].name
-    priority_key_name = schema.section_iii_sub_keys[1].name
+    scenario_key_name = next(sk.name for sk in schema.section_iii_sub_keys if sk.name != "Priority")
+    priority_key_name = "Priority"
     for entry in scenarios:
         if not _validate_scenario_top(entry.inline):
             diags.append(
@@ -3028,6 +3122,7 @@ def _resolve_base_oid(root: Path, base_ref: str) -> tuple[str | None, str | None
             cwd=root,
             capture_output=True,
             text=True,
+            encoding="utf-8",
             check=True,
             env=git_env(),
         )
@@ -3047,6 +3142,7 @@ def _resolve_diff_base_oid(root: Path, base_oid: str) -> tuple[str | None, str |
             cwd=root,
             capture_output=True,
             text=True,
+            encoding="utf-8",
             check=True,
             env=git_env(),
         )
@@ -3068,6 +3164,7 @@ def _git_rel_path(root: Path, rel_posix: str) -> tuple[str | None, str | None]:
             cwd=root,
             capture_output=True,
             text=True,
+            encoding="utf-8",
             check=True,
             env=git_env(),
         )
@@ -3089,6 +3186,7 @@ def _git_show_file(root: Path, oid: str, rel_posix: str) -> tuple[str | None, st
             cwd=root,
             capture_output=True,
             text=True,
+            encoding="utf-8",
             check=True,
             env=git_env(),
         )
@@ -3166,17 +3264,102 @@ def _git_changed_files(root: Path, base_oid: str) -> tuple[list[tuple[str, str]]
     return records, []
 
 
+def _extract_block_spans(text: str) -> list[tuple[str, int, int]]:
+    """Return (token_type, start_line, end_line) for list_item_open and paragraph_open tokens."""
+    _, stripped = scan_html_comments(text)
+    spans: list[tuple[str, int, int]] = []
+    for tok in _md_parser().parse(stripped):
+        if tok.type in ("list_item_open", "paragraph_open") and tok.map:
+            start = tok.map[0] + 1
+            end = max(start, tok.map[1])
+            spans.append((tok.type, start, end))
+    return spans
+
+
+def _map_base_line_to_head(base_line: int, hunks: list[tuple[int, int, int, int]]) -> int | None:
+    """Map an unchanged 1-based line in base_text to its 1-based line in head_text, or None if changed/deleted."""
+    delta = 0
+    for b_start, b_count, _h_start, h_count in hunks:
+        if b_count == 0:
+            if base_line <= b_start:
+                return base_line + delta
+            delta += h_count
+        else:
+            if base_line < b_start:
+                return base_line + delta
+            if base_line < b_start + b_count:
+                return None
+            delta += h_count - b_count
+    return base_line + delta
+
+
+def _deletion_affected_head_ranges(
+    hunks: list[tuple[int, int, int, int]],
+    base_text: str,
+    head_text: str,
+) -> list[tuple[int, int]]:
+    """Map non-blank lines removed in deletion-only hunks to their surviving enclosing blocks in HEAD."""
+    base_lines = base_text.splitlines()
+    deleted_nonblank: list[int] = []
+    for b_start, b_count, _h_start, h_count in hunks:
+        if h_count != 0 or b_count == 0:
+            continue
+        for b_line in range(b_start, b_start + b_count):
+            if 1 <= b_line <= len(base_lines) and base_lines[b_line - 1].strip():
+                deleted_nonblank.append(b_line)
+    if not deleted_nonblank:
+        return []
+
+    base_spans = _extract_block_spans(base_text)
+    head_spans = _extract_block_spans(head_text)
+    head_by_kind: dict[str, list[tuple[int, int]]] = {}
+    for kind, s, e in head_spans:
+        head_by_kind.setdefault(kind, []).append((s, e))
+
+    affected: list[tuple[int, int]] = []
+    seen: set[tuple[int, int]] = set()
+    for kind, b_start, b_end in base_spans:
+        pos = bisect_left(deleted_nonblank, b_start)
+        if pos >= len(deleted_nonblank) or deleted_nonblank[pos] > b_end:
+            continue
+        surviving_head_line: int | None = None
+        for b_line in range(b_start, b_end + 1):
+            if 1 <= b_line <= len(base_lines) and not base_lines[b_line - 1].strip():
+                continue
+            mapped = _map_base_line_to_head(b_line, hunks)
+            if mapped is not None:
+                surviving_head_line = mapped
+                break
+        if surviving_head_line is None:
+            continue
+        enclosing = [
+            (h_start, h_end)
+            for h_start, h_end in head_by_kind.get(kind, ())
+            if h_start <= surviving_head_line <= h_end
+        ]
+        if not enclosing:
+            continue
+        innermost = min(enclosing, key=lambda span: (span[1] - span[0], -span[0]))
+        if innermost not in seen:
+            seen.add(innermost)
+            affected.append(innermost)
+    return affected
+
+
 def _git_changed_line_ranges(
     root: Path,
     diff_base_oid: str,
     head_rel_posix: str,
     base_rel_posix: str | None = None,
+    *,
+    base_text: str | None = None,
+    head_text: str | None = None,
 ) -> tuple[list[tuple[int, int]], list[str]]:
-    """Parse `git diff -U0 <diff_base_oid>:<base> HEAD:<head>` into inclusive 1-based line ranges in HEAD.
+    """Parse `git diff -U0 --inter-hunk-context=0` into inclusive 1-based line ranges in HEAD.
 
-    Pure-deletion hunks (`head_count == 0`) do not synthesize an artificial HEAD line range so untouched
-    adjacent legacy entries are not falsely marked as edited; newly introduced violations from deletions
-    are caught by the baseline multiset diff in `_select_legacy_modified_diagnostics`.
+    Non-blank lines removed inside deletion-only hunks (`head_count == 0`) are mapped back to any
+    surviving enclosing list item / paragraph in HEAD, while blank-line deletions and full-entry
+    deletions do not mark adjacent untouched legacy entries as edited.
     """
     src_rel = base_rel_posix or head_rel_posix
     git_base_rel, base_err = _git_rel_path(root, src_rel)
@@ -3187,26 +3370,42 @@ def _git_changed_line_ranges(
         return [], [f"cannot diff {head_rel_posix} against {diff_base_oid}: {head_err}"]
     try:
         result = subprocess.run(
-            ["git", "diff", "-U0", "--end-of-options", f"{diff_base_oid}:{git_base_rel}", f"HEAD:{git_head_rel}"],
+            [
+                "git",
+                "diff",
+                "--no-ext-diff",
+                "--no-textconv",
+                "-U0",
+                "--inter-hunk-context=0",
+                "--end-of-options",
+                f"{diff_base_oid}:{git_base_rel}",
+                f"HEAD:{git_head_rel}",
+            ],
             cwd=root,
             capture_output=True,
             text=True,
+            encoding="utf-8",
             check=True,
             env=git_env(),
         )
     except (OSError, ValueError, UnicodeError, subprocess.CalledProcessError) as error:
         return [], [f"cannot diff {head_rel_posix} against {diff_base_oid}: {error}"]
 
+    hunks: list[tuple[int, int, int, int]] = []
     ranges: list[tuple[int, int]] = []
     for line in result.stdout.splitlines():
         m = HUNK_HEADER_RE.match(line)
         if not m:
             continue
-        start = int(m.group(1))
-        count = int(m.group(2)) if m.group(2) is not None else 1
-        if count == 0:
-            continue
-        ranges.append((start, start + count - 1))
+        b_start = int(m.group(1))
+        b_count = int(m.group(2)) if m.group(2) is not None else 1
+        h_start = int(m.group(3))
+        h_count = int(m.group(4)) if m.group(4) is not None else 1
+        hunks.append((b_start, b_count, h_start, h_count))
+        if h_count > 0:
+            ranges.append((h_start, h_start + h_count - 1))
+    if base_text is not None and head_text is not None:
+        ranges.extend(_deletion_affected_head_ranges(hunks, base_text, head_text))
     return ranges, []
 
 
@@ -3394,7 +3593,11 @@ def _detect_moved_legacy_sources(
     head_stps: dict[str, str],
     head_cache: dict[str, str],
 ) -> dict[str, str]:
-    """Detect moves of listed legacy STPs in HEAD: returns {dst_rel_posix: src_rel_posix}."""
+    """Detect same-kind moves of listed legacy STPs in HEAD: returns {dst_rel_posix: src_rel_posix}.
+
+    Only same-template-kind moves transfer legacy status; cross-kind feature↔child moves are
+    excluded here so their destination is validated in full as a new file.
+    """
     added_paths = {p for st, p in changed if st == "A"}
     candidates: dict[str, list[str]] = {}
     for status, src in changed:
@@ -3407,6 +3610,10 @@ def _detect_moved_legacy_sources(
             continue
         dst = _extract_moved_stub_target(head_src_text)
         if dst is None or dst == src or not _is_valid_stp_rel_posix(dst):
+            continue
+        src_kind = classify_stp_path(Path(src))
+        dst_kind = classify_stp_path(Path(dst))
+        if src_kind is None or dst_kind is None or src_kind != dst_kind:
             continue
         if dst not in added_paths or head_stps.get(dst) not in ("100644", "100755"):
             continue
@@ -3517,11 +3724,13 @@ def validate(
     errors: list[str] = []
     # Guard on tools/legacy_stps.txt:
     # - Template PRs (or initial validator bootstrap) may add existing failing STPs under the new schema.
-    # - Move PRs may transfer a listed legacy STP from its old redirect stub path to its new path.
+    # - Same-template-kind move PRs may transfer a listed legacy STP from its old redirect stub path to
+    #   its new path (cross-kind feature↔child moves do not transfer legacy status and are validated in full).
     # - Removed entries (including deleting tools/legacy_stps.txt) are validated in full below.
     has_template_change = any(_is_template_path(p) for _, p in changed)
     removed_legacy: frozenset[str] = frozenset()
     move_legacy_checked: set[str] = set()
+    stale_legacy_reported: set[str] = set()
     if legacy_change_status is not None and legacy_stps is None:
         added_legacy = head_legacy - base_legacy
         removed_legacy = base_legacy - head_legacy
@@ -3543,6 +3752,7 @@ def validate(
                         )
                         continue
                     if head_stps.get(rel_posix) not in ("100644", "100755"):
+                        stale_legacy_reported.add(rel_posix)
                         errors.append(
                             f"{LEGACY_STPS_PATH}: added entry '{rel_posix}' does not point to an existing STP file"
                         )
@@ -3551,6 +3761,7 @@ def validate(
                         root, rel_posix, head_stps, head_cache, parent_schema, child_schema
                     )
                     if not is_filled:
+                        stale_legacy_reported.add(rel_posix)
                         errors.append(
                             f"{LEGACY_STPS_PATH}: added entry '{rel_posix}' must point to a non-template, non-stub STP under stps/"
                         )
@@ -3563,6 +3774,7 @@ def validate(
                 move_legacy_checked.add(rel_posix)
                 src_posix = moved_legacy_sources[rel_posix]
                 if src_posix in head_legacy:
+                    stale_legacy_reported.add(src_posix)
                     errors.append(
                         f"{LEGACY_STPS_PATH}: transferring legacy status to '{rel_posix}' requires removing old redirect stub '{src_posix}'"
                     )
@@ -3580,12 +3792,17 @@ def validate(
 
     changed_governance: list[str] = []
     changed_filled_stps: list[tuple[str, str]] = []
+    stale_legacy_candidates: list[tuple[str, str]] = []
 
     for status, rel_posix in changed:
         if _is_governance_path(rel_posix):
             changed_governance.append(rel_posix)
             continue
-        if status == "D" or not rel_posix.startswith("stps/") or not rel_posix.endswith(".md"):
+        if status == "D":
+            if rel_posix in head_legacy:
+                stale_legacy_candidates.append((rel_posix, "deleted"))
+            continue
+        if not rel_posix.startswith("stps/") or not rel_posix.endswith(".md"):
             continue
         mode = head_stps.get(rel_posix)
         if mode == "120000":
@@ -3599,6 +3816,8 @@ def validate(
             errors.append(f"{rel_posix}:1: {show_err or f'cannot read {rel_posix} at HEAD'}")
             continue
         if is_moved_stub(text):
+            if rel_posix in head_legacy:
+                stale_legacy_candidates.append((rel_posix, "stub"))
             continue
         changed_filled_stps.append((status, rel_posix))
 
@@ -3618,6 +3837,8 @@ def validate(
         if moved_src is not None:
             if diags:
                 if rel_posix not in head_legacy or moved_src in head_legacy:
+                    if moved_src in head_legacy:
+                        stale_legacy_reported.add(moved_src)
                     if not (rel_posix in move_legacy_checked and rel_posix in head_legacy and moved_src in head_legacy):
                         errors.append(
                             f"{LEGACY_STPS_PATH}: moving legacy STP '{moved_src}' to '{rel_posix}' requires updating "
@@ -3626,6 +3847,7 @@ def validate(
             else:
                 full_validated.add(rel_posix)
                 if moved_src in head_legacy and rel_posix not in move_legacy_checked:
+                    stale_legacy_reported.add(moved_src)
                     errors.append(
                         f"{LEGACY_STPS_PATH}: remove old redirect stub '{moved_src}' (moved to '{rel_posix}', which passes full validation)"
                     )
@@ -3646,10 +3868,6 @@ def validate(
 
         base_rel = moved_src if is_moved_legacy and moved_src is not None else rel_posix
         # Modified or moved legacy STP: report union of diff-overlapping diagnostics and newly introduced diagnostics.
-        ranges, diff_errors = _git_changed_line_ranges(root, diff_base_oid, rel_posix, base_rel_posix=base_rel)
-        if diff_errors:
-            errors.extend(diff_errors)
-            continue
         kind = classify_stp_path(Path(rel_posix))
         if kind is None:
             errors.extend(d.format() for d in diags)
@@ -3658,6 +3876,21 @@ def validate(
         if show_err is not None or base_text is None:
             errors.append(show_err or f"cannot read {base_rel} at {diff_base_oid}")
             continue
+        head_text, head_show_err = _read_head_file_cached(root, rel_posix, head_cache)
+        if head_show_err is not None or head_text is None:
+            errors.append(head_show_err or f"cannot read {rel_posix} at HEAD")
+            continue
+        ranges, diff_errors = _git_changed_line_ranges(
+            root,
+            diff_base_oid,
+            rel_posix,
+            base_rel_posix=base_rel,
+            base_text=base_text,
+            head_text=head_text,
+        )
+        if diff_errors:
+            errors.extend(diff_errors)
+            continue
         if is_moved_stub(base_text):
             base_diags: list[Diagnostic] = []
         else:
@@ -3665,6 +3898,18 @@ def validate(
             base_diags = validate_stp_content(rel_posix, base_text, schema)
         selected = _select_legacy_modified_diagnostics(diags, base_diags, ranges)
         errors.extend(d.format() for d in selected)
+
+    for rel_posix, reason in stale_legacy_candidates:
+        if rel_posix in stale_legacy_reported:
+            continue
+        if reason == "deleted":
+            errors.append(
+                f"{LEGACY_STPS_PATH}: remove stale entry '{rel_posix}' (file was deleted)"
+            )
+        else:
+            errors.append(
+                f"{LEGACY_STPS_PATH}: remove stale entry '{rel_posix}' (file is now a moved redirect stub)"
+            )
 
     for rel_posix in sorted(removed_legacy):
         if rel_posix in full_validated:
