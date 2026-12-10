@@ -18,6 +18,7 @@ from check_stp_structure import (
     load_schemas,
     validate,
     validate_stp_content,
+    validate_stp_file,
 )
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -442,6 +443,13 @@ This Software Test Plan requires sign-off from at least one person per function:
 """
 
 
+def _isolated_fixture_git_env() -> dict[str, str]:
+    env = fixture_git_env()
+    env["GIT_CONFIG_GLOBAL"] = os.devnull
+    env["GIT_CONFIG_NOSYSTEM"] = "1"
+    return env
+
+
 class CheckStpStructureTest(unittest.TestCase):
     def make_repo(self, extra_files: dict[str, str] | None = None) -> Path:
         root = Path(tempfile.mkdtemp())
@@ -460,8 +468,10 @@ class CheckStpStructureTest(unittest.TestCase):
     def git(root: Path, *args: str) -> str:
         cmd = ["git", *args]
         if args and args[0] == "commit":
-            cmd = ["git", "-c", "commit.gpgSign=false", *args]
-        res = subprocess.run(cmd, cwd=root, check=True, capture_output=True, text=True, env=fixture_git_env())
+            empty_hooks = root / ".git" / "empty-hooks"
+            empty_hooks.mkdir(parents=True, exist_ok=True)
+            cmd = ["git", "-c", "commit.gpgSign=false", "-c", f"core.hooksPath={empty_hooks}", *args]
+        res = subprocess.run(cmd, cwd=root, check=True, capture_output=True, text=True, env=_isolated_fixture_git_env())
         return res.stdout.strip()
 
     def init_git(self, root: Path) -> str:
@@ -485,11 +495,12 @@ class CheckStpStructureTest(unittest.TestCase):
     def test_live_repo_passes_offline_and_legacy_set_is_minimal(self) -> None:
         self.assertEqual(validate(REPO_ROOT), [])
         parent_schema, child_schema = load_schemas(REPO_ROOT)
+        stps_dir = REPO_ROOT / "stps"
         for rel in load_legacy_stps(REPO_ROOT):
             path = REPO_ROOT / rel
             self.assertTrue(path.is_file(), f"LEGACY_STPS entry missing: {rel}")
-            kind = "parent" if (len(Path(rel).parts) == 3 or Path(rel).name == "stp.md") else "child"
-            diags = validate_stp_content(rel, path.read_text(encoding="utf-8"), parent_schema if kind == "parent" else child_schema)
+            diags, is_filled = validate_stp_file(path, REPO_ROOT, stps_dir, parent_schema, child_schema)
+            self.assertTrue(is_filled, f"LEGACY_STPS entry is exempt and should be removed: {rel}")
             self.assertTrue(diags, f"LEGACY_STPS entry already passes and should be removed: {rel}")
 
     def test_schema_is_derived_dynamically_from_template(self) -> None:
@@ -1406,6 +1417,564 @@ class CheckStpStructureTest(unittest.TestCase):
         (root / ".git/objects").mkdir()
         with patch.dict(os.environ, {"GIT_ALTERNATE_OBJECT_DIRECTORIES": str(alt)}):
             self.assertEqual(validate(root, base_ref=base), [])
+
+    def test_embedded_inline_field_labels_rejected_outside_code_and_links(self) -> None:
+        bad_cases = (
+            (
+                "- **Owning SIG:** sig-virt\n",
+                "- **Owning SIG:** sig-virt **Implementation PR:** example\n",
+                "Implementation PR",
+            ),
+            (
+                "- **Owning SIG:** sig-virt\n",
+                "- **Owning SIG:** sig-virt *Extra Field:* example\n",
+                "Extra Field",
+            ),
+            (
+                "- **Owning SIG:** sig-virt\n",
+                "- **Owning SIG:** sig-virt **Implementation PR**: example\n",
+                "Implementation PR",
+            ),
+            (
+                "- Product Manager: Carol White (@cwhite)\n",
+                "- Product Manager: Carol White (@cwhite) **Backup PM:** Dave\n",
+                "Backup PM",
+            ),
+            (
+                "  - *Details:* Verify valid caps throttle migration and invalid caps are rejected.\n",
+                "  - *Details:* Verify valid caps throttle migration. *Extra Note:* also check logs.\n",
+                "Extra Note",
+            ),
+            (
+                "- **Risk:** Late merge of Prometheus metric changes may compress monitoring test execution.\n",
+                "- **Risk:** Late merge **Owner:** Alice may compress monitoring test execution.\n",
+                "Owner",
+            ),
+            # Plain-bullet checklist item (Section I.1 Review Requirements)
+            (
+                "  - Cluster administrators can configure a per-migration bandwidth cap that caps live migration traffic without dropping active workloads.\n",
+                "  - Cluster administrators can configure a cap **Owner:** Alice without dropping active workloads.\n",
+                "Owner",
+            ),
+            # Testing Goals (leading **[P0]** allowed; embedded label rejected)
+            (
+                "- **[P0]** Invalid bandwidth cap values are rejected by API validation without affecting running VMs\n",
+                "- **[P0]** Invalid bandwidth cap values are rejected **Owner:** Alice without affecting running VMs\n",
+                "Owner",
+            ),
+            # Entry Criteria
+            (
+                "- [x] Requirements and design documents are **approved and merged**\n",
+                "- [x] Requirements and design documents are **approved and merged** **Owner:** Alice\n",
+                "Owner",
+            ),
+            # Feature Overview paragraph
+            (
+                "This feature lets cluster administrators cap VM live migration bandwidth so migrations do not saturate production networks.\n",
+                "This feature lets cluster administrators cap bandwidth **Implementation PR:** #123 so migrations do not saturate networks.\n",
+                "Implementation PR",
+            ),
+            # Feature Overview bullet (and nested bullet)
+            (
+                "This feature lets cluster administrators cap VM live migration bandwidth so migrations do not saturate production networks.\n",
+                "This feature caps migration bandwidth:\n\n- Per-migration cap\n  - Nested detail *Extra Note:* hidden field\n",
+                "Extra Note",
+            ),
+        )
+        for old, new, expected_label in bad_cases:
+            self.assertIn(old, VALID_PARENT_STP)
+            errors = validate(
+                self.make_repo({"stps/sig-virt/bad.md": VALID_PARENT_STP.replace(old, new, 1)}),
+                legacy_stps=frozenset(),
+            )
+            self.assertTrue(
+                any("embedded field label" in e and expected_label in e for e in errors),
+                (expected_label, errors),
+            )
+
+        # Child Test Environment plain bullet with embedded field label
+        child_env_bad = VALID_CHILD_STP.replace(
+            "- Dual-stream cluster with NMState secondary bridge configured on both RHCOS 9 and RHCOS 10 workers.\n",
+            "- Dual-stream cluster with NMState secondary bridge **Owner:** Dana configured on both workers.\n",
+            1,
+        )
+        child_env_errors = validate(
+            self.make_repo({"stps/sig-virt/dual-stream/network.md": child_env_bad}),
+            legacy_stps=frozenset(),
+        )
+        self.assertTrue(
+            any("embedded field label" in e and "Owner" in e for e in child_env_errors),
+            child_env_errors,
+        )
+
+        # Inline code spans and markdown links containing bold/italic colons are NOT flagged
+        ok_code = VALID_PARENT_STP.replace(
+            "- **Owning SIG:** sig-virt\n",
+            "- **Owning SIG:** sig-virt (see `**Implementation PR:**` in docs)\n",
+            1,
+        )
+        self.assertEqual(validate(self.make_repo({"stps/sig-virt/ok-code.md": ok_code}), legacy_stps=frozenset()), [])
+
+        ok_link = VALID_PARENT_STP.replace(
+            "- **Feature Tracking:** [CNV-10001](https://issues.redhat.com/browse/CNV-10001)\n",
+            "- **Feature Tracking:** [**CNV-10001:**](https://issues.redhat.com/browse/CNV-10001)\n",
+            1,
+        )
+        self.assertEqual(validate(self.make_repo({"stps/sig-virt/ok-link.md": ok_link}), legacy_stps=frozenset()), [])
+
+    def test_one_column_markdown_tables_are_rejected(self) -> None:
+        for sep in ("| --- |", "|:---|", "|---:|", "|:---:|"):
+            ov_table = VALID_PARENT_STP.replace(
+                "This feature lets cluster administrators cap VM live migration bandwidth so migrations do not saturate production networks.",
+                f"This feature caps live migration bandwidth.\n\n| Result |\n{sep}\n| Pass |",
+            )
+            errors_ov = validate(self.make_repo({"stps/sig-virt/ov.md": ov_table}), legacy_stps=frozenset())
+            self.assertTrue(any("table" in e.lower() for e in errors_ov), (sep, errors_ov))
+
+            bq_table = VALID_PARENT_STP.replace(
+                "This feature lets cluster administrators cap VM live migration bandwidth so migrations do not saturate production networks.",
+                f"This feature caps live migration bandwidth.\n\n> | Result |\n> {sep}\n> | Pass |",
+            )
+            errors_bq = validate(self.make_repo({"stps/sig-virt/bq.md": bq_table}), legacy_stps=frozenset())
+            self.assertTrue(any("table" in e.lower() for e in errors_bq), (sep, errors_bq))
+
+    def test_multiple_supplemental_risk_fields_from_template_are_enforced(self) -> None:
+        root = self.make_repo({"stps/sig-virt/bandwidth.md": VALID_PARENT_STP})
+        tmpl = root / "stps/stp-template/stp.md"
+        orig_tmpl = tmpl.read_text(encoding="utf-8")
+        target = "  - *Estimated impact on schedule:* [Delay or schedule impact]\n"
+        self.assertIn(target, orig_tmpl)
+        tmpl.write_text(
+            orig_tmpl.replace(
+                target,
+                target + "  - *Escalation trigger:* [Threshold that triggers escalation]\n",
+                1,
+            ),
+            encoding="utf-8",
+        )
+
+        # Real risk missing the 2nd supplemental field -> fails
+        errors_missing = validate(root, legacy_stps=frozenset())
+        self.assertTrue(any("missing required risk sub-key 'Escalation trigger'" in e for e in errors_missing), errors_missing)
+
+        # Real risk with both supplemental fields in template order -> passes
+        with_both = VALID_PARENT_STP.replace(
+            "  - *Estimated impact on schedule:* Up to 3 days delay for monitoring tests.\n",
+            "  - *Estimated impact on schedule:* Up to 3 days delay for monitoring tests.\n"
+            "  - *Escalation trigger:* Metric PR remains unmerged 5 days before code freeze.\n",
+            1,
+        )
+        (root / "stps/sig-virt/bandwidth.md").write_text(with_both, encoding="utf-8")
+        self.assertEqual(validate(root, legacy_stps=frozenset()), [])
+
+        # Real risk with supplemental fields out of order -> fails
+        swapped = VALID_PARENT_STP.replace(
+            "  - *Estimated impact on schedule:* Up to 3 days delay for monitoring tests.\n",
+            "  - *Escalation trigger:* Metric PR remains unmerged 5 days before code freeze.\n"
+            "  - *Estimated impact on schedule:* Up to 3 days delay for monitoring tests.\n",
+            1,
+        )
+        (root / "stps/sig-virt/bandwidth.md").write_text(swapped, encoding="utf-8")
+        errors_order = validate(root, legacy_stps=frozenset())
+        self.assertTrue(any("out of order" in e for e in errors_order), errors_order)
+
+        # Explicit no-risk entry still waives both supplemental fields and Sign-off -> passes
+        no_risk = VALID_PARENT_STP.replace(
+            "- **Risk:** Late merge of Prometheus metric changes may compress monitoring test execution.\n"
+            "  - **Mitigation:** Run functional bandwidth tests first and stage metric validation once merged.\n"
+            "  - *Estimated impact on schedule:* Up to 3 days delay for monitoring tests.\n"
+            "  - *Sign-off:* Carol White (@cwhite)\n",
+            "- **Risk:** None — all dependencies are already merged.\n"
+            "  - **Mitigation:** N/A — no schedule risk identified.\n",
+            1,
+        )
+        (root / "stps/sig-virt/bandwidth.md").write_text(no_risk, encoding="utf-8")
+        self.assertEqual(validate(root, legacy_stps=frozenset()), [])
+
+    def test_nfr_mentioned_only_in_another_category_rationale_does_not_count(self) -> None:
+        # Remove Documentation entry and mention "documentation" only in UI, Usability rationale
+        missing_doc = VALID_PARENT_STP.replace(
+            "    - UI, Usability: Not applicable — API-only setting with no console changes.\n"
+            "    - Documentation: Verified by docs team release notes review.\n",
+            "    - UI, Usability: Not applicable — The documentation describes the API.\n",
+            1,
+        )
+        errors = validate(self.make_repo({"stps/sig-virt/bad.md": missing_doc}), legacy_stps=frozenset())
+        self.assertTrue(any("missing NFR category 'Documentation'" in e for e in errors), errors)
+
+        # A non-category prose line mentioning Documentation also does not count
+        prose_mention = VALID_PARENT_STP.replace(
+            "    - Documentation: Verified by docs team release notes review.\n",
+            "    - Not applicable: The documentation describes the API.\n",
+            1,
+        )
+        errors_prose = validate(self.make_repo({"stps/sig-virt/bad2.md": prose_mention}), legacy_stps=frozenset())
+        self.assertTrue(any("missing NFR category 'Documentation'" in e for e in errors_prose), errors_prose)
+
+        # Grouped labels with &, /, and, and hyphen delimiter still work
+        for replacement in (
+            "    - UI & Usability: Not applicable — API-only setting with no console changes.\n",
+            "    - UI / Usability — Not applicable, API-only setting with no console changes.\n",
+            "    - UI and Usability - Not applicable, API-only setting with no console changes.\n",
+        ):
+            grouped = VALID_PARENT_STP.replace(
+                "    - UI, Usability: Not applicable — API-only setting with no console changes.\n",
+                replacement,
+                1,
+            )
+            self.assertEqual(
+                validate(self.make_repo({"stps/sig-virt/ok.md": grouped}), legacy_stps=frozenset()),
+                [],
+                replacement,
+            )
+
+    def test_risk_none_of_sentence_still_requires_supplemental_and_signoff(self) -> None:
+        orig_risk = (
+            "- **Risk:** Late merge of Prometheus metric changes may compress monitoring test execution.\n"
+            "  - **Mitigation:** Run functional bandwidth tests first and stage metric validation once merged.\n"
+            "  - *Estimated impact on schedule:* Up to 3 days delay for monitoring tests.\n"
+            "  - *Sign-off:* Carol White (@cwhite)\n"
+        )
+        # Bare None, empty em-dash, hyphen without trailing space, and "None of ..." must NOT waive supplemental or Sign-off
+        for non_waiving in (
+            "None",
+            "None —",
+            "None -foo",
+            "None of the replacement hosts may arrive before the deadline.",
+        ):
+            bad_risk = VALID_PARENT_STP.replace(
+                orig_risk,
+                f"- **Risk:** {non_waiving}\n"
+                "  - **Mitigation:** Reuse existing lab hosts for initial bandwidth validation.\n",
+                1,
+            )
+            errors = validate(self.make_repo({"stps/sig-virt/bad.md": bad_risk}), legacy_stps=frozenset())
+            self.assertTrue(any("Estimated impact on schedule" in e for e in errors), (non_waiving, errors))
+            self.assertTrue(any("Sign-off" in e for e in errors), (non_waiving, errors))
+
+        # Explicit no-risk forms with a reason (em-dash, en-dash, spaced hyphen) DO waive supplemental and Sign-off
+        for none_val in (
+            "None — all dependencies are merged",
+            "None – all dependencies are merged",
+            "None - all dependencies are merged",
+        ):
+            ok_none = VALID_PARENT_STP.replace(
+                orig_risk,
+                f"- **Risk:** {none_val}\n"
+                "  - **Mitigation:** N/A — no schedule risk.\n",
+                1,
+            )
+            self.assertEqual(
+                validate(self.make_repo({"stps/sig-virt/ok.md": ok_none}), legacy_stps=frozenset()),
+                [],
+                none_val,
+            )
+
+    def test_section_iii_scenario_requires_jira_key_in_plain_and_linked_forms(self) -> None:
+        orig_line = "- **[CNV-10001]** — As a cluster admin, I want to cap live migration bandwidth, so that production traffic stays unaffected\n"
+        self.assertIn(orig_line, VALID_PARENT_STP)
+
+        for valid_label in (
+            "**[CNV-10001]**",
+            "**[CNV-10001, CNV-10002]**",
+            "**[[CNV-10001](https://issues.redhat.com/browse/CNV-10001), [CNV-10002](https://issues.redhat.com/browse/CNV-10002)]**",
+            "**[Jira-123]**",
+            "**[JIRA-456]**",
+            "**[[CNV-10001](https://issues.redhat.com/browse/CNV-10001)]**",
+            "**[CNV-10001](https://issues.redhat.com/browse/CNV-10001)**",
+            "[**[CNV-10001]**](https://issues.redhat.com/browse/CNV-10001)",
+        ):
+            text = VALID_PARENT_STP.replace("**[CNV-10001]**", valid_label, 1)
+            self.assertEqual(
+                validate(self.make_repo({"stps/sig-virt/ok.md": text}), legacy_stps=frozenset()),
+                [],
+                valid_label,
+            )
+
+        for bad_label in (
+            "**[migration]**",
+            "**[A-1]**",
+            "**[live_migration-1]**",
+            "**[Create VM]**",
+            "**[[migration](https://example.com/migration)]**",
+            "**[Create VM](https://example.com/create-vm)**",
+            "[**[migration]**](https://example.com/migration)",
+        ):
+            text = VALID_PARENT_STP.replace("**[CNV-10001]**", bad_label, 1)
+            errors = validate(self.make_repo({"stps/sig-virt/bad.md": text}), legacy_stps=frozenset())
+            self.assertTrue(
+                any("scenario bullet must start with" in e for e in errors),
+                (bad_label, errors),
+            )
+
+    def test_h1_and_h2_heading_order_is_enforced(self) -> None:
+        h1 = "# Openshift-virtualization-tests Test plan\n"
+        h2 = "## **Live Migration Bandwidth Control - Quality Engineering Plan**\n"
+        self.assertIn(f"{h1}\n{h2}", VALID_PARENT_STP)
+
+        # Swapped H1 and H2 must fail
+        swapped = VALID_PARENT_STP.replace(f"{h1}\n{h2}", f"{h2}\n{h1}", 1)
+        errors_swap = validate(self.make_repo({"stps/sig-virt/swapped.md": swapped}), legacy_stps=frozenset())
+        self.assertTrue(any("h2 heading must appear after h1 heading" in e for e in errors_swap), errors_swap)
+
+        # H2 placed after first H3 section must fail
+        h2_after_h3 = VALID_PARENT_STP.replace(f"\n{h2}\n", "\n", 1).replace(
+            "### **Metadata & Tracking**\n",
+            f"### **Metadata & Tracking**\n\n{h2}",
+            1,
+        )
+        errors_h2_pos = validate(self.make_repo({"stps/sig-virt/h2-after-h3.md": h2_after_h3}), legacy_stps=frozenset())
+        self.assertTrue(any("h2 heading must appear before the first section heading" in e for e in errors_h2_pos), errors_h2_pos)
+
+    def test_deletion_only_hunk_does_not_flag_untouched_legacy_heading(self) -> None:
+        legacy_text = VALID_PARENT_STP.replace(
+            "#### **2. Feature Limitations**\n\n",
+            "#### **2. Known Limitations**\n\n",
+            1,
+        )
+        root = self.make_repo(
+            {
+                "stps/sig-virt/legacy.md": legacy_text,
+                "tools/legacy_stps.txt": "stps/sig-virt/legacy.md\n",
+            }
+        )
+        base = self.init_git(root)
+
+        # Delete ONLY the blank line after the untouched non-template heading -> must pass
+        (root / "stps/sig-virt/legacy.md").write_text(
+            legacy_text.replace("#### **2. Known Limitations**\n\n", "#### **2. Known Limitations**\n", 1),
+            encoding="utf-8",
+        )
+        self.git(root, "add", ".")
+        self.git(root, "commit", "-m", "delete blank line after untouched legacy heading")
+        self.assertEqual(validate(root, base_ref=base), [])
+
+        # Deleting a required field in the same legacy STP still fails via baseline multiset diff
+        (root / "stps/sig-virt/legacy.md").write_text(
+            legacy_text.replace("- **Owning SIG:** sig-virt\n", "", 1),
+            encoding="utf-8",
+        )
+        self.git(root, "add", ".")
+        self.git(root, "commit", "-m", "delete Owning SIG")
+        errors = validate(root, base_ref=base)
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("Owning SIG", errors[0])
+
+    def test_base_ref_reads_committed_head_not_working_tree(self) -> None:
+        root = self.make_repo({"stps/sig-virt/existing.md": VALID_PARENT_STP})
+        base = self.init_git(root)
+
+        # Commit a broken new STP (missing Owning SIG)
+        broken = VALID_PARENT_STP.replace("- **Owning SIG:** sig-virt\n", "", 1)
+        (root / "stps/sig-virt/new.md").write_text(broken, encoding="utf-8")
+        self.git(root, "add", ".")
+        self.git(root, "commit", "-m", "commit broken STP")
+
+        # Fix it ONLY in the working tree (uncommitted)
+        (root / "stps/sig-virt/new.md").write_text(VALID_PARENT_STP, encoding="utf-8")
+
+        # Offline mode checks working tree -> passes
+        self.assertEqual(validate(root, legacy_stps=frozenset()), [])
+        # PR mode (--base-ref) checks committed HEAD -> MUST still fail!
+        errors_pr = validate(root, base_ref=base)
+        self.assertTrue(any("Owning SIG" in e for e in errors_pr), errors_pr)
+
+        # Also verify uncommitted template edits do not leak into --base-ref
+        self.git(root, "reset", "--hard", base)
+        (root / "stps/sig-virt/clean.md").write_text(VALID_PARENT_STP, encoding="utf-8")
+        self.git(root, "add", ".")
+        self.git(root, "commit", "-m", "commit valid STP")
+        tmpl = root / "stps/stp-template/stp.md"
+        tmpl.write_text(
+            tmpl.read_text(encoding="utf-8").replace(
+                "- Product Manager: [Name / @github-handle]",
+                "- Product Manager: [Name / @github-handle]\n- Security Reviewer: [Name / @github-handle]",
+            ),
+            encoding="utf-8",
+        )
+        self.assertEqual(validate(root, base_ref=base), [])
+
+    def test_moving_listed_legacy_stp_preserves_legacy_status(self) -> None:
+        legacy_text = VALID_PARENT_STP.replace(
+            "#### **2. Feature Limitations**",
+            "#### **2. Known Limitations**",
+        )
+        root = self.make_repo(
+            {
+                "stps/sig-virt/old-legacy.md": legacy_text,
+                "stps/sig-virt/compliant.md": VALID_PARENT_STP,
+                "tools/legacy_stps.txt": "stps/sig-virt/old-legacy.md\n",
+            }
+        )
+        base = self.init_git(root)
+        stub = (
+            "<!-- STP-MOVED-TO: stps/sig-virt/moved-legacy/stp.md -->\n\n"
+            "# MOVED\n\n"
+            "Moved to [new location](moved-legacy/stp.md).\n"
+        )
+
+        # 1. Move unchanged AND update tools/legacy_stps.txt (remove old stub, add new destination) without template change -> PASSES
+        (root / "stps/sig-virt/old-legacy.md").write_text(stub, encoding="utf-8")
+        (root / "stps/sig-virt/moved-legacy").mkdir(parents=True, exist_ok=True)
+        (root / "stps/sig-virt/moved-legacy/stp.md").write_text(legacy_text, encoding="utf-8")
+        (root / "tools/legacy_stps.txt").write_text("stps/sig-virt/moved-legacy/stp.md\n", encoding="utf-8")
+        self.git(root, "add", ".")
+        self.git(root, "commit", "-m", "move legacy STP and update legacy list")
+        self.assertEqual(validate(root, base_ref=base), [])
+
+        # 2. Move unchanged WITHOUT updating tools/legacy_stps.txt -> FAILS (would break offline pre-commit post-merge)
+        self.git(root, "reset", "--hard", base)
+        (root / "stps/sig-virt/old-legacy.md").write_text(stub, encoding="utf-8")
+        (root / "stps/sig-virt/moved-legacy").mkdir(parents=True, exist_ok=True)
+        (root / "stps/sig-virt/moved-legacy/stp.md").write_text(legacy_text, encoding="utf-8")
+        self.git(root, "add", ".")
+        self.git(root, "commit", "-m", "move legacy STP unchanged without updating legacy list")
+        errors_no_update = validate(root, base_ref=base)
+        self.assertTrue(
+            any(
+                "tools/legacy_stps.txt" in e
+                and "stps/sig-virt/old-legacy.md" in e
+                and "stps/sig-virt/moved-legacy/stp.md" in e
+                for e in errors_no_update
+            ),
+            errors_no_update,
+        )
+
+        # 2b. Move unchanged, add dst to tools/legacy_stps.txt, but leave stale old stub listed -> FAILS
+        self.git(root, "reset", "--hard", base)
+        (root / "stps/sig-virt/old-legacy.md").write_text(stub, encoding="utf-8")
+        (root / "stps/sig-virt/moved-legacy").mkdir(parents=True, exist_ok=True)
+        (root / "stps/sig-virt/moved-legacy/stp.md").write_text(legacy_text, encoding="utf-8")
+        (root / "tools/legacy_stps.txt").write_text(
+            "stps/sig-virt/old-legacy.md\nstps/sig-virt/moved-legacy/stp.md\n",
+            encoding="utf-8",
+        )
+        self.git(root, "add", ".")
+        self.git(root, "commit", "-m", "move legacy STP leaving stale old stub in legacy list")
+        errors_stale_old = validate(root, base_ref=base)
+        self.assertTrue(
+            any("old redirect stub" in e and "stps/sig-virt/old-legacy.md" in e for e in errors_stale_old),
+            errors_stale_old,
+        )
+
+        # 2c. Move AND modernize dst (passes full validation):
+        #     - removing old stub and not listing dst -> PASSES
+        self.git(root, "reset", "--hard", base)
+        (root / "stps/sig-virt/old-legacy.md").write_text(stub, encoding="utf-8")
+        (root / "stps/sig-virt/moved-legacy").mkdir(parents=True, exist_ok=True)
+        (root / "stps/sig-virt/moved-legacy/stp.md").write_text(VALID_PARENT_STP, encoding="utf-8")
+        (root / "tools/legacy_stps.txt").write_text("# empty\n", encoding="utf-8")
+        self.git(root, "add", ".")
+        self.git(root, "commit", "-m", "move and modernize legacy STP")
+        self.assertEqual(validate(root, base_ref=base), [])
+
+        #     - leaving old stub in tools/legacy_stps.txt -> FAILS
+        self.git(root, "reset", "--hard", base)
+        (root / "stps/sig-virt/old-legacy.md").write_text(stub, encoding="utf-8")
+        (root / "stps/sig-virt/moved-legacy").mkdir(parents=True, exist_ok=True)
+        (root / "stps/sig-virt/moved-legacy/stp.md").write_text(VALID_PARENT_STP, encoding="utf-8")
+        self.git(root, "add", ".")
+        self.git(root, "commit", "-m", "move and modernize legacy STP but leave stale stub in legacy list")
+        errors_mod_stale = validate(root, base_ref=base)
+        self.assertTrue(
+            any("old redirect stub" in e and "stps/sig-virt/old-legacy.md" in e for e in errors_mod_stale),
+            errors_mod_stale,
+        )
+
+        #     - adding modernized dst to tools/legacy_stps.txt -> FAILS
+        self.git(root, "reset", "--hard", base)
+        (root / "stps/sig-virt/old-legacy.md").write_text(stub, encoding="utf-8")
+        (root / "stps/sig-virt/moved-legacy").mkdir(parents=True, exist_ok=True)
+        (root / "stps/sig-virt/moved-legacy/stp.md").write_text(VALID_PARENT_STP, encoding="utf-8")
+        (root / "tools/legacy_stps.txt").write_text("stps/sig-virt/moved-legacy/stp.md\n", encoding="utf-8")
+        self.git(root, "add", ".")
+        self.git(root, "commit", "-m", "move and modernize legacy STP but list dst in legacy list")
+        errors_mod_listed = validate(root, base_ref=base)
+        self.assertTrue(
+            any("already passes full validation" in e and "stps/sig-virt/moved-legacy/stp.md" in e for e in errors_mod_listed),
+            errors_mod_listed,
+        )
+
+        # 3. Move legacy STP while introducing a NEW violation -> FAILS with ONLY the new violation
+        self.git(root, "reset", "--hard", base)
+        (root / "stps/sig-virt/old-legacy.md").write_text(stub, encoding="utf-8")
+        (root / "stps/sig-virt/moved-legacy").mkdir(parents=True, exist_ok=True)
+        (root / "stps/sig-virt/moved-legacy/stp.md").write_text(
+            legacy_text.replace("- **Owning SIG:** sig-virt\n", "", 1),
+            encoding="utf-8",
+        )
+        (root / "tools/legacy_stps.txt").write_text("stps/sig-virt/moved-legacy/stp.md\n", encoding="utf-8")
+        self.git(root, "add", ".")
+        self.git(root, "commit", "-m", "move legacy STP with new violation")
+        errors_new_viol = validate(root, base_ref=base)
+        self.assertEqual(len(errors_new_viol), 1, errors_new_viol)
+        self.assertIn("Owning SIG", errors_new_viol[0])
+        self.assertFalse(any("Known Limitations" in e for e in errors_new_viol), errors_new_viol)
+
+        # 4. Adding a genuinely new broken STP AND trying to add an unmoved path to legacy_stps.txt still FAILS
+        self.git(root, "reset", "--hard", base)
+        (root / "stps/sig-virt/brand-new.md").write_text(legacy_text, encoding="utf-8")
+        (root / "tools/legacy_stps.txt").write_text(
+            "stps/sig-virt/old-legacy.md\nstps/sig-virt/brand-new.md\n",
+            encoding="utf-8",
+        )
+        self.git(root, "add", ".")
+        self.git(root, "commit", "-m", "add non-moved broken STP and legacy entry")
+        errors_brand_new = validate(root, base_ref=base)
+        self.assertTrue(any("Only template PRs may add entries" in e for e in errors_brand_new), errors_brand_new)
+        self.assertTrue(any("Known Limitations" in e for e in errors_brand_new), errors_brand_new)
+
+    def test_fixture_git_commits_ignore_user_global_hooks(self) -> None:
+        env = _isolated_fixture_git_env()
+        self.assertEqual(env["GIT_CONFIG_GLOBAL"], os.devnull)
+        self.assertEqual(env["GIT_CONFIG_NOSYSTEM"], "1")
+
+        fake_home = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, fake_home, ignore_errors=True)
+        hooks_dir = fake_home / "global-hooks"
+        hooks_dir.mkdir()
+        hook = hooks_dir / "commit-msg"
+        hook.write_text("#!/bin/sh\necho 'rejected by user global hook' >&2\nexit 1\n", encoding="utf-8")
+        hook.chmod(0o755)
+        tmpl_dir = fake_home / "git-template"
+        (tmpl_dir / "hooks").mkdir(parents=True)
+        sentinel = tmpl_dir / "hooks" / "post-checkout"
+        sentinel.write_text("#!/bin/sh\necho 'rejected by template hook' >&2\nexit 1\n", encoding="utf-8")
+        sentinel.chmod(0o755)
+        (fake_home / ".gitconfig").write_text(
+            f"[core]\n\thooksPath = {hooks_dir}\n[init]\n\ttemplateDir = {tmpl_dir}\n",
+            encoding="utf-8",
+        )
+
+        root = self.make_repo({"stps/sig-virt/ok.md": VALID_PARENT_STP})
+        with patch.dict(os.environ, {"HOME": str(fake_home)}):
+            head = self.init_git(root)
+            self.git(root, "reset", "--hard", head)
+        self.assertTrue(head)
+        self.assertFalse((root / ".git/hooks/post-checkout").exists())
+
+    def test_legacy_minimality_recognizes_moved_stub_as_exempt(self) -> None:
+        stub = (
+            "<!-- STP-MOVED-TO: stps/sig-virt/bandwidth.md -->\n\n"
+            "# MOVED\n\n"
+            "Moved to [bandwidth](bandwidth.md).\n"
+        )
+        root = self.make_repo(
+            {
+                "stps/sig-virt/old.md": stub,
+                "stps/sig-virt/bandwidth.md": VALID_PARENT_STP,
+            }
+        )
+        parent_schema, child_schema = load_schemas(root)
+        diags, is_filled = validate_stp_file(
+            root / "stps/sig-virt/old.md",
+            root,
+            root / "stps",
+            parent_schema,
+            child_schema,
+        )
+        self.assertFalse(is_filled)
+        self.assertEqual(diags, [])
 
 
 if __name__ == "__main__":

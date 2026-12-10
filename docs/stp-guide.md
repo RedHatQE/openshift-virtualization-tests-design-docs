@@ -70,10 +70,13 @@ locally before submitting to see the exact lines it flags.
   from `tools/legacy_stps.txt` in the same PR that brings it into full compliance; a template
   PR adds any previously compliant STPs affected by a breaking template change.
 
-The only permitted omissions are `Document Conventions`; in a feature STP, the supplemental field
-and `Sign-off` line of a risk category with no risk (its `Risk` reads `None — [why]`, its
-`Mitigation` gives the matching justification); and in a child STP, risk categories with no
-SIG-specific risk (collapsing Section II.5 to `"None beyond the parent STP"` when none apply).
+The only permitted omissions are `Document Conventions`; unused `[P0]`/`[P1]`/`[P2]` Testing Goal
+placeholder rows; in a feature STP, individual NFR category lines may be moved under
+`*Non-applicable or uncovered NFRs:*` with a reason (every listed category must appear under one
+of the two headings), and the supplemental field and `Sign-off` line of a risk category with no
+risk (its `Risk` reads `None — [why]`, its `Mitigation` gives the matching justification); and in a
+child STP, risk categories with no SIG-specific risk (collapsing Section II.5 to
+`"None beyond the parent STP"` when none apply).
 
 A missing or badly shaped field is a **template change**, not a matter for one STP: structural
 changes belong in a separate template PR, reviewed and merged on their own before STPs adopt the
