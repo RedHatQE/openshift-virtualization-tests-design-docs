@@ -1,0 +1,73 @@
+# Context repositories for sig-storage.
+#
+# Read together with central `config/projects/cnv/repositories.yaml` (tests
+# suite and design-docs repository), root `.qualityflow/repositories.yaml`
+# (shared `additional_repos`: Python client libraries, `kubevirt`,
+# `enhancements`, and `forklift`), and this SIG's tier files under
+# `.qualityflow/`. Only the product code, tests or fixtures specific to
+# sig-storage belong here.
+
+additional_repos:
+  - name: "containerized-data-importer"
+    org: "kubevirt"
+    full_name: "kubevirt/containerized-data-importer"
+    url: "https://github.com/kubevirt/containerized-data-importer"
+    default_branch: "main"
+    language: "go"
+    local_path_env: "CDI_REPO_PATH"
+
+  - name: "kubevirt-velero-plugin"
+    org: "kubevirt"
+    full_name: "kubevirt/kubevirt-velero-plugin"
+    url: "https://github.com/kubevirt/kubevirt-velero-plugin"
+    default_branch: "main"
+    language: "go"
+    local_path_env: "KUBEVIRT_VELERO_PLUGIN_REPO_PATH"
+
+  - name: "oadp-operator"
+    org: "openshift"
+    full_name: "openshift/oadp-operator"
+    url: "https://github.com/openshift/oadp-operator"
+    default_branch: "oadp-dev"
+    language: "go"
+    local_path_env: "OADP_OPERATOR_REPO_PATH"
+
+  - name: "vm-file-restore-operator"
+    org: "kubevirt"
+    full_name: "kubevirt/vm-file-restore-operator"
+    url: "https://github.com/kubevirt/vm-file-restore-operator"
+    default_branch: "main"
+    language: "go"
+    local_path_env: "VM_FILE_RESTORE_OPERATOR_REPO_PATH"
+
+  - name: "kubevirt-migration-operator"
+    org: "kubevirt"
+    full_name: "kubevirt/kubevirt-migration-operator"
+    url: "https://github.com/kubevirt/kubevirt-migration-operator"
+    default_branch: "main"
+    language: "go"
+    local_path_env: "KUBEVIRT_MIGRATION_OPERATOR_REPO_PATH"
+
+  - name: "kubevirt-migration-controller"
+    org: "kubevirt"
+    full_name: "kubevirt/kubevirt-migration-controller"
+    url: "https://github.com/kubevirt/kubevirt-migration-controller"
+    default_branch: "main"
+    language: "go"
+    local_path_env: "KUBEVIRT_MIGRATION_CONTROLLER_REPO_PATH"
+
+  - name: "hostpath-provisioner-operator"
+    org: "kubevirt"
+    full_name: "kubevirt/hostpath-provisioner-operator"
+    url: "https://github.com/kubevirt/hostpath-provisioner-operator"
+    default_branch: "main"
+    language: "go"
+    local_path_env: "HOSTPATH_PROVISIONER_OPERATOR_REPO_PATH"
+
+  - name: "hostpath-provisioner"
+    org: "kubevirt"
+    full_name: "kubevirt/hostpath-provisioner"
+    url: "https://github.com/kubevirt/hostpath-provisioner"
+    default_branch: "main"
+    language: "go"
+    local_path_env: "HOSTPATH_PROVISIONER_REPO_PATH"

@@ -1,0 +1,11 @@
+# Tier 3 for sig-network.
+description: >-
+  High-cost network scopes run in dedicated cycles outside standard CI:
+  SR-IOV and OVS-DPDK binding plugin setups requiring dedicated hardware,
+  traffic measurement under sustained load or at scale, full multi-NIC
+  matrix runs, and extended-duration interface stability/soak monitoring.
+  Basic OVS-DPDK or SR-IOV attachment and connectivity checks
+  stay Tier 1, while ordinary migration, recovery, or idle-cluster stuntime
+  workflows stay Tier 2.
+reference_tests:
+  - "https://github.com/RedHatQE/openshift-virtualization-tests/blob/main/tests/network/l2_bridge/vmi_interfaces_stability/test_interfaces_stability.py"

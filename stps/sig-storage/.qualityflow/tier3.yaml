@@ -1,0 +1,9 @@
+# Tier 3 for sig-storage.
+description: >-
+  High-cost storage scopes run in dedicated cycles outside standard CI:
+  non-default backends (LVMS, HPP, OCI) needing dedicated backend setup,
+  RWX and multi-node scale runs, and long-running volume operations with
+  extended runtime. Basic single-operation checks stay Tier 1, and ordinary
+  HPP or storage VM migrations stay Tier 2.
+reference_tests:
+  - "https://github.com/RedHatQE/openshift-virtualization-tests/blob/main/tests/storage/cdi_clone/test_clone.py"
