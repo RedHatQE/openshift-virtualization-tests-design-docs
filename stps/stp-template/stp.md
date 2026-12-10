@@ -436,7 +436,7 @@ Example: Strategy says "Performance testing is applicable — we will measure mi
 
 **Integration & Compatibility**
 
-- [ ] **Compatibility Testing** — Ensures feature works across supported platforms, versions, and configurations
+- [ ] **Compatibility Testing** — Ensures feature works across supported platforms, versions, guest operating systems (Linux, Windows, etc.), and configurations
   <!-- Does the feature maintain backward compatibility with previous API versions and configurations?
   Also evaluate Windows guest OS coverage: does the feature touch guest-facing Windows areas
   (virtual networking & virtio network drivers; storage, virtio disk hotplug & VSS snapshots;
