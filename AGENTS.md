@@ -10,6 +10,35 @@ Evaluate new and edited STPs against the current template and guide. Existing ST
 with updated guidelines and templates. For merged STPs still under refinement, recommend the new format
 rather than requiring it.
 
+## Review Personas
+
+Reviewer personas for STP pull requests live in [review personas](./docs/review-personas/README.md).
+The six `sections/` personas partition the checklist below by review focus; the three `roles/` personas
+carry the sign-off functions the template requires (Feature Owner, Quality Owner, Product Manager) and,
+between them, the four rules no section persona can perform — three checks filed as defects, plus one
+judgement filed as a decision:
+
+- **environment reality** — whether what `II.3` plans can actually be provisioned. Feature Owner alone
+- **falsifiability and stability** — whether a scenario could fail at all, or would fail only by flaking.
+  Quality Owner alone
+- **over-testing** — whether coverage is surplus, Tier 2 first, where a production-like run makes it the
+  most expensive kind. Quality Owner alone
+
+and one judgement that is a decision rather than a check: whether a requirement is *true* of what is being
+built, which the section personas cannot see because they only read the feature request. That one is the
+Feature Owner's as well. The Product Manager owns no rule of its own: it owns the product-commitment,
+waiver and accepted-risk decisions the other findings force on it.
+
+Personas compress this checklist. The section personas add no check of their own; those four are the
+roles' additions. The three checks are filed as defects; the fourth, requirement-versus-reality, is filed
+as a decision, because only the product side can settle what a requirement should say.
+
+**Who does what.** The automated reviewers configured in `.coderabbit.yaml` and `.pr_agent.toml` apply the
+checklist below to the diff, and are not expected to run the personas. A human reviewer runs them: the
+procedure, the base-branch rule, the report format and the run matrix are all in the
+[review personas README](./docs/review-personas/README.md#tell-your-assistant-to-use-them). Nothing about
+how to run a review is restated here, because a second copy is a second thing to drift.
+
 ---
 
 ## Core Principles
@@ -18,7 +47,7 @@ rather than requiring it.
    No internal API field names, internal component references, or implementation mechanisms.
    User-facing objects that the user must create or edit (for example a resource kind or feature gate
    named in the feature's documentation) may be named; explain them in Document Conventions.
-2. **Every claim needs evidence** — sign-offs, Jira links, dates. No empty placeholders in approved STPs.
+2. **Every claim needs evidence** — sign-offs, Jira links. No empty placeholders in approved STPs.
 3. **Distinguish constraint categories** — Feature Limitations, Test Limitations, Out of Scope, and Risks
    are distinct concepts. Never mix them.
    See the "Constraint Categories" section of `docs/stp-guide.md` for definitions.
@@ -39,7 +68,7 @@ rather than requiring it.
   Standard maturity phases: **Dev Preview (DP)**, **Tech Preview (TP)**, **General Availability (GA)**.
   A typical progression is DP → TP → GA across releases (e.g., DP in 4.22, TP in 4.23, GA in 5.0).
   The STP always targets GA; it must clearly state which intermediate phases (DP/TP), if any, its phase tags refer to.
-- [ ] QE Owner(s) listed with name and contact
+- [ ] QE Owner(s) listed with name(s) (contact optional)
 - [ ] Owning SIG and Participating SIGs are correct
 - [ ] Document Conventions defines only feature-specific terms, not standard ones
   (VM, PVC, CDI, etc. are known to all reviewers — do not define them)
@@ -60,30 +89,40 @@ rather than requiring it.
   user-facing objects the user must create or edit may be named (see Core Principle 1)
 - [ ] For multi-phase features (Dev Preview → Tech Preview → GA), states how the test
   scope relates to the phases
-- [ ] Claims made in the Feature Overview (e.g., "isolated," "secure," "non-disruptive,"
-  "seamless") must have matching acceptance criteria and test scenarios. If the feature
-  doesn't test a claim: remove the claim from the Overview, document it in Out of Scope
-  with Rationale and Sign-off (Quality Owner or Product Manager, name/date), or reference existing coverage
-  elsewhere (do not use Out of Scope for work already covered by other teams/suites).
+- [ ] Every value claim kept in the Feature Overview (e.g., "isolated", "secure", "non-disruptive",
+  "seamless", "safe multi-tenant") must have a falsifiable Section I.1 acceptance criterion (one that
+  would fail when the claim is violated; for **child STPs**, this criterion may live in either the
+  child's `I.1` or the parent STP's `I.1` — flag only when neither defines one) and matching test
+  coverage in Section III or named existing regression coverage in Test Strategy (II.2). If the
+  feature does not test a claim, remove the claim from the Feature Overview — there is no Out of
+  Scope exemption for an untested overview claim.
 
 **Common rejection reasons:**
-- Feature Overview makes claims ("hardware-isolated," "safe multi-tenant") with no matching
-  acceptance criteria or test scenarios, and without documenting the gap in Out of Scope
-  with Rationale and Sign-off (Quality Owner or Product Manager)
+- Feature Overview makes claims ("isolated", "secure", "non-disruptive", "seamless", "safe multi-tenant")
+  with no falsifiable Section I.1 acceptance criterion (for **child STPs**, in neither the child's `I.1`
+  nor the parent STP's `I.1`) and matching test coverage in Section III or named existing regression
+  coverage in Test Strategy (II.2) — untested claims must be removed from the Feature Overview rather
+  than moved to Out of Scope
 - Feature Overview describes internal system changes instead of user capabilities
 
 ### I.1 — Requirement & User Story Review
 
 - [ ] All checklist items have checkboxes marked `[x]` with content filled in
 - [ ] Requirements are listed as specific, testable items — not a repetition of the Feature Overview
-- [ ] Customer use cases are in user story format ("As a [role], I want to [action]")
+- [ ] Customer use cases are in user story format ("As a [role], I want [action], so that [benefit]")
 - [ ] Acceptance criteria are individual list items — each is a specific, verifiable pass/fail condition
 - [ ] Acceptance criteria describe observable user outcomes, not internal system behavior
-- [ ] For features claiming seamless or non-disruptive behavior, acceptance criteria must include
-  at least one condition that can *only* pass if disruption never occurred. A criterion that checks
+- [ ] For retained Feature Overview or in-scope seamless/non-disruptive claims, acceptance criteria
+  must include at least one condition that can *only* pass if disruption never occurred (for **child
+  STPs**, the matching falsifiable Section `I.1` acceptance criterion may live in either the child's
+  `I.1` or the parent STP's `I.1` — flag only when neither defines one). A criterion that checks
   end-state alone (e.g., "X is present after the operation") is insufficient — it would also pass
   after a disruptive stop-and-restart cycle. The criterion must be one that *would fail* if a
-  disrupt-then-restore sequence happened instead of the claimed seamless path.
+  disrupt-then-restore sequence happened instead of the claimed seamless path. (Use cases
+  outside the Feature Overview that are not Acceptance Criteria may instead be recorded as either a
+  signed Out of Scope entry with Rationale and Quality Owner or Product Manager sign-off, or a signed
+  Test Limitation entry when an imposed environment/infrastructure constraint prevents QE from testing
+  them; never waive retained Feature Overview claims or Acceptance Criteria.)
 - [ ] NFRs explicitly address every NFR the template lists, including monitoring and observability, Usability,
   Downtime, Connectivity and Portability
 - [ ] NFRs not covered have justification
@@ -98,8 +137,12 @@ rather than requiring it.
 
 **Common rejection reasons:**
 - Acceptance criteria say "feature works" instead of specifying HOW we know it works
-- Acceptance criteria for seamless/non-disruptive features only verify end-state — a disrupt-then-restore
-  sequence would produce the same passing result
+- Acceptance criteria for retained Feature Overview or in-scope seamless/non-disruptive claims only
+  verify end-state — a disrupt-then-restore sequence would produce the same passing result (use
+  cases outside the Feature Overview that are not Acceptance Criteria may instead be covered by a
+  signed Out of Scope entry (with Rationale and Quality Owner or Product Manager sign-off) or,
+  when an imposed environment/infrastructure constraint prevents QE from testing them, a signed
+  Test Limitation entry; retained Feature Overview claims and Acceptance Criteria cannot be waived)
 - Requirements repeat the feature overview instead of listing actual D/S Jira requirements
 - NFRs section says "N/A" without explaining why each NFR category doesn't apply
 - Scalability NFR dismissed as "no new requirements" when the feature depends on a mechanism with
@@ -108,9 +151,11 @@ rather than requiring it.
 
 ### I.2 — Feature Limitations
 
-- [ ] Each limitation has a sign-off: `*Sign-off:* [Name/Date]`
+- [ ] Each limitation has a sign-off: `*Sign-off:* [Name]`
 - [ ] Limitations are constraints (not scope decisions)
-- [ ] If no limitations: "None — reviewed and confirmed with [Name/Date]"
+- [ ] If no limitations: `"None — reviewed and confirmed that no feature limitations apply for
+  this release."` (or `"None — reviewed and confirmed that no SIG-specific feature limitations
+  apply"` in a child STP) above `*Sign-off:* [Name]`
 - [ ] Open bugs that affect the feature are listed with Jira links
 
 **Common rejection reasons:**
@@ -158,20 +203,20 @@ rather than requiring it.
   feature's prior execution would produce a different outcome than a baseline reaching the same state.
 
 **Out of Scope:**
-- [ ] Each item has Rationale and a Quality Owner or Product Manager Sign-off with name and date
+- [ ] Each item has Rationale and a Quality Owner or Product Manager Sign-off with a name
 - [ ] Items are decisions QE made (not constraints imposed on QE — those are Test Limitations)
 - [ ] Format per template: `- **Item** / *Rationale:* / *Sign-off (Quality Owner or Product Manager):*`
 - [ ] Items are genuinely out of scope — if already tested elsewhere,
   document as existing coverage, not out of scope
 
 **Test Limitations:**
-- [ ] Each limitation has sign-off: `*Sign-off:* [Name/Date]`
+- [ ] Each limitation has sign-off: `*Sign-off:* [Name]`
 - [ ] Items are constraints imposed on QE (not decisions QE made — those are Out of Scope)
 
 **Common rejection reasons:**
 - Testing goals use implementation language ("verify boot sources are provisioned")
   instead of user language ("deploy a VM from each available boot source")
-- Out of Scope items have `[Name/Date]` placeholder instead of actual sign-offs
+- Out of Scope items have `[Name]` placeholder instead of actual sign-offs
 - Regression tests mixed with new functional tests in Testing Goals
 - Missing priority levels on goals
 - Testing goal names only one configuration dimension (e.g., binding type) when others are required
@@ -287,6 +332,11 @@ Reviewers must verify these cross-references between sections:
   refer to their coverage in Test Strategy (II.2)
 - [ ] Every Acceptance Criterion from Section I.1 is covered by a scenario here, or by named existing
   regression coverage in Test Strategy (II.2)
+- [ ] For a parent STP, every Customer Use Case from Section I.1 is covered by a scenario here or by
+  named existing regression coverage in Test Strategy (II.2), unless it is outside the Feature
+  Overview, is not an Acceptance Criterion, and the coverage gap is recorded as a signed Out of Scope entry (with
+  Rationale and Quality Owner or Product Manager sign-off) or a signed Test Limitation entry (when an
+  imposed environment/infrastructure constraint prevents QE from testing it)
 - [ ] Granularity: if one scenario can fail while another passes, they are separate items
 - [ ] Scenario descriptions include observable pass criteria — not just "verify X works correctly."
   Define what "correctly" means (e.g., "metrics are non-zero and consistent with the observed
@@ -316,7 +366,8 @@ Reviewers must verify these cross-references between sections:
 ### IV — Sign-off and Approval
 
 - [ ] Sign-off lists at least one person per function required by the template
-  (Feature Owner, Quality Owner, Product Manager), each with name and GitHub handle
+  (Feature Owner, Quality Owner, Product Manager), each with name and GitHub handle. Two people on one
+  function is allowed
 - [ ] No placeholder text remaining
 
 ---
@@ -402,7 +453,7 @@ SIG the child covers.
 ### DON'T
 - Use implementation terms (internal API field names, internal component names), other than documented
   user-facing objects the user must create or edit
-- Leave template placeholder text ("[Add details]", "[Name/Date]", "[TBD]")
+- Leave template placeholder text ("[Add details]", "[Name]", "[TBD]")
 - Mark all risks as N/A
 - Mix constraint categories (limitations vs. out-of-scope vs. risks)
 - List standard tools in Testing Tools section
@@ -425,6 +476,7 @@ SIG the child covers.
 - Trailing whitespace will be removed by pre-commit hooks
 - Files must end with a newline
 - Inline HTML is allowed for complex formatting
+- A relative link must resolve to a file in this repository
 
 ---
 
