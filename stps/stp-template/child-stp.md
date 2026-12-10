@@ -103,7 +103,11 @@ keep the `*Sign-off:*` line. -->
 - [ ] **Technology Challenges**
   <!-- The SIG-specific technical challenges, and their impact on how this SIG tests the feature.
   Repeat the first bullet per challenge, and repeat the impact bullet per challenge if the impacts
-  differ. -->
+  differ. Check whether this SIG's scope touches guest-facing virtualization paths (virtual
+  networking, storage, CPU/memory/device hotplug, memory ballooning, guest agent, live
+  migration) where Windows can diverge from Linux guests. QEMU ↔ virtio-win boundaries are
+  the evaluation lens; describe the testing impact in user-facing terms
+  (e.g., "Windows guest driver differences"), not internal QEMU/driver code details. -->
   - [SIG-specific testing challenge, or "None — covered by the parent STP"]
   - *Impact on testing approach:* [Impact on this SIG's tests, or "N/A — covered by the parent STP"]
 
@@ -217,7 +221,13 @@ to this SIG at all, uncheck and state "N/A — [reason]". -->
 **Integration & Compatibility**
 
 - [ ] **Compatibility Testing**
-  - *Details:* [SIG-specific, "Covered by parent STP", or "N/A — [reason]"]
+  <!-- Evaluate Windows guest coverage when this SIG's scope touches guest-facing virtualization
+  paths (virtual networking, storage, CPU/memory/device hotplug, memory ballooning, guest
+  agent, live migration): cover it in SIG II.1/III as user-facing scenarios, name an existing
+  Windows regression suite under Regression Testing (II.2), record it in Out of Scope / Feature
+  Limitations / Test Limitations (keeping submitted prose user-facing), or write "Covered by
+  parent STP" / "Covered by [SIG name]" / "N/A — [reason]". -->
+  - *Details:* [SIG-specific, "Covered by parent STP", "Covered by [SIG name]", or "N/A — [reason]"]
 
 - [ ] **Upgrade Testing**
   - *Details:* [SIG-specific, or "Covered by parent STP"]

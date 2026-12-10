@@ -6,9 +6,9 @@
 [config]
 # Feed repo guidance into Qodo's review context (read from the default branch).
 # repo_context_max_lines applies to the COMBINED rendered context of all files,
-# not per-file — 2200 covers AGENTS.md (438) + docs/stp-guide.md (269) + docs/testing-tiers.md (210)
-# + stps/stp-template/stp.md (486) + stps/stp-template/child-stp.md (218) = ~1620 today, with room to grow.
-# The authoritative templates are listed first so an overflow truncates them last.
+# not per-file — verify with wc -l before shrinking repo_context_max_lines
+# (currently ~1990 of 2200). The authoritative templates are listed first so an
+# overflow truncates them last.
 repo_context_files = ["stps/stp-template/stp.md", "stps/stp-template/child-stp.md", "AGENTS.md", "docs/stp-guide.md", "docs/testing-tiers.md"]
 repo_context_max_lines = 2200
 
@@ -39,6 +39,16 @@ Core principles:
   (P0 first), and each P0 functional goal needs a negative/failure-path Testing Goal with a matching
   scenario (or an Out of Scope entry with Quality Owner or Product Manager sign-off); regression goals are covered by Test Strategy.
 - Test scenarios need observable pass criteria, not "verify X works correctly".
+- When a feature (or child STP) touches guest-facing virtualization paths (virtual
+  networking, storage, CPU/memory/device hotplug, memory ballooning, guest agent, live
+  migration), check Windows guest coverage: flag silent omission or bare "tested on
+  Linux" dismissals unless Windows is covered by new user-facing Testing Goals (II.1)
+  and Section III scenarios, a named existing Windows regression suite in Test Strategy
+  (II.2), a user-facing rationale in Compatibility Testing details explaining why the
+  QEMU ↔ virtio-win boundary carries no Windows-specific risk, a signed-off Out of
+  Scope / Feature Limitation / Test Limitation entry, or "Covered by parent STP" /
+  "Covered by [SIG name]" / "N/A — [reason]" in a child STP. QEMU ↔ virtio-win is the
+  evaluation lens; STP prose stays user-facing.
 
 For files under stps/stp-template/ — those are templates, not feature STPs. Skip the
 STP-to-tests cross-reference check for them, but review the template content as documentation:

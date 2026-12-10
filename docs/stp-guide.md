@@ -65,7 +65,8 @@ testing priorities. Testing Goals are specific and measurable so that completion
 Out of Scope and Test Limitations make the gap between what the product can do and what QE verifies visible.
 
 **II.2 Test Strategy.** Decides which testing types apply and the high-level approach for each, including
-dependencies on other components, monitoring, impact on other features and UI. Goals say *what* must be
+dependencies on other components, monitoring, impact on other features, guest OS compatibility (including
+Windows guests when guest-facing paths are affected), and UI. Goals say *what* must be
 verified; the strategy says *how* and with which types of testing.
 
 **II.3 Test Environment and Tools.** States the virtualization-specific needs up front, so the environment can

@@ -212,7 +212,16 @@ dropped. Repeat the two-line entry once per limitation. -->
 - [ ] **Technology Challenges**
   <!-- Identify the potential testing challenges related to the underlying technology, and their
   impact on how the feature will be tested. Repeat the first bullet per challenge, and the impact
-  bullet per challenge if the impacts differ. -->
+  bullet per challenge if the impacts differ.
+
+  When the feature touches guest-facing virtualization paths (virtual networking, storage,
+  CPU/memory/device hotplug, memory ballooning, guest agent, live migration), evaluate Windows
+  guest / QEMU ↔ virtio-win interaction weak spots: Windows relies on out-of-tree virtio-win
+  drivers such as NetKVM, virtio-blk, and virtio-scsi that can diverge from Linux in-tree
+  kernel drivers.
+  QEMU ↔ virtio-win boundaries are the evaluation lens for authors; in submitted STP prose,
+  describe the risk and testing impact in user-facing terms (e.g., "Windows guest driver
+  differences" or observable guest behavior), not internal QEMU/driver code details. -->
   - [Testing challenge]
   - *Impact on testing approach:* [How the challenge changes the test approach]
 
@@ -325,7 +334,8 @@ not Out of Scope; record them under Regression Testing in Test Strategy (II.2).
   - *Rationale:* Feature is agnostic to vNIC emulation towards the guest, so no feature-specific test is planned.
   - *Sign-off (Quality Owner or Product Manager):* [Name]
 - **Special guest OS coverage (e.g., Windows)**
-  - *Rationale:* Feature is expected to work with Windows guests, but validation uses Fedora-based guests this cycle.
+  - *Rationale:* Feature does not change guest-facing networking, storage, or device behavior, so
+    Windows guest risk is accepted as low this cycle while validation runs on Fedora-based guests.
   - *Sign-off (Quality Owner or Product Manager):* [Name]
 
 **Note:** Repeat the three-line entry below once per out-of-scope item. If there are none, replace the
@@ -417,7 +427,25 @@ Example: Strategy says "Performance testing is applicable — we will measure mi
 **Integration & Compatibility**
 
 - [ ] **Compatibility Testing** — Ensures feature works across supported platforms, versions, and configurations
-  <!-- Does the feature maintain backward compatibility with previous API versions and configurations? -->
+  <!-- Does the feature maintain backward compatibility with previous API versions and configurations?
+  Also evaluate Windows guest OS coverage: does the feature touch guest-facing virtualization
+  paths (virtual networking, storage, CPU/memory/device hotplug, memory ballooning, guest agent,
+  live migration) where Windows (virtio-win) can behave differently from Linux guests? QEMU ↔
+  virtio-win is the internal evaluation lens; all submitted STP prose (Compatibility Testing
+  Details, Out of Scope Rationale, Testing Goals, and scenarios) stays user-facing, not
+  internal QEMU/driver jargon. Place each outcome cleanly, without mixing Constraint Categories:
+  - Applies: add user-perspective Testing Goal(s) in II.1 and matching Section III scenario(s)
+    (typically [Tier 3] when setup/runtime cost is high; see docs/testing-tiers.md) — keep STP
+    text user-facing.
+  - Already covered by an existing Windows regression suite: name the suite under Regression
+    Testing in Test Strategy (II.2) — not Out of Scope, and without duplicating it in Section III.
+  - Supported by product but skipped by QE this cycle: record in Out of Scope (II.1) with a
+    user-facing rationale explaining why Windows guest risk is accepted as low this cycle,
+    plus Quality Owner or Product Manager sign-off.
+  - Unsupported by product: record in Feature Limitations (I.2) with sign-off.
+  - Blocked by lab/hardware: record in Test Limitations (II.1) with sign-off.
+  - Guest-OS-agnostic: state why in *Details* — do not silently omit Windows or dismiss it
+    with a bare "tested on Linux". -->
   - *Details:* [ Add details ]
 
 - [ ] **Upgrade Testing** — Validates upgrade paths from previous versions, data migration, and configuration preservation
