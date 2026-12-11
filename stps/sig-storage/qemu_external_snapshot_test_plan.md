@@ -52,7 +52,7 @@ This review records the source requirements and the decisions requiring confirma
 - [x] **Testability**
   - *Note any requirements that are unclear or untestable:*
     - Noam confirmed that acknowledged writes must be preserved on retained disks before temporary storage cleanup when the VM is deleted during capture ([review comment](https://github.com/RedHatQE/openshift-virtualization-tests-design-docs/pull/208#discussion_r4657342008)).
-    - For TS-10, TS-11 and TS-29, confirm whether users on the target CNV build should see a crash-consistent snapshot with a reported mode or a freeze error with guidance to retry in Direct mode. The VEP describes fallback when the guest agent is unavailable. [VEP testing approach](https://github.com/kubevirt/enhancements/blob/main/veps/sig-storage/321-online-vmsnapshot-qemu-external-snapshots/vep.md#functional-testing-approach)
+    - GA validation uses the expected outcomes documented in TS-10, TS-11 and TS-29. TS-10 uses the missing-agent fallback that Noam confirmed for Tech Preview. On Dev Preview builds, the request fails when the guest agent is missing. [Feature Owner clarification](https://github.com/RedHatQE/openshift-virtualization-tests-design-docs/pull/208#discussion_r4888787163)
     - The release owner must confirm the planned GA target before execution.
     - Confirm whether the Dev Preview limitation for persistent TPM and EFI state and files shared through virtiofs still applies in Tech Preview and what coverage is required at GA.
 
@@ -64,7 +64,9 @@ This review records the source requirements and the decisions requiring confirma
     - Guest operations continue during the storage completion interval without a VM restart or connection loss caused by snapshotting.
     - Snapshot deletion and failed requests preserve live guest data and safely release temporary storage when recovery completes.
     - During External snapshot capture, conflicting VM operations are blocked or deferred and become usable once the snapshot is ready and temporary storage is released. An overlapping snapshot of the same VM waits, then completes without data corruption.
-    - Missing guest agent or failed filesystem freeze produces a snapshot reported as crash-consistent. For a successful fallback, check the reported mode against the expected mode for the target build. Storage failures are distinguishable through user-visible error information.
+    - When the guest agent is missing, an External snapshot request falls back to Direct mode and produces a crash-consistent snapshot that reports Direct mode.
+    - When a Linux filesystem freeze or Windows VSS freeze fails, the External snapshot request fails without producing a snapshot. The user sees a freeze error advising a retry in Direct mode.
+    - The error for a Windows VSS freeze failure identifies the failed freeze. A storage capture failure reports a volume snapshot error.
     - Windows VSS writers remain healthy and restored application data is consistent across disks after delayed storage completion.
   - *Note any gaps or missing criteria:*
     - The final GA support matrix, enablement behavior and non-disk state coverage require confirmation; backup-provider integration boundaries require the agreement listed in Out of Scope.
@@ -141,13 +143,13 @@ This GA plan covers online snapshots selected through the API, guest capture lat
 - **[P0]** As a VM owner, verify that an External snapshot of a running Linux VM on a snapshot-capable Filesystem storage class approved for GA reaches Ready and restores capture-time disk data without later writes.
 - **[P0]** As an application owner, verify the frozen interval stays below 100 ms despite storage delays, without snapshot-induced restarts or connection loss.
 - **[P1]** As a VM owner, verify failed capture or restore reports an error without replacing valid live data.
-- **[P1]** As an application owner, verify that a missing guest agent or failed freeze yields a snapshot reported as crash-consistent. Check its reported mode and distinguish storage failures from guest freeze failures.
+- **[P1]** As an application owner, verify that an External snapshot request produces a crash-consistent Direct snapshot when the guest agent is missing. Verify that a failed freeze rejects the request with guidance to retry in Direct mode.
 - **[P1]** As an administrator, verify deletion, capacity exhaustion and interrupted recovery preserve acknowledged writes and release temporary storage only when safe.
 - **[P1]** As an administrator, verify conflicting operations are refused or delayed while capture is active and become usable once the snapshot is ready and its temporary storage is released.
 - **[P1]** As a VM owner, verify stopping or deleting a VM during capture and sustained guest writes preserve acknowledged data through recovery.
 - **[P1]** As a VM owner, verify External mode rejects a snapshot of a stopped VM, captures persistent snapshot-capable hotplugged disks on a running VM, and excludes ephemeral disks.
 - **[P1]** As a cluster administrator, verify that requests are rejected when External mode is unavailable or the snapshot mode is unsupported, and that External snapshots accept valid temporary capacity settings and reject invalid ones.
-- **[P1]** As a Windows application owner, verify VSS multi-disk restore consistency and distinguish VSS failures from storage delay.
+- **[P1]** As a Windows application owner, verify VSS multi-disk restore consistency with delayed storage completion and distinguish a VSS freeze error from a volume snapshot error.
 - **[P1]** As a namespace administrator, verify authorized non-admin VM owners can create, restore and delete External snapshots, and users without the required permission are denied.
 - **[P1]** As a namespace administrator, verify namespace storage quota applies to both default and user-requested temporary storage for External snapshots.
 
@@ -242,7 +244,7 @@ None identified from the supplied lab information; environment readiness must be
 - [ ] Requirements and design documents are **approved and merged**; reconcile the remaining source conflicts with the release owner.
 - [ ] Test environment can be **set up and configured** (see Section II.3 - Test Environment), including recoverable fault injection and timing evidence.
 - [ ] Confirm and verify the supported GA setup for External snapshots and their temporary snapshot storage prerequisites, including any required packages and agreed enablement behavior.
-- [ ] Confirm the fallback behavior and expected reported mode for TS-10, TS-11 and TS-29 with the feature owner before executing those scenarios.
+- [x] Record the Feature Owner’s expectations for missing-agent fallback and failed freezes in TS-10, TS-11 and TS-29. [Feature Owner clarification, 2026-12-11](https://github.com/RedHatQE/openshift-virtualization-tests-design-docs/pull/208#discussion_r4888787163)
 - [ ] Confirm the GA target version, support matrix, non-disk state requirements and supported OCP pairing with the release owner.
 - [ ] Confirm and record the GA-supported snapshot-capable Filesystem storage class and access mode before executing TS-46 and TS-47.
 - [ ] Confirm storage-delay and workload-continuity measurement acceptance with Dev/QE.
@@ -322,9 +324,9 @@ None identified from the supplied lab information; environment readiness must be
     - *Priority:* P1
 
 - **[CNV-97387]** — As a VM owner, I want snapshot results to identify fallback outcomes and storage failures
-  - *Test Scenario:* **TS-10**: [Tier 1] Verify an External request without a guest agent yields a snapshot reported as crash-consistent and check whether it reports Direct or External mode
+  - *Test Scenario:* **TS-10**: [Tier 1] Request an External snapshot without a guest agent and verify that it reaches Ready, is reported as crash-consistent, and reports Direct mode.
     - *Priority:* P1
-  - *Test Scenario:* **TS-11**: [Tier 1] Verify an External request with a failed Linux filesystem freeze yields a snapshot reported as crash-consistent and check whether it reports Direct or External mode
+  - *Test Scenario:* **TS-11**: [Tier 1] Request an External snapshot when the Linux guest filesystem freeze fails. Verify that the request produces no snapshot and reports a freeze error advising a retry in Direct mode.
     - *Priority:* P1
   - *Test Scenario:* **TS-12**: [Tier 1] Trigger a storage error during capture after temporary storage is allocated. Verify that the snapshot reports the storage error and never reports Ready, and that the VM stays running and acknowledged writes stay readable. After recovery, verify that new guest writes succeed and temporary storage is released.
     - *Priority:* P1
@@ -375,7 +377,7 @@ None identified from the supplied lab information; environment readiness must be
 - **[VIRTSTRAT-758]** — As a Windows application owner, I want recoverable application-consistent snapshots
   - *Test Scenario:* **TS-28**: [Tier 3] Verify restored multi-disk VSS application data is consistent despite slow storage completion
     - *Priority:* P1
-  - *Test Scenario:* **TS-29**: [Tier 3] Verify an External request with a failed Windows VSS freeze yields a snapshot reported as crash-consistent and check whether it reports Direct or External mode
+  - *Test Scenario:* **TS-29**: [Tier 3] Request an External snapshot when the Windows VSS freeze fails. Verify that the request produces no snapshot and reports a freeze error advising a retry in Direct mode. The message identifies the failed freeze and is distinguishable from the volume snapshot error reported for a storage capture failure (TS-12).
     - *Priority:* P1
 
 - **[CNV-97387]** — As a VM owner, I want capture to handle VM lifecycle and disk configuration
