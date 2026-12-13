@@ -65,8 +65,14 @@ directly, so the rules never drift from them. It runs as part of pre-commit and 
 (`--base-ref`) it validates new and non-legacy modified STPs in full, checks only added or
 modified entries (and newly deleted required items) of legacy STPs listed in
 `tools/legacy_stps.txt`, and rejects PRs that mix STP changes with template, guide,
-review-configuration, or validator changes (see `tools/check_stp_structure.py`). Run it
-locally before submitting to see the exact lines it flags.
+review-configuration, or validator changes (see `tools/check_stp_structure.py`). Locally,
+`pre-commit run check-stp-structure --all-files` checks the working tree, skipping
+STPs listed in `tools/legacy_stps.txt`; pre-commit manages the checker's dependencies
+automatically. To invoke `python3 tools/check_stp_structure.py` directly — including
+`python3 tools/check_stp_structure.py --base-ref <target-ref>` (e.g., `origin/main`), which
+reproduces PR CI diagnostics (including legacy STP checks) but validates committed `HEAD`,
+not uncommitted working-tree changes — first install its dependencies once with
+`pip install -r tools/requirements-stp-structure.txt`.
 
 - **Legacy STPs.** Existing pre-template STPs listed in `tools/legacy_stps.txt` are checked
   only on added or modified entries (plus any newly deleted required items). Remove a file

@@ -13,6 +13,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from check_stp_structure import (
+    HUNK_HEADER_RE,
     _deletion_affected_head_ranges,
     _map_base_line_to_head,
     fixture_git_env,
@@ -2441,6 +2442,291 @@ class CheckStpStructureTest(unittest.TestCase):
         mixed_errors = validate(root, base_ref=base)
         self.assertEqual(len(mixed_errors), 1, mixed_errors)
         self.assertIn("placeholder", mixed_errors[0].lower())
+
+    def test_mixed_hunk_on_nested_child_bullet_does_not_flag_untouched_sibling(self) -> None:
+        legacy_nfr = VALID_PARENT_STP.replace(
+            "    - Monitoring: Prometheus metric reports active migration bandwidth rate.",
+            "    - Monitoring: [TBD]",
+            1,
+        )
+        root = self.make_repo(
+            {
+                "stps/sig-virt/legacy.md": legacy_nfr,
+                "tools/legacy_stps.txt": "stps/sig-virt/legacy.md\n",
+            }
+        )
+        base = self.init_git(root)
+
+        # Mixed hunk editing a sibling child bullet must not flag the untouched Monitoring [TBD] bullet
+        edited = legacy_nfr.replace(
+            "    - Observability: Migration status reflects applied bandwidth cap.",
+            "    - Observability: Migration status reports applied bandwidth cap.",
+            1,
+        )
+        (root / "stps/sig-virt/legacy.md").write_text(edited, encoding="utf-8")
+        self.git(root, "add", ".")
+        self.git(root, "commit", "-m", "edit sibling NFR child bullet in legacy STP")
+        self.assertEqual(validate(root, base_ref=base), [])
+
+        # Deleting a sibling NFR category still flags the enclosing NFR checklist item, not the untouched [TBD]
+        self.git(root, "reset", "--hard", base)
+        deleted_cat = legacy_nfr.replace(
+            "    - Observability: Migration status reflects applied bandwidth cap.\n",
+            "",
+            1,
+        )
+        (root / "stps/sig-virt/legacy.md").write_text(deleted_cat, encoding="utf-8")
+        self.git(root, "add", ".")
+        self.git(root, "commit", "-m", "delete Observability NFR bullet in legacy STP")
+        del_errors = validate(root, base_ref=base)
+        self.assertEqual(len(del_errors), 1, del_errors)
+        self.assertIn("Observability", del_errors[0])
+
+    def test_parent_item_edit_spares_untouched_first_child_tbd(self) -> None:
+        # Editing a legacy parent list item's opening line (checkbox toggle) must not flag the
+        # untouched first child bullet's [TBD]
+        legacy = VALID_PARENT_STP.replace(
+            "  - *Details:* Not applicable — specialized tuning option rather than baseline cluster health.",
+            "  - *Details:* [TBD]",
+            1,
+        )
+        root = self.make_repo(
+            {
+                "stps/sig-virt/legacy.md": legacy,
+                "tools/legacy_stps.txt": "stps/sig-virt/legacy.md\n",
+            }
+        )
+        base = self.init_git(root)
+
+        toggled = legacy.replace("- [ ] **Self-Validation Testing**", "- [x] **Self-Validation Testing**", 1)
+        (root / "stps/sig-virt/legacy.md").write_text(toggled, encoding="utf-8")
+        self.git(root, "add", ".")
+        self.git(root, "commit", "-m", "toggle self-validation checkbox in legacy STP")
+        self.assertEqual(validate(root, base_ref=base), [])
+
+    def test_child_bullet_edit_spares_untouched_parent_header_tbd(self) -> None:
+        # Editing a nested child bullet in-place must not flag the untouched parent header's [TBD]
+        legacy = VALID_PARENT_STP.replace(
+            "- **Risk:** None — all acceptance criteria are covered by automated Tier 1/2 tests.\n"
+            "  - **Mitigation:** Not applicable — no coverage gap expected.",
+            "- **Risk:** [TBD]\n"
+            "  - **Mitigation:** Not applicable — no coverage gap expected.\n"
+            "  - *Areas with reduced coverage:* None — no reduced coverage expected.\n"
+            "  - *Sign-off:* Carol White (@cwhite)",
+            1,
+        )
+        root = self.make_repo(
+            {
+                "stps/sig-virt/legacy.md": legacy,
+                "tools/legacy_stps.txt": "stps/sig-virt/legacy.md\n",
+            }
+        )
+        base = self.init_git(root)
+
+        edited = legacy.replace(
+            "  - **Mitigation:** Not applicable — no coverage gap expected.",
+            "  - **Mitigation:** Staged coverage validation once automated tests land.",
+            1,
+        )
+        (root / "stps/sig-virt/legacy.md").write_text(edited, encoding="utf-8")
+        self.git(root, "add", ".")
+        self.git(root, "commit", "-m", "edit mitigation child bullet in legacy STP")
+        self.assertEqual(validate(root, base_ref=base), [])
+
+        # Deletion-only analogue: base carries a two-line Mitigation child bullet; deleting only
+        # its second line (deletion-only hunk, h_count == 0) spares the untouched [TBD] on the
+        # parent header line
+        two_line = legacy.replace(
+            "  - **Mitigation:** Not applicable — no coverage gap expected.",
+            "  - **Mitigation:** Not applicable — no coverage gap expected;\n"
+            "    staged coverage validation once automated tests land.",
+            1,
+        )
+        root = self.make_repo(
+            {
+                "stps/sig-virt/legacy.md": two_line,
+                "tools/legacy_stps.txt": "stps/sig-virt/legacy.md\n",
+            }
+        )
+        base = self.init_git(root)
+        deleted = two_line.replace(
+            "    staged coverage validation once automated tests land.\n",
+            "",
+            1,
+        )
+        (root / "stps/sig-virt/legacy.md").write_text(deleted, encoding="utf-8")
+        self.git(root, "add", ".")
+        self.git(root, "commit", "-m", "delete mitigation continuation line in legacy STP")
+        self.assertEqual(validate(root, base_ref=base), [])
+
+    def test_code_span_colon_in_command_prose_not_field_label(self) -> None:
+        # CodeRabbit PRRT_kwDOP-apP87CejQV: a colon inside an inline code span within an emphasized
+        # command phrase is prose, not an embedded field label
+        overview_line = (
+            "This feature lets cluster administrators cap VM live migration bandwidth so migrations "
+            "do not saturate production networks."
+        )
+        for ok_prose in (
+            "Run **the command `oc:`** before testing.",
+            "Run **the command *`oc:`*** before testing.",
+        ):
+            ok_stp = VALID_PARENT_STP.replace(overview_line, ok_prose, 1)
+            self.assertEqual(
+                validate(self.make_repo({"stps/sig-virt/ok.md": ok_stp}), legacy_stps=frozenset()),
+                [],
+                ok_prose,
+            )
+
+        # Genuine field labels — including a bold span whose colon follows inline code — are rejected
+        for bad_prose, expected_label in (
+            ("**Owner:** Alice runs the migration bandwidth cap tests.", "Owner"),
+            ("**Owner**: Alice runs the migration bandwidth cap tests.", "Owner"),
+            ("**The command `oc`:** run this before testing.", "The command oc"),
+        ):
+            bad_stp = VALID_PARENT_STP.replace(overview_line, bad_prose, 1)
+            errors = validate(self.make_repo({"stps/sig-virt/bad.md": bad_stp}), legacy_stps=frozenset())
+            self.assertTrue(
+                any("embedded field label" in e and expected_label in e for e in errors),
+                (bad_prose, errors),
+            )
+
+    def test_bare_na_nfr_entry_does_not_count_toward_coverage(self) -> None:
+        # CodeRabbit PRRT_kwDOP-apP87CejQe: bare N/A under *Non-applicable or uncovered NFRs:* is
+        # not a covered category; an explanation (inline or continuation) makes it count
+        doc_line = "    - Documentation: Verified by docs team release notes review.\n"
+        for bare in ("N/A", "n/a.", "Not applicable"):
+            bare_stp = VALID_PARENT_STP.replace(doc_line, f"    - Documentation: {bare}\n", 1)
+            errors = validate(self.make_repo({"stps/sig-virt/bare.md": bare_stp}), legacy_stps=frozenset())
+            self.assertEqual(len(errors), 1, (bare, errors))
+            self.assertIn("missing NFR category 'Documentation'", errors[0])
+
+        # Soft-wrapped bare N/A — a continuation line inside the same bullet — is still bare
+        soft_wrapped = VALID_PARENT_STP.replace(doc_line, "    - Documentation:\n      N/A\n", 1)
+        errors_soft = validate(
+            self.make_repo({"stps/sig-virt/soft-wrapped.md": soft_wrapped}), legacy_stps=frozenset()
+        )
+        self.assertEqual(len(errors_soft), 1, errors_soft)
+        self.assertIn("missing NFR category 'Documentation'", errors_soft[0])
+
+        inline_ok = VALID_PARENT_STP.replace(
+            doc_line,
+            "    - Documentation: N/A — covered by release-note review.\n",
+            1,
+        )
+        self.assertEqual(
+            validate(self.make_repo({"stps/sig-virt/inline.md": inline_ok}), legacy_stps=frozenset()),
+            [],
+        )
+
+        cont_ok = VALID_PARENT_STP.replace(
+            doc_line,
+            "    - Documentation: N/A\n\n      Covered by release-note review.\n",
+            1,
+        )
+        self.assertEqual(
+            validate(self.make_repo({"stps/sig-virt/cont.md": cont_ok}), legacy_stps=frozenset()),
+            [],
+        )
+
+        # Bare N/A as an indented paragraph after a blank line, or as a grandchild bullet, is still bare
+        for bare_shape in (
+            "    - Documentation:\n\n      N/A\n",
+            "    - Documentation:\n      - N/A\n",
+        ):
+            shaped = VALID_PARENT_STP.replace(doc_line, bare_shape, 1)
+            errors_shape = validate(
+                self.make_repo({"stps/sig-virt/shaped.md": shaped}), legacy_stps=frozenset()
+            )
+            self.assertTrue(
+                any("missing NFR category 'Documentation'" in e for e in errors_shape),
+                (bare_shape, errors_shape),
+            )
+
+    def test_section_iii_scenario_key_bound_by_name_across_template_edits(self) -> None:
+        # CodeRabbit PRRT_kwDOP-apP87CejQs: Test Scenario binds by name, so an extra sub-key inserted
+        # before it keeps the [Tier N] requirement, and a template without Test Scenario fails loudly
+        root = self.make_repo({"stps/sig-virt/bandwidth.md": VALID_PARENT_STP})
+        tmpl = root / "stps/stp-template/stp.md"
+        base_tmpl = tmpl.read_text(encoding="utf-8")
+        scenario_key = "  - *Test Scenario:* [Tier N] [scenario, with an observable pass criterion]\n"
+        self.assertIn(scenario_key, base_tmpl)
+        tmpl.write_text(
+            base_tmpl.replace(scenario_key, "  - *Automation:* [Yes/No]\n" + scenario_key, 1),
+            encoding="utf-8",
+        )
+
+        # Scenario supplies the new Automation sub-key plus a valid [Tier 1] Test Scenario -> passes
+        with_automation = VALID_PARENT_STP.replace(
+            "  - *Test Scenario:",
+            "  - *Automation:* Automated\n  - *Test Scenario:",
+        )
+        (root / "stps/sig-virt/bandwidth.md").write_text(with_automation, encoding="utf-8")
+        self.assertEqual(validate(root, legacy_stps=frozenset()), [])
+
+        # Missing '[Tier N]' on Test Scenario still fails via the name-bound scenario key
+        no_tier = with_automation.replace(
+            "  - *Test Scenario:* [Tier 1] Configure",
+            "  - *Test Scenario:* Configure",
+            1,
+        )
+        (root / "stps/sig-virt/bandwidth.md").write_text(no_tier, encoding="utf-8")
+        errors = validate(root, legacy_stps=frozenset())
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("must start with '[Tier 1]', '[Tier 2]', or '[Tier 3]'", errors[0])
+
+        # Template Section III missing *Test Scenario:* entirely fails schema loading with a template error
+        tmpl.write_text(base_tmpl.replace(scenario_key, "", 1), encoding="utf-8")
+        with self.assertRaises(ValueError) as ctx:
+            load_schemas(root)
+        self.assertIn("Test Scenario", str(ctx.exception))
+        tmpl_errors = validate(root, legacy_stps=frozenset())
+        self.assertEqual(len(tmpl_errors), 1, tmpl_errors)
+        self.assertIn("template error:", tmpl_errors[0])
+        self.assertIn("Test Scenario", tmpl_errors[0])
+
+    def test_mixed_hunk_field_replacement_in_surviving_scenario_is_caught(self) -> None:
+        # CodeRabbit PRRT_kwDOP-apP87CejQ2: replacing Scenario B's *Priority:* line with a new
+        # scenario in one mixed hunk (b_count > 0, h_count > 0) must still flag Scenario B
+        scenario_a_broken = (
+            "- **[CNV-10001]** — As a cluster admin, I want to cap live migration bandwidth, so that production traffic stays unaffected\n"
+            "  - *Test Scenario:* [Tier 1] Configure a 100MiB/s bandwidth cap, live migrate a memory-dirtying VM, and verify migration completes with observed throughput within 10% of the cap\n"
+        )
+        scenario_b_priority = "  - *Priority:* P0\n"
+        scenario_c = (
+            "- **[CNV-10003]** — As a cluster admin, I want the cap policy preserved across node restarts, so that tuning survives reboots\n"
+            "  - *Test Scenario:* [Tier 3] Restart a node with the cap configured and verify the policy is reapplied to in-progress migrations\n"
+            "  - *Priority:* P1\n"
+        )
+        legacy_text = VALID_PARENT_STP.replace("  - *Priority:* P0 [TP]\n", "", 1)
+        root = self.make_repo(
+            {
+                "stps/sig-virt/legacy.md": legacy_text,
+                "tools/legacy_stps.txt": "stps/sig-virt/legacy.md\n",
+            }
+        )
+        base = self.init_git(root)
+
+        # Delete broken Scenario A and replace Scenario B's *Priority:* line with new Scenario C
+        edited = legacy_text.replace(scenario_a_broken, "", 1).replace(scenario_b_priority, scenario_c, 1)
+        (root / "stps/sig-virt/legacy.md").write_text(edited, encoding="utf-8")
+        self.git(root, "add", ".")
+        self.git(root, "commit", "-m", "delete Scenario A and replace Scenario B Priority with Scenario C")
+
+        # The Scenario B *Priority:* -> Scenario C replacement is a single mixed hunk in `git diff -U0`
+        diff = self.git(root, "diff", "-U0", "--inter-hunk-context=0", base, "--", "stps/sig-virt/legacy.md")
+        hunks = [
+            (int(m.group(1)), int(m.group(2) or "1"), int(m.group(3)), int(m.group(4) or "1"))
+            for line in diff.splitlines()
+            if (m := HUNK_HEADER_RE.match(line))
+        ]
+        self.assertEqual(len(hunks), 2, diff)
+        mixed = [(bc, hc) for _, bc, _, hc in hunks if bc > 0 and hc > 0]
+        self.assertEqual(mixed, [(1, 3)], diff)
+
+        # Scenario B lost its only *Priority:* line inside the mixed hunk and must be flagged
+        errors = validate(root, base_ref=base)
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("Priority", errors[0])
 
     def test_fixture_git_isolation_ignores_host_global_config(self) -> None:
         # #14: Bogus diff.orderFile in host GIT_CONFIG_GLOBAL does not break isolated fixture validation
