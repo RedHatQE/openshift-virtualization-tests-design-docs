@@ -38,6 +38,8 @@ Style = Literal["bold", "italic", "plain"]
 PARENT_TEMPLATE_REL = Path("stps/stp-template/stp.md")
 CHILD_TEMPLATE_REL = Path("stps/stp-template/child-stp.md")
 LEGACY_STPS_PATH = "tools/legacy_stps.txt"
+SECTION_III_SCENARIO_KEY = "Test Scenario"
+SECTION_III_PRIORITY_KEY = "Priority"
 
 GOVERNANCE_EXACT_PATHS = frozenset(
     {
@@ -526,7 +528,8 @@ class _EmphasisFrame:
     open_idx: int
     has_link: bool = False
     has_non_code_text: bool = False
-    last_non_ws_char: str = ""
+    has_any_non_ws: bool = False
+    ends_with_prose_colon: bool = False
     child_matched: bool = False
 
 
@@ -577,7 +580,7 @@ def _find_embedded_field_labels(token: Token, *, skip_leading: bool = False) -> 
             frame = stack.pop()
             matched_here = False
             if not frame.has_link and frame.has_non_code_text and not frame.child_matched:
-                ends_colon = frame.last_non_ws_char == ":"
+                ends_colon = frame.ends_with_prose_colon
                 next_colon = (
                     not ends_colon
                     and pos + 1 < len(children)
@@ -602,21 +605,24 @@ def _find_embedded_field_labels(token: Token, *, skip_leading: bool = False) -> 
                     parent.has_link = True
                 if frame.has_non_code_text:
                     parent.has_non_code_text = True
-                if frame.last_non_ws_char:
-                    parent.last_non_ws_char = frame.last_non_ws_char
+                if frame.has_any_non_ws:
+                    parent.has_any_non_ws = True
+                    parent.ends_with_prose_colon = frame.ends_with_prose_colon
                 if matched_here or frame.child_matched:
                     parent.child_matched = True
         elif stack:
             if tok.type in ("text", "html_inline"):
                 stripped = tok.content.strip()
                 if stripped:
+                    stack[-1].has_any_non_ws = True
                     if stripped.strip(":"):
                         stack[-1].has_non_code_text = True
-                    stack[-1].last_non_ws_char = stripped[-1]
+                    stack[-1].ends_with_prose_colon = stripped.endswith(":")
             elif tok.type == "code_inline":
                 stripped = tok.content.strip()
                 if stripped:
-                    stack[-1].last_non_ws_char = stripped[-1]
+                    stack[-1].has_any_non_ws = True
+                    stack[-1].ends_with_prose_colon = False
     return labels
 
 
@@ -1327,11 +1333,12 @@ def parse_template_text(
     if not sec3_items:
         raise ValueError(f"{label}: Section III has no template scenario")
     section_iii_sub_keys = _extract_item_sub_keys(sec3_items[0])
-    priority_keys = [sk for sk in section_iii_sub_keys if sk.name == "Priority"]
-    non_priority_keys = [sk for sk in section_iii_sub_keys if sk.name != "Priority"]
-    if len(priority_keys) != 1 or not non_priority_keys:
+    priority_keys = [sk for sk in section_iii_sub_keys if sk.name == SECTION_III_PRIORITY_KEY]
+    scenario_keys = [sk for sk in section_iii_sub_keys if sk.name == SECTION_III_SCENARIO_KEY]
+    if len(priority_keys) != 1 or len(scenario_keys) != 1:
         raise ValueError(
-            f"{label}:{sec3_items[0].start_line}: Section III scenario must define a scenario sub-key and a 'Priority' sub-key"
+            f"{label}:{sec3_items[0].start_line}: Section III scenario must define "
+            f"'{SECTION_III_SCENARIO_KEY}' and '{SECTION_III_PRIORITY_KEY}' sub-keys"
         )
 
     # Section IV (Sign-off and Approval)
@@ -1693,11 +1700,18 @@ def _extract_nfr_categories_from_item(item: ListItem, known_lower: dict[str, str
     candidates: list[tuple[str, bool]] = []
     parsed = parse_styled_key(item.inline)
     if parsed and parsed[2]:
-        has_extra = any(inline_plain_text(inl).strip() for inl, _, _ in item.continuation_inlines)
+        has_extra = any(
+            (t := inline_plain_text(inl).strip()) and not BARE_NA_RE.match(t)
+            for inl, _, _ in item.continuation_inlines
+        )
         candidates.append((parsed[2], has_extra))
     for child in item.children:
-        has_extra = any(inline_plain_text(inl).strip() for inl, _, _ in child.continuation_inlines) or any(
-            inline_plain_text(gc.inline).strip() for gc in child.children
+        has_extra = any(
+            (t := inline_plain_text(inl).strip()) and not BARE_NA_RE.match(t)
+            for inl, _, _ in child.continuation_inlines
+        ) or any(
+            (t := inline_plain_text(gc.inline).strip()) and not BARE_NA_RE.match(t)
+            for gc in child.children
         )
         candidates.append((inline_plain_text(child.inline).strip(), has_extra))
 
@@ -1706,14 +1720,15 @@ def _extract_nfr_categories_from_item(item: ListItem, known_lower: dict[str, str
         if not cleaned or NONE_START_RE.match(cleaned):
             continue
         lines = cleaned.splitlines()
-        first_line = lines[0].strip()
-        trailing_has_content = any(ln.strip() for ln in lines[1:])
+        first_line = lines[0]
         delim_match = re.search(r"[:—–]|(?<=\s)-(?=\s)", first_line)
         if delim_match is None:
             continue
         prefix = first_line[: delim_match.start()].rstrip()
-        after = first_line[delim_match.end() :].strip()
-        if not prefix or not (after or trailing_has_content or has_extra):
+        after_full = cleaned[delim_match.end() :].strip()
+        if not prefix or not (after_full or has_extra):
+            continue
+        if not has_extra and BARE_NA_RE.match(after_full):
             continue
         whole_norm = prefix.strip().strip("*_").lower()
         if whole_norm in known_lower:
@@ -2867,8 +2882,6 @@ def _validate_section_iii_scenarios(
         if phase_alt
         else re.compile(rf"^(?:{prio_alt})(?:\s+[^\[\s].*)?$")
     )
-    scenario_key_name = next(sk.name for sk in schema.section_iii_sub_keys if sk.name != "Priority")
-    priority_key_name = "Priority"
     for entry in scenarios:
         if not _validate_scenario_top(entry.inline):
             diags.append(
@@ -2910,8 +2923,8 @@ def _validate_section_iii_scenarios(
             span_anchor=(entry.start_line, entry.end_line),
             key_noun="sub-key",
         )
-        if scenario_key_name in sub_matched:
-            sc_item, sc_val = sub_matched[scenario_key_name]
+        if SECTION_III_SCENARIO_KEY in sub_matched:
+            sc_item, sc_val = sub_matched[SECTION_III_SCENARIO_KEY]
             if not tier_re.match(sc_val):
                 diags.append(
                     Diagnostic(
@@ -2919,11 +2932,11 @@ def _validate_section_iii_scenarios(
                         sc_item.start_line,
                         entry.start_line,
                         entry.end_line,
-                        f"{sl.title}: '*{scenario_key_name}:*' must start with '[Tier 1]', '[Tier 2]', or '[Tier 3]' followed by scenario text",
+                        f"{sl.title}: '*{SECTION_III_SCENARIO_KEY}:*' must start with '[Tier 1]', '[Tier 2]', or '[Tier 3]' followed by scenario text",
                     )
                 )
-        if priority_key_name in sub_matched:
-            pr_item, pr_val = sub_matched[priority_key_name]
+        if SECTION_III_PRIORITY_KEY in sub_matched:
+            pr_item, pr_val = sub_matched[SECTION_III_PRIORITY_KEY]
             if not prio_val_re.match(pr_val):
                 diags.append(
                     Diagnostic(
@@ -2931,7 +2944,7 @@ def _validate_section_iii_scenarios(
                         pr_item.start_line,
                         entry.start_line,
                         entry.end_line,
-                        f"{sl.title}: '*{priority_key_name}:*' must start with {'/'.join(prio_tags)}"
+                        f"{sl.title}: '*{SECTION_III_PRIORITY_KEY}:*' must start with {'/'.join(prio_tags)}"
                         + (f" (optional [{'/'.join(schema.maturity_phases)}])" if schema.maturity_phases else ""),
                     )
                 )
@@ -3298,11 +3311,17 @@ def _deletion_affected_head_ranges(
     base_text: str,
     head_text: str,
 ) -> list[tuple[int, int]]:
-    """Map non-blank lines removed in deletion-only hunks to their surviving enclosing blocks in HEAD."""
+    """Map non-blank lines removed in deletion-only or mixed hunks to their surviving enclosing blocks in HEAD.
+
+    Surviving paragraphs emit their full innermost HEAD span; surviving list items emit only
+    their first surviving own HEAD line when no added lines or inner surviving blocks already
+    overlap the item's HEAD span, so untouched sibling child bullets and untouched parent
+    headers are not swept in.
+    """
     base_lines = base_text.splitlines()
     deleted_nonblank: list[int] = []
-    for b_start, b_count, _h_start, h_count in hunks:
-        if h_count != 0 or b_count == 0:
+    for b_start, b_count, _h_start, _h_count in hunks:
+        if b_count == 0:
             continue
         for b_line in range(b_start, b_start + b_count):
             if 1 <= b_line <= len(base_lines) and base_lines[b_line - 1].strip():
@@ -3316,15 +3335,34 @@ def _deletion_affected_head_ranges(
     for kind, s, e in head_spans:
         head_by_kind.setdefault(kind, []).append((s, e))
 
+    base_list_spans = [(s, e) for k, s, e in base_spans if k == "list_item_open"]
+    added_head_ranges = [(h_start, h_start + h_count - 1) for _, _, h_start, h_count in hunks if h_count > 0]
+    covered: list[tuple[int, int]] = list(added_head_ranges)
+
     affected: list[tuple[int, int]] = []
     seen: set[tuple[int, int]] = set()
-    for kind, b_start, b_end in base_spans:
+    ordered_base_spans = sorted(
+        base_spans,
+        key=lambda span: (span[2] - span[1], 0 if span[0] == "paragraph_open" else 1, -span[1]),
+    )
+    for kind, b_start, b_end in ordered_base_spans:
         pos = bisect_left(deleted_nonblank, b_start)
         if pos >= len(deleted_nonblank) or deleted_nonblank[pos] > b_end:
             continue
+        child_list_spans = (
+            [
+                (c_start, c_end)
+                for c_start, c_end in base_list_spans
+                if b_start <= c_start and c_end <= b_end and (c_start, c_end) != (b_start, b_end)
+            ]
+            if kind == "list_item_open"
+            else []
+        )
         surviving_head_line: int | None = None
         for b_line in range(b_start, b_end + 1):
             if 1 <= b_line <= len(base_lines) and not base_lines[b_line - 1].strip():
+                continue
+            if child_list_spans and any(c_start <= b_line <= c_end for c_start, c_end in child_list_spans):
                 continue
             mapped = _map_base_line_to_head(b_line, hunks)
             if mapped is not None:
@@ -3340,9 +3378,16 @@ def _deletion_affected_head_ranges(
         if not enclosing:
             continue
         innermost = min(enclosing, key=lambda span: (span[1] - span[0], -span[0]))
-        if innermost not in seen:
-            seen.add(innermost)
-            affected.append(innermost)
+        if kind == "paragraph_open":
+            target = innermost
+        else:
+            if _overlaps(innermost, covered):
+                continue
+            target = (surviving_head_line, surviving_head_line)
+        if target not in seen:
+            seen.add(target)
+            affected.append(target)
+            covered.append(target)
     return affected
 
 
@@ -3357,9 +3402,9 @@ def _git_changed_line_ranges(
 ) -> tuple[list[tuple[int, int]], list[str]]:
     """Parse `git diff -U0 --inter-hunk-context=0` into inclusive 1-based line ranges in HEAD.
 
-    Non-blank lines removed inside deletion-only hunks (`head_count == 0`) are mapped back to any
-    surviving enclosing list item / paragraph in HEAD, while blank-line deletions and full-entry
-    deletions do not mark adjacent untouched legacy entries as edited.
+    Non-blank lines removed inside deletion-only or mixed hunks (`base_count > 0`) are mapped back
+    to any surviving enclosing list item / paragraph in HEAD, while blank-line deletions and
+    full-entry deletions do not mark adjacent untouched legacy entries as edited.
     """
     src_rel = base_rel_posix or head_rel_posix
     git_base_rel, base_err = _git_rel_path(root, src_rel)
