@@ -69,7 +69,10 @@ SCENARIO_JIRA_KEY_RE = re.compile(r"^[A-Za-z][A-Za-z0-9]+-\d+(?:\s*,\s*[A-Za-z][
 GENERIC_PLACEHOLDER_RE = re.compile(r"^(?:tbd|todo|tba|wip|fixme|placeholder)(?:\b|$)")
 NONE_START_RE = re.compile(r"^none(?:\s*[—–]|\s+-|$)", re.IGNORECASE)
 NO_RISK_RE = re.compile(r"^none(?:\s*[—–]\s*|\s+-\s+)\S", re.IGNORECASE)
-BARE_NA_RE = re.compile(r"^(?:n/?a|n\.a\.|not\s+applicable)[\s.:—–-]*$", re.IGNORECASE)
+BARE_NA_RE = re.compile(
+    r"^(?:n/?a|n\.a\.|not\s+applicable)(?:[\s.,/:;—–-]+(?:n/?a|n\.a\.|not\s+applicable))*[\s.,/:;—–-]*$",
+    re.IGNORECASE,
+)
 PLAIN_KEY_RE = re.compile(r"^([^:\n]+?):\s*(.*)$")
 EM_DASH_SPLIT_RE = re.compile(r"^\s*[—–-]\s+(.+)$")
 OID_RE = re.compile(r"[0-9a-f]{40,64}")
@@ -3313,10 +3316,12 @@ def _deletion_affected_head_ranges(
 ) -> list[tuple[int, int]]:
     """Map non-blank lines removed in deletion-only or mixed hunks to their surviving enclosing blocks in HEAD.
 
-    Surviving paragraphs emit their full innermost HEAD span; surviving list items emit only
-    their first surviving own HEAD line when no added lines or inner surviving blocks already
-    overlap the item's HEAD span, so untouched sibling child bullets and untouched parent
-    headers are not swept in.
+    Surviving paragraphs emit their full innermost HEAD span. Surviving list items emit only
+    their first surviving own HEAD line—suppressed if that own line is already covered when
+    the item has a direct own-body deletion, or if any covered range overlaps the item's HEAD
+    span when all deletions came from nested child bullets—so untouched sibling child bullets
+    and parent headers are spared without letting a child edit hide a parent's own-body
+    deletion.
     """
     base_lines = base_text.splitlines()
     deleted_nonblank: list[int] = []
@@ -3381,7 +3386,16 @@ def _deletion_affected_head_ranges(
         if kind == "paragraph_open":
             target = innermost
         else:
-            if _overlaps(innermost, covered):
+            has_own_deletion = False
+            idx = pos
+            while idx < len(deleted_nonblank) and deleted_nonblank[idx] <= b_end:
+                d_line = deleted_nonblank[idx]
+                if not any(c_start <= d_line <= c_end for c_start, c_end in child_list_spans):
+                    has_own_deletion = True
+                    break
+                idx += 1
+            overlap_target = (surviving_head_line, surviving_head_line) if has_own_deletion else innermost
+            if _overlaps(overlap_target, covered):
                 continue
             target = (surviving_head_line, surviving_head_line)
         if target not in seen:
