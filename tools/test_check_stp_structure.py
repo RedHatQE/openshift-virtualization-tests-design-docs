@@ -2559,6 +2559,52 @@ class CheckStpStructureTest(unittest.TestCase):
         self.git(root, "commit", "-m", "delete mitigation continuation line in legacy STP")
         self.assertEqual(validate(root, base_ref=base), [])
 
+        # CodeRabbit PRRT_kwDOP-apP87DckZB: deleting the Risk item's OWN continuation paragraph
+        # while editing a child bullet in the SAME commit must still surface the parent's [TBD] —
+        # the child edit must not hide the parent own-body deletion
+        with_para = legacy.replace(
+            "- **Risk:** [TBD]\n",
+            "- **Risk:** [TBD]\n"
+            "\n"
+            "  Legacy bandwidth cap risk narrative before the child list.\n"
+            "\n",
+            1,
+        )
+        root = self.make_repo(
+            {
+                "stps/sig-virt/legacy.md": with_para,
+                "tools/legacy_stps.txt": "stps/sig-virt/legacy.md\n",
+            }
+        )
+        base = self.init_git(root)
+        both = with_para.replace(
+            "- **Risk:** [TBD]\n"
+            "\n"
+            "  Legacy bandwidth cap risk narrative before the child list.\n"
+            "\n"
+            "  - **Mitigation:** Not applicable — no coverage gap expected.\n"
+            "  - *Areas with reduced coverage:* None — no reduced coverage expected.\n"
+            "  - *Sign-off:* Carol White (@cwhite)",
+            "- **Risk:** [TBD]\n"
+            "  - **Mitigation:** Not applicable — no coverage gap expected.\n"
+            "  - *Areas with reduced coverage:* None — no reduced coverage expected.\n"
+            "  - *Sign-off:* Debra Blue (@dblue)",
+            1,
+        )
+        (root / "stps/sig-virt/legacy.md").write_text(both, encoding="utf-8")
+        self.git(root, "add", ".")
+        self.git(root, "commit", "-m", "delete risk narrative and edit sign-off child together")
+        errors = validate(root, base_ref=base)
+        risk_line = both.splitlines().index("- **Risk:** [TBD]") + 1
+        self.assertTrue(
+            any(
+                f"stps/sig-virt/legacy.md:{risk_line}:" in e
+                and "unreplaced template placeholder [TBD]" in e
+                for e in errors
+            ),
+            errors,
+        )
+
     def test_code_span_colon_in_command_prose_not_field_label(self) -> None:
         # CodeRabbit PRRT_kwDOP-apP87CejQV: a colon inside an inline code span within an emphasized
         # command phrase is prose, not an embedded field label
@@ -2593,8 +2639,9 @@ class CheckStpStructureTest(unittest.TestCase):
     def test_bare_na_nfr_entry_does_not_count_toward_coverage(self) -> None:
         # CodeRabbit PRRT_kwDOP-apP87CejQe: bare N/A under *Non-applicable or uncovered NFRs:* is
         # not a covered category; an explanation (inline or continuation) makes it count
+        # PRRT_kwDOP-apP87DckY5: repeated bare N/A tokens still read as bare
         doc_line = "    - Documentation: Verified by docs team release notes review.\n"
-        for bare in ("N/A", "n/a.", "Not applicable"):
+        for bare in ("N/A", "n/a.", "Not applicable", "N/A / Not applicable."):
             bare_stp = VALID_PARENT_STP.replace(doc_line, f"    - Documentation: {bare}\n", 1)
             errors = validate(self.make_repo({"stps/sig-virt/bare.md": bare_stp}), legacy_stps=frozenset())
             self.assertEqual(len(errors), 1, (bare, errors))
@@ -2607,6 +2654,14 @@ class CheckStpStructureTest(unittest.TestCase):
         )
         self.assertEqual(len(errors_soft), 1, errors_soft)
         self.assertIn("missing NFR category 'Documentation'", errors_soft[0])
+
+        # PRRT_kwDOP-apP87DckY5: soft-wrapped "N/A\n      N/A" joins to "N/A N/A" — still bare
+        repeated = VALID_PARENT_STP.replace(doc_line, "    - Documentation: N/A\n      N/A\n", 1)
+        errors_repeat = validate(
+            self.make_repo({"stps/sig-virt/repeated.md": repeated}), legacy_stps=frozenset()
+        )
+        self.assertEqual(len(errors_repeat), 1, errors_repeat)
+        self.assertIn("missing NFR category 'Documentation'", errors_repeat[0])
 
         inline_ok = VALID_PARENT_STP.replace(
             doc_line,
