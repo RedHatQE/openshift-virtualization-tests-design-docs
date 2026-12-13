@@ -93,18 +93,15 @@ The following are confirmed product constraints accepted before testing begins.
 
 - **Restored golden-image DataVolumes lose their owner reference**
   - The restored DataVolume remains usable, but it is no longer garbage-collected together with the VirtualMachineTemplate that originally owned it.
+  - *Tracked by:* upstream [kubevirt-velero-plugin#477](https://github.com/kubevirt/kubevirt-velero-plugin/issues/477) / downstream [CNV-103082](https://redhat.atlassian.net/browse/CNV-103082)
   - *Sign-off:* Geetika Kapoor / 2026-12-07
 
 - **Unresolved template parameters are not expanded into concrete dependencies**
   - The template itself is backed up and restored, but automatic dependency discovery cannot follow a reference whose name or namespace remains an unresolved parameter placeholder.
   - *Sign-off:* Geetika Kapoor / 2026-12-07
 
-- **VirtualMachineTemplateRequest is not restored**
-  - Restore intentionally skips the one-shot capture request and restores the VirtualMachineTemplate it already produced.
-  - *Sign-off:* Geetika Kapoor / 2026-12-07
-
 - **Shared DataSource overwrite affects other templates**
-  - When a restore overwrites a shared golden-image DataSource, VirtualMachines created afterward from the pre-existing template that references it use the restored image.
+  - When a restore runs with `existingResourcePolicy: update`, it overwrites a shared golden-image DataSource, and VirtualMachines created afterward from the pre-existing template that references it use the restored image. Under Velero's default policy the existing DataSource is kept (warning only) and is not overwritten.
   - *Sign-off:* Geetika Kapoor / 2026-12-07
 
 #### **3. Technology and Design Review**
@@ -120,6 +117,7 @@ The following are confirmed product constraints accepted before testing begins.
 - [x] **Technology Challenges**
   - *List identified challenges:*
     - Dependency graphs can cross DataVolumes, PersistentVolumeClaims, VolumeSnapshots, DataSources, secrets, config maps, service accounts, and network attachments.
+    - Cluster-scoped instance types and preferences referenced by a captured template live outside the backed-up namespace and are not covered by the plugin's namespaced dependency discovery; the backup must include them explicitly (for example, via Velero's includedClusterScopedResources) so the restore recreates them when they are gone.
     - A golden image may be PVC-only, DataSource-backed, or nested behind another DataSource.
     - Template parameters may be unresolved or may carry fixed default values.
     - Restored owner references and shared DataSources can affect cleanup and overwrite behavior.
@@ -160,7 +158,7 @@ This plan covers OADP/Velero backup and restore of VirtualMachineTemplate resour
 - **[P0]** As a VirtualMachine owner, verify a captured template can be backed up, restored after namespace deletion, and used to create a running VirtualMachine.
 - **[P0]** As a VirtualMachine owner, verify a restored template keeps its instance type, preference, and golden image usable.
 - **[P0]** As a VirtualMachine owner, verify namespace-mapped restore keeps embedded references usable in the target namespace.
-- **[P0]** As a VirtualMachine owner, verify a backup that cannot capture a required dependency reports a clear failure.
+- **[P0]** As a VirtualMachine owner, verify a backup that cannot capture a required dependency completes with a clear warning identifying the dependency, followed by a clear restore failure instead of an unusable template.
 - **[P0]** As a VirtualMachine owner, verify a restore that cannot recover a required dependency reports a clear failure instead of producing an unusable template.
 - **[P0]** As a VirtualMachine owner, verify a restore that cannot preserve the template's instance type or preference reports a clear failure instead of producing an unusable template.
 - **[P0]** As a VirtualMachine owner, verify a namespace-mapped restore reports a clear failure when a required embedded reference cannot be rewritten to the target namespace.
@@ -303,15 +301,14 @@ The following conditions must be met before testing can begin:
 - [ ] A captured VirtualMachineTemplate with instance type, preference, and golden-image dependency is available
 - [ ] The QE automation change for VirtualMachineTemplate backup and restore is merged or available in the test branch
 - [ ] The build under test is identified and contains the KubeVirt dependency-discovery change required by TS-13 and TS-14
-  - *Note:* The dependency-discovery behavior is still under development. The scenarios remain in this plan regardless of merge state — running them on a build without the change is acceptable and produces an expected failure or not-yet-implemented result, tracked by the Dependencies risk in Section II.5.
 
 #### **5. Risks**
 
 **Timeline/Schedule**
 
-- **Risk:** The open dependency-graph and QE automation changes may not merge before the CNV v5.1.0 test cycle.
-  - **Mitigation:** Prioritize the already merged plugin workflow, track the open PRs daily, and keep the automated scenario focused on the primary backup-delete-restore-reuse path.
-  - *Estimated impact on schedule:* 1-2 weeks if the open changes remain unresolved
+- **Risk:** The QE automation change for VirtualMachineTemplate backup and restore (openshift-virtualization-tests#6823) may not merge before the CNV v5.1.0 test cycle.
+  - **Mitigation:** Keep the automated scenario available on the test branch until it merges and keep it focused on the primary backup-delete-restore-reuse path.
+  - *Estimated impact on schedule:* 1-2 weeks if the PR remains unresolved
   - *Sign-off:* Geetika Kapoor / 2026-12-07
 
 **Test Coverage**
@@ -359,10 +356,11 @@ The following conditions must be met before testing can begin:
     - *Details:* Back up a captured template, delete the source namespace, restore, and process the restored template. Pass criteria: the VirtualMachineTemplate exists after restore, the template processes without errors, and the resulting VirtualMachine reaches the Running state.
   - *Test Scenario:* **TS-02**: [Tier 2] Verify restored instance type and preference exist
     - *Priority:* P0
-    - *Details:* Compare the restored template's instance type and preference references with the references in the backed-up template, and verify the referenced instance type and preference exist and are ready after restore. This proves restore preserves both references; CPU and memory values are not compared, since they come from the referenced profiles.
-  - *Test Scenario:* **TS-03**: [Tier 2] Verify backup reports missing dependency clearly
+    - *Details:* Back up the template's namespace with the referenced cluster-scoped instance type and preference included via Velero's includedClusterScopedResources, then delete both cluster-scoped resources together with the source namespace and restore. Compare the restored template's instance type and preference references with the references in the backed-up template, and verify the referenced instance type and preference were recreated by the restore and are ready. CPU and memory values are not compared, since they come from the referenced profiles.
+  - *Test Scenario:* **TS-03**: [Tier 2] Verify backup warns about a missing dependency clearly, followed by a clear restore failure
     - *Priority:* P0
-    - *Details:* Remove a required dependency (for example, the golden-image DataVolume) before running the backup so it cannot be captured. Pass criteria: the backup fails with an error that identifies the missing dependency, rather than completing successfully or failing with a generic error.
+    - *Details:* Remove a required dependency (for example, the golden-image DataVolume) before running the backup so it cannot be captured. The backup is not expected to fail: the plugin only warns about a missing golden image, and Velero skips missing additional items with a warning, so the backup ends in a Completed state with warnings that identify the missing dependency. Then restore from that backup and verify the restore reports a clear failure for the unrecoverable dependency instead of producing an unusable template, per the TS-04 expectation.
+    - *Cross-namespace variation:* Same expected result when the golden image exists but in a namespace that is not part of the backup — the backup completes with a warning about the not-included golden image (Velero skips additional items outside the included namespaces), and the restore fails clearly for the unrecoverable golden image.
   - *Test Scenario:* **TS-04**: [Tier 2] Verify restore reports unrecoverable dependency clearly
     - *Priority:* P0
     - *Details:* Back up a template, remove a required dependency from the backup (or restore into an environment where a required dependency, such as the golden-image DataVolume or the referenced instance type or preference, cannot be recovered), and run the restore. Verify the restore reports a clear failure for the missing dependency instead of completing with an unusable template. Traces to the P0 goals "verify a restore that cannot recover a required dependency reports a clear failure instead of producing an unusable template" and "verify a restore that cannot preserve the template's instance type or preference reports a clear failure instead of producing an unusable template."
@@ -397,7 +395,7 @@ The following conditions must be met before testing can begin:
     - *Details:* Run a namespace-mapped restore in which a required embedded reference inside the template cannot be rewritten to the target namespace (for example, its target does not exist there and is not part of the restore). Verify the restore reports a clear failure identifying the reference that could not be rewritten, instead of completing with a template whose reference points outside the target namespace. Traces to the P0 goal "verify a namespace-mapped restore reports a clear failure when a required embedded reference cannot be rewritten to the target namespace."
   - *Test Scenario:* **TS-13**: [Tier 2] Verify shared DataSource restore preserves both templates
     - *Priority:* P1
-    - *Details:* Restore a backed-up template into a namespace where a second template already references the same golden-image DataSource. Expected behavior: the restore overwrites the shared DataSource with the backed-up content. Verify the DataSource remains usable, references the restored backing storage, the restored template can create a running VirtualMachine, and the second template can still create a running VirtualMachine. Then delete the restored template to trigger its cleanup and verify the shared DataSource is not deleted: it still exists, remains usable, and the second template can still create a running VirtualMachine from it.
+    - *Details:* Restore a backed-up template into a namespace where a second template already references the same golden-image DataSource. The restore is run with `existingResourcePolicy: update`, since Velero's default behavior only warns and keeps the in-cluster version of an existing resource. Expected behavior: the restore overwrites the shared DataSource with the backed-up content. Verify the DataSource remains usable, references the restored backing storage, the restored template can create a running VirtualMachine, and the second template can still create a running VirtualMachine. Then delete the restored template to trigger its cleanup and verify the shared DataSource is not deleted: it still exists, remains usable, and the second template can still create a running VirtualMachine from it.
 
 - **[CNV-96763]** — As a VirtualMachine owner, I want the captured source VM removed before backup so restore proves the template graph is self-contained
   - *Test Scenario:* **TS-14**: [Tier 2] Verify restore works after deleting the captured source VM (before backup) and the source namespace (before restore)
