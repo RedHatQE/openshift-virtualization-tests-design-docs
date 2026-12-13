@@ -62,9 +62,12 @@ over-testing — they are `Stability and runtime cost`.
 - An unchanged upgrade or migration path re-run despite a named existing suite, with no stated new defect class
 - A dependency's own correctness re-tested — storage's or the network stack's bugs are not yours
 
-**Not over-testing.** `docs/testing-tiers.md` assigns upgrade/migration paths, DR, load performance, and
-security/RBAC workflows to Tier 2, out of Tier 1 entirely — never demote those for feature-changed paths. This
-section demotes only a Tier-1-covered single-feature assertion or a defect-class-free re-run.
+**Not over-testing.** `docs/testing-tiers.md` assigns upgrade/migration workflows, DR, load performance, and
+security/RBAC workflows to Tier 2 — never demote those for feature-changed paths when the scenario adds a
+distinct defect class. One exception: single-VM migration tests belong in Tier 1 ("VM migration (single
+migration)" is a Tier 1 functional area in `docs/testing-tiers.md`); multi-feature migration, migration
+under load, and upgrade-migration stay in Tier 2. This section demotes only a Tier-1-covered
+single-feature assertion or a defect-class-free re-run.
 
 ## Stability and runtime cost
 

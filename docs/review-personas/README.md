@@ -16,7 +16,11 @@ would otherwise be reviewed under the copy it just weakened. Read the persona fi
 [`_output-contract.md`](./_output-contract.md) and every repository path in the persona's `reads:` block
 with `git show <base>:<path>`. A PR that edits `AGENTS.md`, the templates, the guides, `.markdownlint.yaml`,
 `CLAUDE.md`, `_output-contract.md`, or anything under `docs/review-personas/` needs a reviewer who is not
-the author.
+the author. The one exception is to the base-branch reading rule (never to the non-author reviewer rule): a **brand-new persona**, which does not exist on the base branch yet:
+when testing one before merge, read only that new persona file from the PR branch under test, keep every
+existing rulebook file (`AGENTS.md`, templates, guides, `_output-contract.md`, existing personas,
+`.markdownlint.yaml`) pinned to the base branch, and record that PR commit in the run header as
+`- Rulebook: <base commit SHA> (new persona: <PR commit SHA>)`.
 
 ## Tell your assistant to use them
 
@@ -29,8 +33,8 @@ persona's `reads:` block. Read all of them from the base branch, not the PR head
 the rulebook it is judged by, so use `git show <base>:<path>`.
 
 Then review <STP path(s)> at commit <PR head commit SHA> against rulebook commit <base commit SHA>
-— exact commit SHAs, never "working tree" or a branch name — and external sources <none | explicit
-external-source identifiers such as "Jira CNV-12345@2026-12-01, VEP-42@abc1234">, using this diff:
+— exact commit SHAs, never "working tree" or a branch name — and external sources:
+<none | immutable source stamps per _output-contract.md>, using this diff:
 <paste `gh pr diff <number>` output>
 
 For a role run (roles/*), also include the current section reports (all 6 for multi-SIG STPs; 5 for
@@ -41,6 +45,14 @@ Start the report with the contract's "## Persona run" header and end it with a "
 Do NOT sign, approve, or fill any sign-off cell — sign-offs and decisions are for the human whose
 name goes in the cell.
 ```
+
+External sources, when present, are pinned with an immutable source stamp — a Jira updated timestamp
+(`Jira CNV-12345@2026-12-01T14:22Z`), a commit SHA (`VEP-42@abc1234`), or a sha256 digest of the
+external-source file bytes passed to the run — never a date-only stamp.
+
+For any multi-SIG feature — parent or child, including moved or deleted children — attach the affected
+parent `./stp.md` and the feature directory's file listing / sibling child STPs, so
+[`sections/multi-sig.md`](./sections/multi-sig.md) can verify `Child STPs` in both directions.
 
 Pick the personas the ownership tables below assign to you; you are not expected to run all nine.
 Missing required inputs make a run partial, and the merged `## Coverage` block
@@ -82,9 +94,9 @@ re-deriving a defect a section persona already filed. A rule never appears in tw
 Two phases: run `sections/` first; run `roles/` only after the author has resolved the section defects,
 because roles cite section findings.
 
-**Level 1 — chat.** Use the prompt above. When reviewing a **child STP** whose parent `stp.md` is not in
-the diff, also attach the unchanged parent `./stp.md` as read-only context. A run with missing required
-inputs is partial — the merge owner records that in `## Coverage`.
+**Level 1 — chat.** Use the prompt above; for a multi-SIG feature, also attach the family context
+described right below the prompt. A run with missing required inputs is partial — the merge owner
+records that in `## Coverage`.
 
 **Level 2 — isolated subagents.** One persona per read-only context, tool-agnostic:
 
@@ -144,7 +156,10 @@ reads:                   # repository paths, plus <angle-bracketed> external sou
 4. Keep ownership disjoint: compare against every other persona; if two would file the same finding,
    the boundary is wrong. A persona that takes over a check edits the persona it came from and this
    file's ownership tables in the same PR.
-5. Test the new persona once against a merged STP before trusting it.
+5. Test the new persona once against a merged STP before trusting it. The new persona does not yet
+   exist on the base branch: read only it from the PR branch under test, keep every existing rulebook
+   file pinned to the base branch (per the base-branch rule above), and record that PR commit in the
+   run header as `- Rulebook: <base commit SHA> (new persona: <PR commit SHA>)`.
 
 ## Related
 

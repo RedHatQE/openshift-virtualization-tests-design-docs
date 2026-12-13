@@ -181,8 +181,8 @@ the report format, the ownership tables — lives only in
   "what if the VM starts during the operation?", "what about error handling?") via at least one of
   three cases: (a) a negative or failure-path Testing Goal with a matching Section III
   scenario; (b) a named existing regression suite in II.2 covering the failure path (child STP:
-  paired with a [P0] regression Testing Goal in II.1 naming the existing SIG test suite and
-  referring to II.2 Regression Testing); or (c) — only
+  paired with a [P0] negative or failure-path regression Testing Goal in II.1 naming the existing
+  SIG test suite that covers the failure path and referring to II.2 Regression Testing); or (c) — only
   when the P0 goal is NOT also an Acceptance Criterion — a signed-off Out of Scope entry (Quality
   Owner or Product Manager). A P0 goal that is also an Acceptance Criterion cannot use Out of Scope
   and must be tested via a Section III scenario or named existing regression coverage in II.2.
@@ -423,10 +423,12 @@ Intentional differences from the parent STP are listed under "Multi-SIG Features
 `docs/stp-guide.md`. Review the child STP against that list instead of re-deriving it here.
 
 Test Environment (II.3) and Entry Criteria (II.4) baselines are owned by the parent: the parent-level
-field-filled and completion-status checks do not apply to a child STP. A child STP must still record its
-SIG-specific environment additions and entry criteria, or the explicit `"None — covered by the parent
-STP"` confirmation, with honest `[x]`/`[ ]` checkboxes — `[x]` only once met, `[ ]` while a SIG-specific
-prerequisite is still pending (per `stps/stp-template/child-stp.md` and the strategy persona). In
+field-filled and completion-status checks do not apply to a child STP. In Test Environment (II.3) a child
+STP records a plain list item — its SIG-specific environment additions, or the explicit `"None — covered
+by the parent STP"` confirmation, with no checkbox. In Entry Criteria (II.4) it records its SIG-specific
+entry criteria, or the same confirmation, with honest `[x]`/`[ ]` checkboxes — `[x]` only once met,
+`[ ]` while a SIG-specific prerequisite is still pending (per `stps/stp-template/child-stp.md` and the
+strategy persona). In
 Metadata, the child's own `SIG` field must name the SIG the child covers.
 
 - [ ] Parent STP lists all child STPs in the feature directory with links
