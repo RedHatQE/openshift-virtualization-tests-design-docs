@@ -16,11 +16,15 @@ would otherwise be reviewed under the copy it just weakened. Read the persona fi
 [`_output-contract.md`](./_output-contract.md) and every repository path in the persona's `reads:` block
 with `git show <base>:<path>`. A PR that edits `AGENTS.md`, the templates, the guides, `.markdownlint.yaml`,
 `CLAUDE.md`, `_output-contract.md`, or anything under `docs/review-personas/` needs a reviewer who is not
-the author. The one exception is to the base-branch reading rule (never to the non-author reviewer rule): a **brand-new persona**, which does not exist on the base branch yet:
-when testing one before merge, read only that new persona file from the PR branch under test, keep every
-existing rulebook file (`AGENTS.md`, templates, guides, `_output-contract.md`, existing personas,
-`.markdownlint.yaml`) pinned to the base branch, and record that PR commit in the run header as
-`- Rulebook: <base commit SHA> (new persona: <PR commit SHA>)`.
+the author. The one exception is to the base-branch reading rule (never to the non-author reviewer rule): a
+**brand-new rulebook file with no base-branch counterpart**, whether a new persona or a new shared
+rulebook file such as `_output-contract.md` or this README — a file that renames, moves, replaces,
+or supersedes an existing base-branch rulebook file is still held to the base-branch copy it
+supersedes. When testing before merge, read ONLY those brand-new
+file(s) from the PR branch under test, keep every existing rulebook file (`AGENTS.md`, templates, guides,
+existing personas, `.markdownlint.yaml`, and this README and `_output-contract.md` once merged) pinned
+to the base branch, and record that PR commit in the run header as
+`- Rulebook: <base commit SHA> (new rulebook files: <PR commit SHA>)`.
 
 ## Tell your assistant to use them
 
@@ -159,7 +163,7 @@ reads:                   # repository paths, plus <angle-bracketed> external sou
 5. Test the new persona once against a merged STP before trusting it. The new persona does not yet
    exist on the base branch: read only it from the PR branch under test, keep every existing rulebook
    file pinned to the base branch (per the base-branch rule above), and record that PR commit in the
-   run header as `- Rulebook: <base commit SHA> (new persona: <PR commit SHA>)`.
+   run header as `- Rulebook: <base commit SHA> (new rulebook files: <PR commit SHA>)`.
 
 ## Related
 

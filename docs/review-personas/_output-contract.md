@@ -21,9 +21,12 @@ Each report starts with exactly this block — no extra lines inside it:
   include the deleted or moved child's still-live parent STP; exclude `stps/stp-template/`,
   deleted STPs, and `<!-- STP-MOVED-TO: ... -->` stubs.
 - `Reviewed at` / `Rulebook` — exact commit SHAs, never `"the working tree"`, a branch name like `main`, or an abbreviation; supply both at invocation.
-  For a pre-merge test of a brand-new persona, the header stays these exact 6 lines with no extra lines:
+  For a pre-merge test of a brand-new persona or other brand-new rulebook file(s) with no base-branch
+  counterpart — a file that renames, moves, replaces, or supersedes an existing rulebook file remains
+  held to the base-branch copy it supersedes — the header stays these exact 6 lines with no extra lines:
   `- STP:` names the merged test STP path, `- Reviewed at:` that merged STP's commit SHA,
-  and `- Rulebook:` reads `<base commit SHA> (new persona: <PR commit SHA>)`.
+  and `- Rulebook:` reads `<base commit SHA> (new rulebook files: <PR commit SHA>)` — every rulebook
+  file already on the base branch remains pinned to `<base commit SHA>`.
 - `Sources:` — `none`, or explicit external-source identifiers pinned to an immutable source revision —
   a Jira issue updated timestamp (`Jira CNV-12345@2026-12-01T14:22Z`), a commit SHA (`VEP-42@abc1234`),
   or a sha256 digest of the external-source file bytes passed to the run (e.g., sha256:<hex>) — never a date-only stamp: a source edited twice in one day
