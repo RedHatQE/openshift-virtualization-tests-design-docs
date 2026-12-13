@@ -43,7 +43,8 @@ observe, in a form that can be proven false.
 
 - Parent: fewer than 2 or more than 8 sentences. Child: does not state what the SIG covers within the feature and why it needs separate test planning (1+ sentences is valid)
 - Describes an internal mechanism instead of a user capability as a whole (a single leaked term is [`language-hygiene`](./language-hygiene.md)'s)
-- Never says why a customer wants it
+- Never says why a customer wants it — parent STPs only; a child instead states its SIG scope and why
+  it needs separate test planning (per `child-stp.md`), without repeating the parent's customer rationale
 - Multi-phase (DP/TP) feature whose scope does not say how the test scope relates to those phases — the optional `[TP]` tag itself is never required
 - A value claim ("isolated", "secure", "seamless", "non-disruptive", "safe multi-tenant") — see the value-claim rule under `I.1` below
 

@@ -73,7 +73,7 @@ must have matching Testing Goals in `II.1` and Section `III` scenarios):
 
 - Entry criteria status contradicting Dependencies or Test Limitations
 - Testability claiming existing suites suffice while Automation says new automation is required
-- A security or monitoring claim in `II.2`, or any `II.2` "must be verified" claim, with no Testing Goal (`II.1`) plus `III` scenario behind it, and no named existing regression suite in `II.2` — report the gap even when one of the two links exists. The `I.1` NFR position itself is [`requirements`](./requirements.md)'s; the trace from the `II.2` claim to goal to scenario is yours
+- A security or monitoring claim in `II.2`, or any `II.2` "must be verified" claim, with no Testing Goal (`II.1`) plus `III` scenario behind it — report the gap even when one of the two links exists; both are required, and a named existing regression suite in `II.2` is not a substitute. The `I.1` NFR position itself is [`requirements`](./requirements.md)'s; the trace from the `II.2` claim to goal to scenario is yours
 
 ## Do NOT report
 

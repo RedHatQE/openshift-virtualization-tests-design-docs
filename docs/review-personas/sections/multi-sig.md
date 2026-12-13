@@ -34,7 +34,7 @@ in a feature directory (`stps/<sig>/<feature>/`). Skip only for single-SIG STPs
 
 ## Parent
 
-- `Child STPs` not matching the feature directory on disk — a child listed but absent, or present but unlisted: check both directions
+- `Child STPs` not matching the live child STPs on disk — check both directions (listed in the parent but absent on disk, or present on disk as a live child STP but unlisted); exclude `<!-- STP-MOVED-TO: ... -->` redirect stubs from the live-child set on disk. If the parent still links to a redirect stub whose target is a live child STP, report updating the link to the canonical path at MEDIUM rather than CRITICAL
 - A parent repeating a child's content instead of defining the shared scope and the linkage
 - A participating SIG with unconfirmed scope — demand a confirming comment, a child STP authored by that SIG, or a named reviewer/participant. An `OWNERS` file is optional per `AGENTS.md`: never require one, but flag a feature where a participating SIG appears nowhere
 
@@ -67,4 +67,4 @@ Report per [`_output-contract.md`](../_output-contract.md). Severities:
 
 - CRITICAL: a missing parent↔child link in either direction (`Child STPs` vs disk, child without `./stp.md`) — a review nobody can complete; a child STP contradicting the parent's acceptance criteria
 - HIGH: wrong directory shape (a multi-SIG STP placed flat, or a single-SIG STP in a feature directory); a child on the parent template; a child duplicating parent content; a child deviating outside the intentional differences in `docs/stp-guide.md` or exceeding its SIG scope; an unconfirmed participating SIG; unstated per-SIG regression ownership; a cross-SIG scenario with no named owner
-- MEDIUM: a parent repeating child-specific detail that belongs to the child
+- MEDIUM: a parent repeating child-specific detail that belongs to the child; a parent `Child STPs` link still pointing to a moved-STP redirect stub whose target is live — this replaces the CRITICAL unlisted-child finding for that child; a stub link whose target is dead or missing stays CRITICAL
