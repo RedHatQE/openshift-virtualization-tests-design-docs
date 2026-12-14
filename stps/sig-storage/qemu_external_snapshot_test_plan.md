@@ -257,7 +257,7 @@ None identified from the supplied lab information; environment readiness must be
 - **Risk:** Remaining recovery hardening may arrive too late for GA validation.
   - **Mitigation:** Start core lifecycle coverage now as the epic permits; require a recovery-ready build before disruptive tests, and reassess release scope at code freeze.
   - *Estimated impact on schedule:* Recovery testing could move to the next release candidate if hardening misses the agreed build.
-  - *Sign-off:* Adam Cinko / 2026-12-14
+  - *Sign-off:* Noam Assouline / 2026-12-14
 
 **Test Coverage**
 
