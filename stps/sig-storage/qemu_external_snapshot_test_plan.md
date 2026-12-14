@@ -157,11 +157,11 @@ This GA plan covers online snapshots selected through the API, guest capture lat
 
 - **Third-party backup-provider workflows**
   - *Rationale:* VEP 321 excludes provider integration. This plan checks documentation guidance but does not certify external backup products.
-  - *PM/Lead Agreement:* [Name/Date]
+  - *Sign-off (Quality Owner or Product Manager):* Adam Cinko (Quality Owner) / 2026-12-14
 
 - **Cloud matrix, fleet-scale concurrency and long-running soak**
   - *Rationale:* This plan focuses on representative single-VM and multi-disk workloads, including capacity boundaries. No new cloud-specific behavior or fleet throughput target is defined; broader execution needs a separately agreed release scope.
-  - *PM/Lead Agreement:* [Name/Date]
+  - *Sign-off (Quality Owner or Product Manager):* Adam Cinko (Quality Owner) / 2026-12-14
 
 **Test Limitations**
 
