@@ -257,21 +257,21 @@ None identified from the supplied lab information; environment readiness must be
 - **Risk:** Remaining recovery hardening may arrive too late for GA validation.
   - **Mitigation:** Start core lifecycle coverage now as the epic permits; require a recovery-ready build before disruptive tests, and reassess release scope at code freeze.
   - *Estimated impact on schedule:* Recovery testing could move to the next release candidate if hardening misses the agreed build.
-  - *Sign-off:* [Name/Date]
+  - *Sign-off:* Adam Cinko / 2026-12-14
 
 **Test Coverage**
 
 - **Risk:** Late confirmation of the GA support matrix or non-disk state requirements may leave some snapshot cases unverified at release sign-off.
   - **Mitigation:** Run the confirmed OCS Block cases while the feature owner verifies the outstanding requirements. Schedule any additional confirmed cases before GA sign-off and record any still-blocked coverage for the release owner.
   - *Areas with reduced coverage:* Filesystem capture and restore (TS-46 and TS-47) pending the approved storage class and access mode. Potential coverage for persistent TPM and EFI state and files shared through virtiofs pending confirmation of GA behavior.
-  - *Sign-off:* [Name/Date]
+  - *Sign-off:* Adam Cinko / 2026-12-14
 
 **Test Environment**
 
 - **Risk:** Fault injection may not reproducibly separate filesystem freeze from storage completion delay.
   - **Mitigation:** Calibrate delay injection and timestamp resolution against a baseline before using results to assess the 100-ms target.
   - *Missing resources or infrastructure:* No resource is confirmed missing; measurement fidelity and reproducibility remain unproven.
-  - *Sign-off:* [Name/Date]
+  - *Sign-off:* Adam Cinko / 2026-12-14
 
 **Untestable Aspects**
 
@@ -282,14 +282,14 @@ None identified from the supplied lab information; environment readiness must be
 - **Risk:** Windows application-consistency expertise may not be available during the GA validation cycle.
   - **Mitigation:** Reserve a Windows/VSS reviewer and dedicated execution slot before scheduling Tier 3 validation.
   - *Current capacity gaps:* Staffing and Windows execution slot are unconfirmed.
-  - *Sign-off:* [Name/Date]
+  - *Sign-off:* Adam Cinko / 2026-12-14
 
 **Dependencies**
 
 - **Risk:** GA console delivery and its UI QE coverage may not be ready in time for release validation.
   - **Mitigation:** Track CNV-101389 and CNV-101390; confirm delivery and UI QE execution before GA sign-off.
   - *Dependent teams or components:* Console delivery and UI QE.
-  - *Sign-off:* [Name/Date]
+  - *Sign-off:* Adam Cinko / 2026-12-14
 
 ---
 
