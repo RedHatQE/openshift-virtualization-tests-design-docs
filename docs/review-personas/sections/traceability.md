@@ -24,7 +24,7 @@ has a requirement, tier and priority, and each scenario can fail on its own.
 ## Before you judge
 
 - Child STP: the parent STP (`./stp.md` in the same feature directory) is a required input whenever the child relies on a criterion in the parent's `I.1` — you must verify coverage of the child's claimed scope. If the unchanged parent is unavailable, mark the parent-delegated coverage check **partial / unverified** in `## Cleared` (naming the missing input) — never silently clear or falsely fail it
-- You only check that coverage exists; whether an Out of Scope or Test Limitation waiver offered for a use case gap is properly signed is [`constraints`](./constraints.md)'s
+- You only check that an Out of Scope or Test Limitation waiver offered for a gap is present and eligible to waive it (never eligible for retained Feature Overview claims or Acceptance Criteria, including an AC-flagged P0 goal) — wherever these rules require a "signed-off" waiver, checking whether its `*Sign-off:*` cell is blank or a placeholder (a CRITICAL finding) belongs to [`constraints`](./constraints.md), never to you
 
 ## Testing Goals (II.1)
 
@@ -71,7 +71,7 @@ Security/Monitoring and "must be verified" claims is [`strategy`](./strategy.md)
 - Whether a scenario can actually fail, or is worth its runtime — [`quality-owner`](../roles/quality-owner.md)
 - Tracing `II.2` Test Strategy Security/Monitoring and "must be verified" claims — [`strategy`](./strategy.md)
 - Requirement, acceptance-criterion, value-claim or NFR content — [`requirements`](./requirements.md)
-- Whether an Out of Scope or Test Limitation waiver is properly signed — [`constraints`](./constraints.md)
+- Whether a waiver's `*Sign-off:*` cell is blank or a placeholder (a CRITICAL finding) — [`constraints`](./constraints.md)
 - Wording, formatting — [`language-hygiene`](./language-hygiene.md)
 - Whether the scenario's expectation matches the design — [`feature-owner`](../roles/feature-owner.md)
 - Family shape, directory structure, parent↔child links — [`multi-sig`](./multi-sig.md)

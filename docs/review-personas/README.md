@@ -37,7 +37,9 @@ persona's `reads:` block. Read all of them from the base branch, not the PR head
 the rulebook it is judged by, so use `git show <base>:<path>` (or, for pre-merge testing of brand-new rulebook file(s) with no base-branch counterpart
 against a merged STP, read only those brand-new file(s) from the rulebook PR's commit SHA
 (`<PR commit SHA>`), keep every existing rulebook file pinned to `<base commit SHA>`, and
-record `- Rulebook: <base commit SHA> (new rulebook files: <PR commit SHA>)`).
+record `- Rulebook: <base commit SHA> (new rulebook files: <PR commit SHA>)`; supply the merged
+test STP's path, its commit SHA (for `- Reviewed at:`), and its file content/diff separately —
+the rulebook PR's `<PR commit SHA>` supplies only the brand-new rulebook file(s)).
 
 Then review <STP path(s)> at commit <PR head commit SHA> against rulebook commit <base commit SHA>
 — exact commit SHAs, never "working tree" or a branch name — and external sources:
@@ -46,7 +48,11 @@ Then review <STP path(s)> at commit <PR head commit SHA> against rulebook commit
 
 For a role run (roles/*), also include the current section reports (all 6 for multi-SIG STPs; 5 for
 single-SIG STPs where sections/multi-sig is skipped) for the same STP path(s),
-head SHA, rulebook SHA and sources stamp.
+head SHA, rulebook SHA and matching external-source stamps (or `none` for personas that
+take no external sources). If the PR head commit SHA has changed since the section reports
+were run, re-run all applicable section personas (5 for single-SIG, 6 for multi-SIG) on the new
+PR head commit SHA first, so every section report's `- Reviewed at:` matches the current
+PR head SHA.
 
 Start the report with the contract's "## Persona run" header and end it with a "## Cleared" block.
 Do NOT sign, approve, or fill any sign-off cell — sign-offs and decisions are for the human whose
@@ -116,11 +122,17 @@ records that in `## Coverage`.
    `- Rulebook: <base commit SHA> (new rulebook files: <PR commit SHA>)`.
 2. Stage the PR diff and the changed STPs — plus the full `stps/<sig>/<feature>/` directory for
    multi-SIG features — and any external sources (`Feature Tracking` Jira, VEP/design doc) read-only,
-   outside the repository.
+   outside the repository. For a pre-merge run against a merged STP (step 1's brand-new-rulebook
+   case), stage that merged test STP's path, its commit SHA (for `- Reviewed at:`), and its file
+   content/diff separately from the rulebook PR's `<PR commit SHA>`, which supplies only the
+   brand-new rulebook file(s).
 3. Run `sections/` first, one persona per context, and save each report to gitignored
    `review-out/<name>.md`.
-4. After the author resolves the section defects, run `roles/` the same way, passing the current
-   section reports (5 for single-SIG, 6 for multi-SIG) plus each role's required external sources.
+4. After the author commits fixes for the section defects (or whenever the PR head commit SHA
+   changes), re-run all applicable section personas (5 for single-SIG, 6 for multi-SIG) on the new
+   PR head commit SHA; once the re-run reports no open section defects, run `roles/` the same
+   way, passing those current section reports — each matching the current PR head SHA in
+   `- Reviewed at:` — plus each role's required external sources.
 5. Validate each report before merging: a matching `## Persona run` header and a populated
    `## Cleared` block.
 
@@ -139,6 +151,8 @@ deliberately absent from `.coderabbit.yaml` and `.pr_agent.toml`, which apply `A
    signer must answer. Never pre-filled, never a claim that something was verified.
 5. A `DECISION` is resolved when the named stakeholder answers and the STP records the answer — not
    when prose changes.
+6. Verify external-source stamps and record the cycle's union in `## Coverage` per
+   [`_output-contract.md`](./_output-contract.md#run-header).
 
 Report format, evidence, channels and budget: [`_output-contract.md`](./_output-contract.md).
 
