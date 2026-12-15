@@ -7,6 +7,7 @@ import argparse
 import re
 import subprocess
 import sys
+from bisect import bisect_right
 from collections import Counter
 from pathlib import Path
 
@@ -19,6 +20,9 @@ from check_stp_moves import MARKER, git_env, without_fenced_blocks, without_html
 PARENT_TEMPLATE = Path("stps/stp-template/stp.md")
 CHILD_TEMPLATE = Path("stps/stp-template/child-stp.md")
 ATX_HEADING = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+(.*?))?[ \t]*(?:[ \t]+#+)?[ \t]*$")
+FENCE_OPEN = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+FENCE_CLOSE = re.compile(r"^ {0,3}(`{3,}|~{3,})[ \t]*$")
+BACKTICK_RUN = re.compile(r"`+")
 DEFAULT_BASE_REFS = ("upstream/main", "origin/main", "main")
 Heading = tuple[int, str]
 
@@ -43,59 +47,74 @@ def is_moved_stub(text: str) -> bool:
     return bool(MARKER.search(without_html_tags(without_inline_code(without_fenced_blocks(text)))))
 
 
-def strip_html_comments(text: str) -> str:
-    out: list[str] = []
-    i, n = 0, len(text)
-    comment = text.find("<!--", 0)
-    lf = crlf = 0
-    while comment != -1:
-        tick = text.find("`", i, comment)
-        if tick != -1:
-            j = tick
-            while j < n and text[j] == "`":
-                j += 1
-            delim = text[tick:j]
-            if lf != -1 and lf < j:
-                lf = text.find("\n\n", j)
-            if crlf != -1 and crlf < j:
-                crlf = text.find("\r\n\r\n", j)
-            limit = n if lf == -1 else lf
-            if crlf != -1 and crlf < limit:
-                limit = crlf
-            end = text.find(delim, j, limit)
-            while end != -1 and ((end > 0 and text[end - 1] == "`") or (end + len(delim) < n and text[end + len(delim)] == "`")):
-                end = text.find(delim, end + 1, limit)
-            if end != -1 and end > comment and text.find("\n", j, comment) != -1:
-                end = -1
-            nxt = end + len(delim) if end != -1 else j
-            out.append(text[i:nxt])
-            i = nxt
-            if i > comment:
-                comment = text.find("<!--", i)
+def strip_non_heading_blocks(text: str) -> str:
+    out_lines: list[str] = []
+    fence: tuple[str, int] | None = None
+    in_comment = False
+    for line in text.splitlines():
+        # CommonMark fences: closing uses same char with length >= opening; backtick info strings cannot contain '`'.
+        if fence is not None:
+            if (close := FENCE_CLOSE.match(line)) and close.group(1)[0] == fence[0] and len(close.group(1)) >= fence[1]:
+                fence = None
             continue
-        out.append(text[i:comment])
-        end = text.find("-->", comment + 4)
-        if end == -1:
-            out.append(text[comment:])
-            return "".join(out)
-        i = end + 3
-        comment = text.find("<!--", i)
-    out.append(text[i:])
-    return "".join(out)
+        if not in_comment and (opening := FENCE_OPEN.match(line)):
+            marker = opening.group(1)
+            if marker[0] != "`" or "`" not in opening.group(2):
+                fence = (marker[0], len(marker))
+                continue
+        pieces: list[str] = []
+        i, n = 0, len(line)
+        if in_comment:
+            end = line.find("-->", i)
+            if end == -1:
+                continue
+            in_comment = False
+            i = end + 3
+        comment = line.find("<!--", i)
+        # shortcut: inline-code shielding is single-line (multi-line code spans with <!-- are not masked), track spans across lines if needed
+        runs_by_len: dict[int, list[int]] | None = None
+        while comment != -1:
+            tick = line.find("`", i, comment)
+            if tick != -1:
+                if runs_by_len is None:
+                    runs_by_len = {}
+                    for m in BACKTICK_RUN.finditer(line):
+                        runs_by_len.setdefault(m.end() - m.start(), []).append(m.start())
+                j = tick
+                while j < n and line[j] == "`":
+                    j += 1
+                run_len = j - tick
+                positions = runs_by_len.get(run_len, ())
+                pos = bisect_right(positions, tick)
+                nxt = positions[pos] + run_len if pos < len(positions) else j
+                pieces.append(line[i:nxt])
+                i = nxt
+                if i > comment:
+                    comment = line.find("<!--", i)
+                continue
+            pieces.append(line[i:comment])
+            end = line.find("-->", comment + 4)
+            if end == -1:
+                in_comment = True
+                break
+            i = end + 3
+            comment = line.find("<!--", i)
+        if not in_comment:
+            pieces.append(line[i:])
+        out_lines.append("".join(pieces))
+    return "\n".join(out_lines)
 
 
 def extract_headings(text: str) -> list[Heading]:
     headings: list[Heading] = []
-    for line in strip_html_comments(without_fenced_blocks(text)).splitlines():
+    for line in strip_non_heading_blocks(text).splitlines():
         if not (match := ATX_HEADING.match(line)):
             continue
         level = len(match.group(1))
-        if level == 2:
-            headings.append((2, "<Feature Title>"))
-        else:
-            raw = (match.group(2) or "").strip()
-            raw = "" if re.fullmatch(r"#+", raw) else raw
-            headings.append((level, " ".join(raw.strip("*_").strip().split())))
+        raw = (match.group(2) or "").strip()
+        raw = "" if re.fullmatch(r"#+", raw) else raw
+        title = " ".join(raw.strip("*_").strip().split())
+        headings.append((2, "<Feature Title>") if level == 2 and title else (level, title))
     return headings
 
 
@@ -123,7 +142,11 @@ def resolve_base_ref(root: Path, base_ref: str | None) -> tuple[str | None, str 
     for candidate in DEFAULT_BASE_REFS:
         if oid := _git_oid(root, "merge-base", "HEAD", candidate):
             return oid, None
-    return _git_oid(root, "rev-parse", "--verify", "HEAD^{commit}"), None
+    # Refuse silent HEAD fallback when commits exist (avoids diffing committed STPs against themselves); unborn repos treat all STPs as new.
+    head = _run_git(root, "rev-parse", "--verify", "HEAD^{commit}")
+    if head and head.returncode == 0:
+        return None, f"cannot resolve a default base ref (tried {', '.join(DEFAULT_BASE_REFS)}); pass --base-ref <ref>"
+    return None, None
 
 
 def read_base_file(root: Path, base_oid: str, rel_posix: str) -> str | None:
@@ -159,7 +182,18 @@ def validate_stp(rel_posix: str, text: str, template_headings: list[Heading], ba
 
 def collect_targets(root: Path, paths: list[Path] | None) -> list[Path]:
     root = root.resolve()
-    raw_paths = paths if paths else ((root / "stps").rglob("*.md") if (root / "stps").is_dir() else ())
+    if paths:
+        raw_paths = paths
+    elif (
+        (toplevel := _run_git(root, "rev-parse", "--show-toplevel")) is not None
+        and toplevel.returncode == 0
+        and (top_dir := toplevel.stdout.strip())
+        and Path(top_dir).resolve() == root
+    ):
+        tracked = _run_git(root, "ls-files", "-z", "--", "stps")
+        raw_paths = [Path(p) for p in tracked.stdout.split("\0") if p] if tracked and tracked.returncode == 0 else []
+    else:
+        raw_paths = list((root / "stps").rglob("*.md")) if (root / "stps").is_dir() else []
     targets: set[Path] = set()
     for raw in raw_paths:
         candidate = (raw if raw.is_absolute() else root / raw).resolve()
