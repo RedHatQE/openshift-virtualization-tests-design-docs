@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -20,9 +21,11 @@ from check_stp_moves import MARKER, git_env, without_fenced_blocks, without_html
 PARENT_TEMPLATE = Path("stps/stp-template/stp.md")
 CHILD_TEMPLATE = Path("stps/stp-template/child-stp.md")
 ATX_HEADING = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+(.*?))?[ \t]*(?:[ \t]+#+)?[ \t]*$")
+BLOCK_COMMENT_OPEN = re.compile(r"^ {0,3}<!--")
 FENCE_OPEN = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 FENCE_CLOSE = re.compile(r"^ {0,3}(`{3,}|~{3,})[ \t]*$")
 BACKTICK_RUN = re.compile(r"`+")
+BASE_REF_ENV = "STP_STRUCTURE_BASE_REF"
 DEFAULT_BASE_REFS = ("upstream/main", "origin/main", "main")
 Heading = tuple[int, str]
 
@@ -57,19 +60,21 @@ def strip_non_heading_blocks(text: str) -> str:
             if (close := FENCE_CLOSE.match(line)) and close.group(1)[0] == fence[0] and len(close.group(1)) >= fence[1]:
                 fence = None
             continue
-        if not in_comment and (opening := FENCE_OPEN.match(line)):
+        if in_comment:
+            if "-->" in line:
+                in_comment = False
+            continue
+        if opening := FENCE_OPEN.match(line):
             marker = opening.group(1)
             if marker[0] != "`" or "`" not in opening.group(2):
                 fence = (marker[0], len(marker))
                 continue
+        if BLOCK_COMMENT_OPEN.match(line):
+            if "-->" not in line:
+                in_comment = True
+            continue
         pieces: list[str] = []
         i, n = 0, len(line)
-        if in_comment:
-            end = line.find("-->", i)
-            if end == -1:
-                continue
-            in_comment = False
-            i = end + 3
         comment = line.find("<!--", i)
         # shortcut: inline-code shielding is single-line (multi-line code spans with <!-- are not masked), track spans across lines if needed
         runs_by_len: dict[int, list[int]] | None = None
@@ -130,6 +135,8 @@ def load_template(root: Path, rel: Path) -> tuple[list[Heading], str | None]:
 
 
 def resolve_base_ref(root: Path, base_ref: str | None) -> tuple[str | None, str | None]:
+    if base_ref is None:
+        base_ref = os.environ.get(BASE_REF_ENV) or None
     if base_ref is not None:
         if not base_ref:
             return None, "base ref must not be empty"
@@ -142,10 +149,15 @@ def resolve_base_ref(root: Path, base_ref: str | None) -> tuple[str | None, str 
     for candidate in DEFAULT_BASE_REFS:
         if oid := _git_oid(root, "merge-base", "HEAD", candidate):
             return oid, None
+    # PR merge commits (e.g. refs/pull/<N>/merge) place the base branch at HEAD^1.
+    if _git_oid(root, "rev-parse", "--verify", "HEAD^2^{commit}") and (
+        parent1 := _git_oid(root, "rev-parse", "--verify", "HEAD^1^{commit}")
+    ):
+        return parent1, None
     # Refuse silent HEAD fallback when commits exist (avoids diffing committed STPs against themselves); unborn repos treat all STPs as new.
     head = _run_git(root, "rev-parse", "--verify", "HEAD^{commit}")
     if head and head.returncode == 0:
-        return None, f"cannot resolve a default base ref (tried {', '.join(DEFAULT_BASE_REFS)}); pass --base-ref <ref>"
+        return None, f"cannot resolve a default base ref (tried {', '.join(DEFAULT_BASE_REFS)}); pass --base-ref <ref> or set {BASE_REF_ENV}"
     return None, None
 
 
@@ -229,7 +241,7 @@ def validate(root: Path, base_ref: str | None = None, paths: list[Path] | None =
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path.cwd())
-    parser.add_argument("--base-ref", default=None, help="git base ref to diff existing STPs against")
+    parser.add_argument("--base-ref", default=None, help=f"git base ref to diff existing STPs against (or set {BASE_REF_ENV})")
     parser.add_argument("paths", nargs="*", type=Path, help="optional STP paths to validate")
     args = parser.parse_args(argv)
     if errors := validate(args.root, args.base_ref, args.paths or None):
