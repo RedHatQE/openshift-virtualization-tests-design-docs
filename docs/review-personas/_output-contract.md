@@ -12,7 +12,7 @@ Each report starts with exactly this block — no extra lines inside it:
 - STP: stps/sig-network/<feature>/stp.md
 - Reviewed at: <PR head commit SHA>
 - Rulebook: <base commit SHA>
-- Sources: <none | explicit external-source identifier>
+- Sources: <none | comma-separated immutable stamps>
 - Findings: <count>
 ```
 
@@ -33,7 +33,10 @@ Each report starts with exactly this block — no extra lines inside it:
   source (`Jira CNV-12345 (sha256:<hex>)`), or an immutable VCS commit SHA (`VEP-42@abc1234`) — never
   a mutable, non-content-addressed stamp such as a Jira updated timestamp, and never a date-only stamp: a source edited twice in one day
   must not silently share a stamp across section and role runs; changing sources between phases
-  invalidates the role run until the sections are re-run.
+  invalidates the role run until the sections are re-run. In a valid (non-invalidated) cycle,
+  every persona that reads a given external source carries the exact same immutable stamp for it,
+  personas that take no external sources record `- Sources: none`, and `## Coverage` records the
+  union of all external-source stamps used in the cycle.
 
 ## Coverage
 
@@ -43,13 +46,17 @@ Recorded once for the whole review by a **merge owner who is not the author**, c
 ## Coverage
 - STP: <same comma-separated STP list>
 - Rulebook: <base SHA>
-- Sources: <stamp>
+- Sources: <none | comma-separated immutable stamps — union of all external sources read in the cycle>
 - Ran: <persona> @ <head SHA>, <N> findings · <persona> @ <head SHA>, <N> findings
 - Partial: sections/requirements — no feature request supplied; roles/feature-owner — no design doc
 - Not run: sections/constraints — the persona errored and wrote no report
 - Reason: author pass before requesting review
 - Recorded by: <name — not the author>
 ```
+
+The `- Sources:` line follows the run-header rule above. A persona re-run on a newer head SHA
+replaces its superseded earlier entry in `Ran:`, so `## Coverage` lists only the current head
+SHA's cycle.
 
 A report without a valid `## Persona run` header counts as not run; a partial run is not a clean run — only this block records which is which.
 
