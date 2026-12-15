@@ -21,7 +21,7 @@ the author. The one exception is to the base-branch reading rule (never to the n
 rulebook file such as `_output-contract.md` or this README — a file that renames, moves, replaces,
 or supersedes an existing base-branch rulebook file is still held to the base-branch copy it
 supersedes. When testing before merge, read ONLY those brand-new
-file(s) from the PR branch under test, keep every existing rulebook file (`AGENTS.md`, templates, guides,
+file(s) from the PR commit under test, keep every existing rulebook file (`AGENTS.md`, templates, guides,
 existing personas, `.markdownlint.yaml`, and this README and `_output-contract.md` once merged) pinned
 to the base branch, and record that PR commit in the run header as
 `- Rulebook: <base commit SHA> (new rulebook files: <PR commit SHA>)`.
@@ -34,7 +34,10 @@ This is the whole thing, for a reviewer in a chat window:
 Read the persona file docs/review-personas/<sections|roles>/<persona>.md and
 docs/review-personas/_output-contract.md, together with every repository path listed in that
 persona's `reads:` block. Read all of them from the base branch, not the PR head — a PR can edit
-the rulebook it is judged by, so use `git show <base>:<path>`.
+the rulebook it is judged by, so use `git show <base>:<path>` (or, for pre-merge testing of brand-new rulebook file(s) with no base-branch counterpart
+against a merged STP, read only those brand-new file(s) from the rulebook PR's commit SHA
+(`<PR commit SHA>`), keep every existing rulebook file pinned to `<base commit SHA>`, and
+record `- Rulebook: <base commit SHA> (new rulebook files: <PR commit SHA>)`).
 
 Then review <STP path(s)> at commit <PR head commit SHA> against rulebook commit <base commit SHA>
 — exact commit SHAs, never "working tree" or a branch name — and external sources:
@@ -50,9 +53,10 @@ Do NOT sign, approve, or fill any sign-off cell — sign-offs and decisions are 
 name goes in the cell.
 ```
 
-External sources, when present, are pinned with an immutable source stamp — a Jira updated timestamp
-(`Jira CNV-12345@2026-12-01T14:22Z`), a commit SHA (`VEP-42@abc1234`), or a sha256 digest of the
-external-source file bytes passed to the run — never a date-only stamp.
+External sources, when present, are pinned with an immutable source stamp — a sha256 digest
+(`sha256:<hex>`) of the external-source file bytes passed to the run, shown with its source
+(`Jira CNV-12345 (sha256:<hex>)`), or an immutable VCS commit SHA (`VEP-42@abc1234`) — never
+a mutable, non-content-addressed stamp such as a Jira updated timestamp, and never a date-only stamp.
 
 For any multi-SIG feature — parent or child, including moved or deleted children — attach the affected
 parent `./stp.md` and the feature directory's file listing / sibling child STPs, so
@@ -105,7 +109,11 @@ records that in `## Coverage`.
 **Level 2 — isolated subagents.** One persona per read-only context, tool-agnostic:
 
 1. Snapshot the persona file, `_output-contract.md`, and every non-`<...>` `reads:` repository path
-   from the base branch (`git show <base>:<path>`).
+   from the base branch (`git show <base>:<path>`) — except for pre-merge testing of brand-new
+   rulebook file(s) with no base-branch counterpart against a merged STP: read only those brand-new
+   file(s) from the rulebook PR's commit SHA (`<PR commit SHA>`), keep every existing rulebook
+   file pinned to `<base commit SHA>`, and record
+   `- Rulebook: <base commit SHA> (new rulebook files: <PR commit SHA>)`.
 2. Stage the PR diff and the changed STPs — plus the full `stps/<sig>/<feature>/` directory for
    multi-SIG features — and any external sources (`Feature Tracking` Jira, VEP/design doc) read-only,
    outside the repository.
@@ -161,9 +169,11 @@ reads:                   # repository paths, plus <angle-bracketed> external sou
    the boundary is wrong. A persona that takes over a check edits the persona it came from and this
    file's ownership tables in the same PR.
 5. Test the new persona once against a merged STP before trusting it. The new persona does not yet
-   exist on the base branch: read only it from the PR branch under test, keep every existing rulebook
-   file pinned to the base branch (per the base-branch rule above), and record that PR commit in the
-   run header as `- Rulebook: <base commit SHA> (new rulebook files: <PR commit SHA>)`.
+   exist on the base branch: read ONLY the brand-new rulebook file(s) with no base-branch counterpart
+   (the new persona, plus any new shared rulebook file such as `_output-contract.md` introduced by the
+   same PR) from the PR commit under test while keeping every existing rulebook file pinned to the
+   base branch (per the base-branch rule above), and record that PR commit in the run header as
+   `- Rulebook: <base commit SHA> (new rulebook files: <PR commit SHA>)`.
 
 ## Related
 
