@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 _TOOLS_DIR = str(Path(__file__).resolve().parent)
 if _TOOLS_DIR not in sys.path:
@@ -15,6 +16,7 @@ if _TOOLS_DIR not in sys.path:
 
 from check_stp_moves import fixture_git_env  # noqa: E402
 from check_stp_structure import (  # noqa: E402
+    BASE_REF_ENV,
     CHILD_TEMPLATE,
     PARENT_TEMPLATE,
     collect_targets,
@@ -85,6 +87,10 @@ class CheckStpStructureTest(unittest.TestCase):
         return path
 
     def make_repo(self, files=None, *, parent_tmpl=PARENT_TMPL, child_tmpl=CHILD_TMPL) -> tuple[Path, str]:
+        patcher = mock.patch.dict(os.environ)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        os.environ.pop(BASE_REF_ENV, None)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
@@ -132,6 +138,10 @@ class CheckStpStructureTest(unittest.TestCase):
             ("fence_inside_comment", "<!--\n```\n-->\n### Real Heading\n", [(3, "Real Heading")]),
             ("comment_inside_fence", "```\n<!--\n```\n### Real Heading\n", [(3, "Real Heading")]),
             ("backtick_run_length_matching", "Use ``foo```bar <!-- baz`` end\n### Real Heading\n", [(3, "Real Heading")]),
+            ("multiline_comment_closing_trailing_heading", "<!--\ncomment\n--> ### **IV. Sign-off and Approval**\n", []),
+            ("single_line_comment_trailing_heading", "<!-- comment --> ### **IV. Sign-off and Approval**\n", []),
+            ("midline_inline_comment", "### Real <!-- inline -->\n", [(3, "Real")]),
+            ("midline_unclosed_comment", "### Real <!-- open\nhidden\n--> ### Ignored\n### Next\n", [(3, "Real"), (3, "Next")]),
         ):
             with self.subTest(case=name):
                 self.assertEqual(extract_headings(text), expected)
@@ -173,9 +183,14 @@ class CheckStpStructureTest(unittest.TestCase):
             "### **III. Test Scenarios & Traceability**\n",
             "<!-- unclosed comment\n### **III. Test Scenarios & Traceability**\n",
         )
+        trailing_after_comment = PARENT_TMPL.replace(
+            "### **III. Test Scenarios & Traceability**\n",
+            "<!--\ncomment\n--> ### **III. Test Scenarios & Traceability**\n",
+        )
         for name, content, expected in (
             ("missing", PARENT_TMPL.replace("#### **2. Feature Limitations**\n", ""), "missing template section"),
             ("hidden_by_unclosed_comment", hidden_final, "missing template section '### III. Test Scenarios & Traceability'"),
+            ("trailing_after_comment_close", trailing_after_comment, "missing template section '### III. Test Scenarios & Traceability'"),
             ("extra", PARENT_TMPL + "### **Unplanned Section**\n", "unexpected non-template section"),
             ("dup_h3", PARENT_TMPL + "### **Metadata & Tracking**\n", "duplicate template section"),
             ("dup_h2", PARENT_TMPL + "## **Second H2 Title**\n", "duplicate template section"),
@@ -332,6 +347,62 @@ class CheckStpStructureTest(unittest.TestCase):
                     dir_errors,
                 )
 
+    def test_base_ref_env_var(self):
+        root, base_oid = self.make_repo()
+        self.git(root, "branch", "-M", "feature")
+        self.write_file(root, "stps/sig-virt/broken-new.md", "# Broken\n")
+        self.git(root, "add", "stps/sig-virt/broken-new.md")
+        self.git(root, "commit", "-m", "add broken new stp")
+        head_oid = self.git(root, "rev-parse", "HEAD")
+
+        with mock.patch.dict(os.environ, {BASE_REF_ENV: base_oid}):
+            self.assertEqual(resolve_base_ref(root, None), (base_oid, None))
+            errors = validate(root)
+        self.assertTrue(
+            any(e.startswith("stps/sig-virt/broken-new.md:") and "missing template section" in e for e in errors),
+            errors,
+        )
+
+        # Explicit base_ref takes precedence over STP_STRUCTURE_BASE_REF.
+        with mock.patch.dict(os.environ, {BASE_REF_ENV: head_oid}):
+            self.assertEqual(resolve_base_ref(root, base_oid), (base_oid, None))
+
+        for bad_ref, expected in (("-bad", "must not start with '-'"), ("nonexistent", "cannot resolve base ref")):
+            with self.subTest(env_base_ref=bad_ref), mock.patch.dict(os.environ, {BASE_REF_ENV: bad_ref}):
+                oid, err = resolve_base_ref(root, None)
+                self.assertIsNone(oid)
+                self.assertIsNotNone(err)
+                self.assertIn(expected, err)
+                self.assertEqual(validate(root), [err])
+
+        # Empty STP_STRUCTURE_BASE_REF falls back to default base refs.
+        self.git(root, "branch", "main", base_oid)
+        with mock.patch.dict(os.environ, {BASE_REF_ENV: ""}):
+            self.assertEqual(resolve_base_ref(root, None), (base_oid, None))
+
+    def test_merge_commit_head_parent_autodetection(self):
+        legacy_rel = "stps/sig-virt/legacy.md"
+        broken_rel = "stps/sig-virt/broken-new.md"
+        root, base_oid = self.make_repo({legacy_rel: LEGACY_STP})
+        self.git(root, "branch", "-M", "main")
+        self.git(root, "checkout", "-b", "pr-branch")
+        self.write_file(root, broken_rel, "# Broken\n")
+        self.git(root, "add", broken_rel)
+        self.git(root, "commit", "-m", "add broken new stp")
+        self.git(root, "checkout", "main")
+        self.git(root, "merge", "--no-ff", "-m", "merge pr", "pr-branch")
+        self.git(root, "checkout", "--detach", "HEAD")
+        self.git(root, "branch", "-D", "main", "pr-branch")
+
+        self.assertEqual(resolve_base_ref(root, None), (base_oid, None))
+        self.assertEqual(base_oid, self.git(root, "rev-parse", "HEAD^1"))
+        errors = validate(root)
+        self.assertTrue(
+            any(e.startswith(f"{broken_rel}:") and "missing template section" in e for e in errors),
+            errors,
+        )
+        self.assertFalse(any(e.startswith(f"{legacy_rel}:") for e in errors), errors)
+
     def test_untracked_draft_ignored_until_staged(self):
         root, _ = self.make_repo()
         self.git(root, "branch", "-M", "main")
@@ -351,8 +422,7 @@ class CheckStpStructureTest(unittest.TestCase):
         self.assertEqual(collect_targets(Path("."), None), [Path("stps/sig-virt/a.md"), Path("stps/sig-virt/feat/b.md")])
 
     def test_live_repo_passes(self):
-        _, err = resolve_base_ref(REPO_ROOT, None)
-        self.assertEqual(validate(REPO_ROOT, None if err is None else "HEAD"), [])
+        self.assertEqual(validate(REPO_ROOT), [])
 
 
 if __name__ == "__main__":
