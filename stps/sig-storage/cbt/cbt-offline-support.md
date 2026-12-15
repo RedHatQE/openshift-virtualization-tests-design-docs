@@ -64,7 +64,7 @@ technology, and testability before formal test planning.
     - With the offline backup feature gate enabled, a backup provider can back up an eligible stopped VM incrementally using a standard CNV backup request without selecting offline operation. The VM stays stopped throughout the backup.
     - In CNV v5.1.0, stopped-VM backup requests remain pending without offline output when the offline backup feature gate is disabled.
     - In both push and pull modes, a backup provider can recover each offline backup point in a complete chain to a bootable Linux or Windows VM whose guest data matches that point in time.
-    - Offline backups report unavailable eligible disks and omit their data without claiming complete coverage.
+    - Offline backups report unavailable eligible disks and omit their data.
     - External epic acceptance: [CNV-96511](https://redhat.atlassian.net/browse/CNV-96511) requires at least one certified backup partner to confirm offline workflows through the CBT API; this is outside this STP’s test coverage (II.1).
   - *Note any gaps or missing criteria:* HCO configuration is a prerequisite; operator restart/configuration-update preservation is explicitly out of scope (II.1). TS-01 retains the disabled-gate backup check. VEP merge, the STP update, release note, and documentation are tracked delivery criteria (CNV-92883, CNV-96538, CNV-96539, CNV-96540 and CNV-100450), not functional scenarios.
 
