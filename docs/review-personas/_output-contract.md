@@ -21,6 +21,7 @@ Each report starts with exactly this block — no extra lines inside it:
   include the deleted or moved child's still-live parent STP; exclude `stps/stp-template/`,
   deleted STPs, and `<!-- STP-MOVED-TO: ... -->` stubs.
 - `Reviewed at` / `Rulebook` — exact commit SHAs, never `"the working tree"`, a branch name like `main`, or an abbreviation; supply both at invocation.
+  `<base commit SHA>` is the target branch tip commit SHA in the target repository, sampled once at review start and reused across all persona runs in the same cycle.
   For a pre-merge test of a brand-new persona or other brand-new rulebook file(s) with no base-branch
   counterpart — a file that renames, moves, replaces, or supersedes an existing rulebook file remains
   held to the base-branch copy it supersedes — the header stays these exact 6 lines with no extra lines:
@@ -28,8 +29,9 @@ Each report starts with exactly this block — no extra lines inside it:
   and `- Rulebook:` reads `<base commit SHA> (new rulebook files: <PR commit SHA>)` — every rulebook
   file already on the base branch remains pinned to `<base commit SHA>`.
 - `Sources:` — `none`, or explicit external-source identifiers pinned to an immutable source revision —
-  a Jira issue updated timestamp (`Jira CNV-12345@2026-12-01T14:22Z`), a commit SHA (`VEP-42@abc1234`),
-  or a sha256 digest of the external-source file bytes passed to the run (e.g., sha256:<hex>) — never a date-only stamp: a source edited twice in one day
+  a sha256 digest (`sha256:<hex>`) of the external-source file bytes passed to the run, shown with its
+  source (`Jira CNV-12345 (sha256:<hex>)`), or an immutable VCS commit SHA (`VEP-42@abc1234`) — never
+  a mutable, non-content-addressed stamp such as a Jira updated timestamp, and never a date-only stamp: a source edited twice in one day
   must not silently share a stamp across section and role runs; changing sources between phases
   invalidates the role run until the sections are re-run.
 
