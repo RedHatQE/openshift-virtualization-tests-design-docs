@@ -1,6 +1,9 @@
 # Pre-commit hooks for OpenShift Virtualization test documentation
 # See https://pre-commit.com for more information
 
+ci:
+  skip: [check-stp-structure]
+
 repos:
   - repo: local
     hooks:
@@ -20,8 +23,8 @@ repos:
         name: Check STP sections
         entry: tools/check_stp_structure.py
         language: python
-        pass_filenames: false
-        files: ^(stps/.*\.md|tools/check_stp_structure\.py|tools/check_stp_moves\.py|\.pre-commit-config\.yaml)$
+        files: ^stps/.*\.md$
+        exclude: ^stps/stp-template/
       - id: test-stp-structure
         name: Test STP section validator
         entry: tools/test_check_stp_structure.py

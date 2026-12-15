@@ -121,21 +121,41 @@ class CheckStpStructureTest(unittest.TestCase):
         self.assertEqual(extract_headings("### C#\n### **Closed Heading** ###\n#NoSpace\n"), [(3, "C#"), (3, "Closed Heading")])
 
     def test_extract_headings_inline_code_and_unclosed_comment(self):
-        for name, text in (
-            ("same_line_inline_code", "Use `<!--` to start and `-->` to end\n### Real Heading\n"),
-            ("spanning_inline_code", "Use `<!--` to start\n### Real Heading\nUse `-->` to end\n"),
-            ("unclosed_comment", "<!-- unclosed comment\n### Real Heading\n"),
-            ("stray_backtick_before_comment", "Some ` stray note.\n<!--\n### Fake\n-->\nLater `code span` line\n### Real Heading\n"),
-            ("stray_backtick_blank_line_before_comment", "Some ` stray note.\n\n<!--\n### Fake\n-->\n\nLater `code span`\n### Real Heading\n"),
+        for name, text, expected in (
+            ("same_line_inline_code", "Use `<!--` to start and `-->` to end\n### Real Heading\n", [(3, "Real Heading")]),
+            ("spanning_inline_code", "Use `<!--` to start\n### Real Heading\nUse `-->` to end\n", [(3, "Real Heading")]),
+            ("inline_code_opener_only", "Use `<!--` to start\n### Real Heading\n", [(3, "Real Heading")]),
+            ("unclosed_comment", "# Visible\n<!-- unclosed comment\n### Hidden\n#### Also Hidden\n", [(1, "Visible")]),
+            ("unclosed_comment_only", "<!-- unclosed comment\n### Real Heading\n", []),
+            ("stray_backtick_before_comment", "Some ` stray note.\n<!--\n### Fake\n-->\nLater `code span` line\n### Real Heading\n", [(3, "Real Heading")]),
+            ("stray_backtick_blank_line_before_comment", "Some ` stray note.\n\n<!--\n### Fake\n-->\n\nLater `code span`\n### Real Heading\n", [(3, "Real Heading")]),
+            ("fence_inside_comment", "<!--\n```\n-->\n### Real Heading\n", [(3, "Real Heading")]),
+            ("comment_inside_fence", "```\n<!--\n```\n### Real Heading\n", [(3, "Real Heading")]),
+            ("backtick_run_length_matching", "Use ``foo```bar <!-- baz`` end\n### Real Heading\n", [(3, "Real Heading")]),
         ):
             with self.subTest(case=name):
-                self.assertEqual(extract_headings(text), [(3, "Real Heading")])
+                self.assertEqual(extract_headings(text), expected)
+
+    def test_empty_h2_heading_rejected(self):
+        self.assertEqual(extract_headings("##\n##   \n## ***\n## ###\n"), [(2, "")] * 4)
+
+        root, base = self.make_repo()
+        rel = "stps/sig-virt/empty-h2.md"
+        self.write_file(root, rel, PARENT_TMPL.replace("## **[Feature Title/Name] - Quality Engineering Plan**", "##"))
+        self.git(root, "add", rel)
+        errors = validate(root, base)
+        self.assertTrue(any("missing template section '## <Feature Title>'" in e for e in errors), errors)
+        self.assertTrue(any("unexpected non-template section '##'" in e for e in errors), errors)
+
+        self.write_file(root, rel, PARENT_TMPL.replace("## **[Feature Title/Name] - Quality Engineering Plan**", "## My Feature"))
+        self.assertEqual(validate(root, base), [])
 
     # 2. New STPs
     def test_new_parent_and_child_stps_select_matching_template(self):
         root, base = self.make_repo()
         self.write_file(root, "stps/sig-virt/feat/stp.md", PARENT_TMPL.replace("[Feature Title/Name]", "Custom Feature"))
         self.write_file(root, "stps/sig-virt/feat/net.md", CHILD_TMPL.replace("[Feature Title — SIG-Specific Scope]", "Custom — Network"))
+        self.git(root, "add", "stps")
         self.assertEqual(validate(root, base), [])
 
         # Child STP using parent headings must fail because child-stp.md differs from stp.md.
@@ -149,8 +169,13 @@ class CheckStpStructureTest(unittest.TestCase):
             "#### **2. Feature Limitations**\n### **III. Test Scenarios & Traceability**",
             "### **III. Test Scenarios & Traceability**\n#### **2. Feature Limitations**",
         )
+        hidden_final = PARENT_TMPL.replace(
+            "### **III. Test Scenarios & Traceability**\n",
+            "<!-- unclosed comment\n### **III. Test Scenarios & Traceability**\n",
+        )
         for name, content, expected in (
             ("missing", PARENT_TMPL.replace("#### **2. Feature Limitations**\n", ""), "missing template section"),
+            ("hidden_by_unclosed_comment", hidden_final, "missing template section '### III. Test Scenarios & Traceability'"),
             ("extra", PARENT_TMPL + "### **Unplanned Section**\n", "unexpected non-template section"),
             ("dup_h3", PARENT_TMPL + "### **Metadata & Tracking**\n", "duplicate template section"),
             ("dup_h2", PARENT_TMPL + "## **Second H2 Title**\n", "duplicate template section"),
@@ -159,12 +184,14 @@ class CheckStpStructureTest(unittest.TestCase):
             with self.subTest(case=name):
                 root, base = self.make_repo()
                 self.write_file(root, "stps/sig-virt/new.md", content)
+                self.git(root, "add", "stps/sig-virt/new.md")
                 errors = validate(root, base)
                 self.assertTrue(any(expected in e for e in errors), errors)
 
     def test_new_moved_stub_is_exempt(self):
         root, base = self.make_repo()
         self.write_file(root, "stps/sig-virt/moved.md", MOVED_STUB)
+        self.git(root, "add", "stps/sig-virt/moved.md")
         self.assertEqual(validate(root, base), [])
 
     def test_inline_code_moved_marker_does_not_exempt_broken_stp(self):
@@ -174,6 +201,7 @@ class CheckStpStructureTest(unittest.TestCase):
             "stps/sig-virt/not-moved.md",
             "# Openshift-virtualization-tests Test plan\nUse `<!-- STP-MOVED-TO: stps/sig-virt/x.md -->` when moving.\n",
         )
+        self.git(root, "add", "stps/sig-virt/not-moved.md")
         errors = validate(root, base)
         self.assertTrue(any("missing template section" in e for e in errors), errors)
 
@@ -253,20 +281,67 @@ class CheckStpStructureTest(unittest.TestCase):
 
     def test_default_base_ref_autodetection(self):
         rel = "stps/sig-virt/legacy.md"
-        root, _ = self.make_repo({rel: LEGACY_STP})
+        root, main_oid = self.make_repo({rel: LEGACY_STP})
         self.git(root, "branch", "-M", "main")
         self.git(root, "checkout", "-b", "feature")
         self.write_file(root, rel, LEGACY_STP.replace("### **Metadata & Tracking**\n", ""))
         self.write_file(root, "stps/sig-virt/broken-new.md", "# Broken\n")
         self.git(root, "add", ".")
         self.git(root, "commit", "-m", "feature changes")
+        self.assertEqual(resolve_base_ref(root, None), (main_oid, None))
         errors = validate(root)
         self.assertTrue(any(e.startswith(f"{rel}:") and "removed template section" in e for e in errors), errors)
         self.assertTrue(any(e.startswith("stps/sig-virt/broken-new.md:") and "missing template section" in e for e in errors), errors)
 
-        single_root, head = self.make_repo()
+        # Single-branch repo with commits and no default base ref fails loud instead of diffing against HEAD.
+        single_root, parent_oid = self.make_repo()
         self.git(single_root, "branch", "-M", "feature")
-        self.assertEqual(resolve_base_ref(single_root, None), (head, None))
+        self.write_file(single_root, "stps/sig-virt/broken-new.md", "# Broken\n")
+        self.git(single_root, "add", ".")
+        self.git(single_root, "commit", "-m", "add broken new stp")
+        oid, err = resolve_base_ref(single_root, None)
+        self.assertIsNone(oid)
+        self.assertIsNotNone(err)
+        self.assertIn("--base-ref", err)
+        self.assertEqual(validate(single_root), [err])
+
+        # Explicit --base-ref <parent> still works and catches the committed broken new STP.
+        self.assertEqual(resolve_base_ref(single_root, parent_oid), (parent_oid, None))
+        explicit_errors = validate(single_root, parent_oid)
+        self.assertTrue(
+            any(e.startswith("stps/sig-virt/broken-new.md:") and "missing template section" in e for e in explicit_errors),
+            explicit_errors,
+        )
+
+        # Unborn-HEAD repo and non-git directory treat all STPs as new STPs.
+        for kind, init_git in (("unborn_head", True), ("non_git", False)):
+            with self.subTest(kind=kind):
+                tmp = tempfile.TemporaryDirectory()
+                self.addCleanup(tmp.cleanup)
+                dir_root = Path(tmp.name)
+                self.write_file(dir_root, PARENT_TEMPLATE.as_posix(), PARENT_TMPL)
+                self.write_file(dir_root, CHILD_TEMPLATE.as_posix(), CHILD_TMPL)
+                self.write_file(dir_root, "stps/sig-virt/broken.md", "# Broken\n")
+                if init_git:
+                    self.git(dir_root, "init")
+                    self.git(dir_root, "add", ".")
+                self.assertEqual(resolve_base_ref(dir_root, None), (None, None))
+                dir_errors = validate(dir_root)
+                self.assertTrue(
+                    any(e.startswith("stps/sig-virt/broken.md:") and "missing template section" in e for e in dir_errors),
+                    dir_errors,
+                )
+
+    def test_untracked_draft_ignored_until_staged(self):
+        root, _ = self.make_repo()
+        self.git(root, "branch", "-M", "main")
+        draft = "stps/sig-virt/draft.md"
+        self.write_file(root, draft, "# Work in progress\n")
+        self.assertEqual(validate(root), [])
+
+        self.git(root, "add", draft)
+        errors = validate(root)
+        self.assertTrue(any(e.startswith(f"{draft}:") and "missing template section" in e for e in errors), errors)
 
     def test_collect_targets_accepts_relative_root(self):
         root, _ = self.make_repo({"stps/sig-virt/a.md": PARENT_TMPL, "stps/sig-virt/feat/b.md": CHILD_TMPL})
@@ -276,7 +351,8 @@ class CheckStpStructureTest(unittest.TestCase):
         self.assertEqual(collect_targets(Path("."), None), [Path("stps/sig-virt/a.md"), Path("stps/sig-virt/feat/b.md")])
 
     def test_live_repo_passes(self):
-        self.assertEqual(validate(REPO_ROOT), [])
+        _, err = resolve_base_ref(REPO_ROOT, None)
+        self.assertEqual(validate(REPO_ROOT, None if err is None else "HEAD"), [])
 
 
 if __name__ == "__main__":
