@@ -64,7 +64,7 @@ technology, and testability before formal test planning.
     - With the offline backup feature gate enabled, a backup provider can back up an eligible stopped VM incrementally using a standard CNV backup request without selecting offline operation. The VM stays stopped throughout the backup.
     - In CNV v5.1.0, stopped-VM backup requests remain pending without offline output when the offline backup feature gate is disabled.
     - In both push and pull modes, a backup provider can recover each offline backup point in a complete chain to a bootable Linux or Windows VM whose guest data matches that point in time.
-    - Recovery validation reports incomplete Linux and Windows backup chains as invalid.
+    - Offline backups report unavailable eligible disks and omit their data.
     - External epic acceptance: [CNV-96511](https://redhat.atlassian.net/browse/CNV-96511) requires at least one certified backup partner to confirm offline workflows through the CBT API; this is outside this STP’s test coverage (II.1).
   - *Note any gaps or missing criteria:* HCO configuration is a prerequisite; operator restart/configuration-update preservation is explicitly out of scope (II.1). TS-01 retains the disabled-gate backup check. VEP merge, the STP update, release note, and documentation are tracked delivery criteria (CNV-92883, CNV-96538, CNV-96539, CNV-96540 and CNV-100450), not functional scenarios.
 
@@ -74,7 +74,7 @@ technology, and testability before formal test planning.
     - Functional API feedback: Pending/failure feedback is validated with API behavior; offline reporting awaits the delivered contract. No UI/UX change is specified.
     - Documentation: Downstream docs updated for offline backup API usage and feature gate (verified by docs team, not duplicated in QE functional scope)
     - Compatibility: QCOW2 tracking overlays are required and may use raw backing disks; RAW-only tracking is unsupported. Supported storage remains storage-agnostic.
-    - Backward Compatibility: Prior online backup history remains compatible with offline CBT; rollback fails in-progress offline backups without blocking VM operations
+    - Backward Compatibility: Prior online backup history remains compatible with offline CBT.
     - Performance: Offline incremental backups are expected to complete in comparable or less time than online incremental backups. See the benchmarking scope in II.1.
     - Scalability: Verify concurrent CBT backups on a five-VM ODF fleet in all-stopped and mixed running/stopped configurations. Production-scale coverage and behavior at the cluster's backup parallelism limit are tracked in [CNV-89381](https://redhat.atlassian.net/browse/CNV-89381).
   - *Note any NFRs not covered and why:*
@@ -151,14 +151,14 @@ and schedule.
 
 - **[P0] G01 — Availability controls:** As a cluster admin, verify that in CNV v5.1.0, stopped-VM backup requests remain pending without offline output when the HCO offline-backup feature gate is disabled.
 - **[P0] [TP] G02 — Linux offline backup correctness:** As a backup provider, verify full and incremental push and pull backups expose the expected data of eligible stopped Linux VMs.
-- **[P0] [TP] G03 — Linux recovery integrity:** As a backup provider, verify recovered Linux guests boot with checksums matching each backup point and that incomplete Linux backup chains fail recovery validation.
+- **[P0] [TP] G03 — Linux recovery integrity:** As a backup provider, verify that complete Linux offline backup chains produce bootable guests with checksums matching each backup point.
 - **[P0] G04 — History continuity:** As a backup provider, verify that a checkpoint from an online backup remains usable for an offline incremental backup after the VM stops.
 - **[P0] G05 — VM safety:** As a cluster admin, verify VM start is blocked during backup, resumes at the mode-specific completion boundary, and source deletion fails the backup without blocking deletion.
 - **[P0] G12 — Unchanged increments:** As a backup provider, verify that a repeat offline incremental backup of an unchanged stopped VM succeeds with zero changed disk data and advances the checkpoint after completion.
-- **[P0] [TP] G13 — Extended backup integrity:** As a backup provider, verify recovered Windows guests boot with checksums matching each backup point and that incomplete Windows backup chains fail recovery validation. Verify that unavailable disks prevent successful recovery validation.
+- **[P0] [TP] G13 — Extended backup integrity:** As a backup provider, verify that complete Windows offline backup chains produce bootable guests with checksums matching each backup point, and that offline backups report unavailable eligible disks and omit their data.
 - **[P1] G06 — Recovery and conflicts:** As a backup provider, verify retries recover from interruption while overlapping requests and residual source activity cannot produce unsafe backup output. Verify that preparation failures and failed or cancelled Push backups preserve the previous checkpoint. In CNV v5.1.0, verify that backups of never-started VMs fail safely.
 - **[P1] G07 — Storage and transport security:** As a cluster admin, verify offline disk coverage, trusted TLS retrieval and rejection of invalid credentials or untrusted certificates.
-- **[P1] G08 — Lifecycle compatibility:** As a cluster admin, verify that offline backup fails safely when a disk needs CBT initialization after a stopped-VM configuration change. Verify that after a start and stop, the affected disk is backed up in full and other eligible disks remain incremental. Verify that per-disk fallback preserves eligible incremental data and rollback leaves later VM operations available.
+- **[P1] G08 — Lifecycle compatibility:** As a cluster admin, verify that offline backup fails safely when a disk needs CBT initialization after a stopped-VM configuration change. Verify that after a start and stop, the affected disk is backed up in full and other eligible disks remain incremental. Verify that per-disk fallback preserves eligible incremental data.
 - **[P1] G10 — Upgrade continuity:** As a backup provider, verify that an online checkpoint created before a supported upgrade into the GA release remains usable for offline incremental backup in both modes.
 - **[P1] G11 — First backup of never-started VMs:** As a backup provider, verify that a never-started VM can be backed up in both modes once CNV-100648 is delivered in the GA build.
 - **[P2] G09 — Extended validation:** As a cluster admin, verify that concurrent backups of all-stopped and mixed running/stopped VM fleets preserve each VM's backup data, and that offline-created checkpoints remain usable across restart and migration. Verify that Pull expiry preserves the previous checkpoint.
@@ -208,7 +208,7 @@ found will not be classified as defects for this release.
   - *Details:* Extend existing CBT workflows with stopped-VM output validation. Offline chains include a full baseline and two increments, with guest writes between checkpoints; verify mode-specific completion, failure handling and startup gating. Successful pull validation retrieves the data before request deletion. Push cancellation occurs during writing and preserves prior history for retry.
 
 - [x] **Automation Testing** — Confirms test automation plan is in place for CI and regression coverage (all tests are expected to be automated)
-  - *Details:* Automate offline API and Linux/Windows recovery under CNV-96537 (design/automation: CNV-100769/100770). Recovery requires bootability and matching checkpoint checksums; incomplete chains must fail validation.
+  - *Details:* Automate offline API and Linux/Windows recovery under CNV-96537 (design/automation: CNV-100769/100770). Backup integrity checks validate complete backup chains for bootability and matching checkpoint checksums, using restore only to validate backup integrity rather than testing restore rejection of incomplete chains.
 
 - [x] **Regression Testing** — Verifies that new changes do not break existing functionality
   - *Details:* The [online CBT STP](cbt.md) and [CNV-67413](https://redhat.atlassian.net/browse/CNV-67413) own running-VM coverage. Run the existing [CBT tests](https://github.com/RedHatQE/openshift-virtualization-tests/blob/main/tests/storage/cbt/test_cbt.py) for online full/incremental chains, multi-disk and Windows backups, concurrency and migration on the feature cluster. Current automation checks running-VM backup status and disk lists. Extend these workflows for offline data validation. Retain the online pull mutual TLS check from the online CBT STP as regression coverage. Execution of that check is unverified.
@@ -263,7 +263,7 @@ found will not be classified as defects for this release.
 
 - **Special Hardware:** N/A - no special hardware needed
 
-- **Storage:** CBT itself is storage-agnostic; the plan's coverage is not. TS-18 requires a five-VM ODF fleet; TS-22 requires a supported non-default CSI backend. Everything else runs on any StorageClass, with sufficient capacity for backup PVCs.
+- **Storage:** CBT itself is storage-agnostic; the plan's coverage is not. TS-18 requires a five-VM ODF fleet; TS-03 runs across the cluster's configured StorageClass matrix (covering both default and non-default CSI backends such as Ceph RBD, HPP, and dedicated external CSI lanes). Everything else runs on any StorageClass, with sufficient capacity for backup PVCs.
 
 - **Network:** Standard (OVN-Kubernetes)
 
@@ -364,11 +364,12 @@ Scenarios use the applicable child Jira story or trace to CNV-96511 for the offl
   - **Pull execution** — Retrieve and verify the full and incremental disk data over trusted HTTPS before deleting each backup request.
   - *Priority:* P0 [TP]
 
-- **[CNV-96537]** — As a backup provider, I want successive offline backup points in push and pull modes to recover bootable Linux guests with checksums matching guest changes between checkpoints across VM restarts, while incomplete chains fail validation
+- **[CNV-96537]** — As a backup provider, I want successive offline backup points in push and pull modes to recover bootable Linux guests with checksums matching guest changes between checkpoints across VM restarts
   - *Test Scenario:* [Tier 2] **TS-03:** Validate bootable Linux recovery with changed data between checkpoints.
+  - Run across each configured StorageClass in the test environment, covering both default and non-default CSI backends (such as Ceph RBD and HPP) plus external CSI backends on their respective CI lanes.
   - *Priority:* P0 [TP]
 
-- **[CNV-96537]** — As a backup provider, I want Windows Server 2022 offline recovery in both modes to produce bootable guests with matching data checksums and preserved persistent vTPM/EFI configuration. Verify recovery from a full baseline without prior backup history and from increments based on online and offline checkpoints. Verify that incomplete chains fail recovery validation.
+- **[CNV-96537]** — As a backup provider, I want Windows Server 2022 offline recovery in both modes to produce bootable guests with matching data checksums and preserved persistent vTPM/EFI configuration. Verify recovery from a full baseline without prior backup history and from increments based on online and offline checkpoints.
   - *Test Scenario:* [Tier 3] **TS-04:** Validate Windows offline recovery integrity.
   - *Priority:* P0 [TP]
 
@@ -383,7 +384,7 @@ Scenarios use the applicable child Jira story or trace to CNV-96511 for the offl
   - *Priority:* P0
 
 - **[CNV-96511]** — As a backup provider, I want the original offline backup request to resume after interrupted preparation in either mode.
-  - *Test Scenario:* [Tier 2] **TS-07:** Verify offline backups recover from interrupted preparation.
+  - *Test Scenario:* [Tier 1] **TS-07:** Verify offline backups recover from interrupted preparation.
   - Interrupt backup preparation and let it resume.
   - **Push execution** — Verify that the original request completes and the target PVC contains the expected backup data.
   - **Pull execution** — Retrieve and verify the expected data from the original request. Verify that deleting the request after retrieval completes the backup.
@@ -431,18 +432,14 @@ Scenarios use the applicable child Jira story or trace to CNV-96511 for the offl
 
 - **[CNV-96511]** — As a backup provider, I want offline backups to identify eligible disks they could not read.
   - *Test Scenario:* [Tier 2] **TS-14:** Verify offline backups identify unavailable eligible disks.
-  - Verify that each unavailable eligible disk is reported and that recovery validation rejects the backup as incomplete.
-  - **Push execution** — Check disk reporting and validate recovery using the backup on the target PVC.
-  - **Pull execution** — Check disk reporting and validate recovery using the retrieved backup data.
+  - Cover Linux (Tier 2) and Windows Server 2022 (Tier 3) stopped VMs. Verify that each unavailable eligible disk is reported and its data is omitted from the backup output without attempting restore or recovery validation rejection.
+  - **Push execution** — Verify that each unavailable eligible disk is reported and its data is omitted from the backup output on the target PVC.
+  - **Pull execution** — Verify that each unavailable eligible disk is reported and its data is omitted from the retrieved backup data.
   - *Priority:* P0 [TP]
 
 - **[CNV-96511]** — As a cluster admin, I want VM shutdown to finish before an offline backup produces data.
   - *Test Scenario:* [Tier 1] **TS-15:** Verify offline backup produces no data during shutdown cleanup.
   - Submit an offline backup after stopping the VM, while shutdown cleanup is still in progress. Verify that the request stays pending and exposes no backup data until cleanup finishes. Verify that the original request then proceeds without resubmission.
-  - *Priority:* P1
-
-- **[CNV-96511]** — As a cluster admin, I want rollback to fail active offline backups without blocking later VM operations or backup requests in push and pull modes
-  - *Test Scenario:* [Tier 2] **TS-16:** Verify rollback aborts offline backups and releases VM operations.
   - *Priority:* P1
 
 - **[CNV-96511]** — As a backup provider, I want invalid credentials rejected before offline pull data is disclosed
@@ -467,10 +464,6 @@ Scenarios use the applicable child Jira story or trace to CNV-96511 for the offl
 - **[CNV-96511]** — As a backup provider, I want early pull-request deletion to advance history without implying external-chain completeness
   - *Test Scenario:* [Tier 1] **TS-21:** Confirm early offline pull deletion advances history despite incomplete retrieval.
   - *Priority:* P1
-
-- **[CNV-96537]** — As a backup provider, I want full and incremental offline Linux backup points on a supported non-default CSI backend (e.g. Trident) to recover bootable guests with matching checksums in push and pull modes, while incomplete chains fail validation
-  - *Test Scenario:* [Tier 3] **TS-22:** Validate offline recovery integrity on supported non-default storage.
-  - *Priority:* P2
 
 - **[CNV-96511]** — As a backup provider, I want to verify the offline pull endpoint's identity before retrieving disk data.
   - *Test Scenario:* [Tier 1] **TS-23:** Verify offline pull certificate trust and data retrieval.
