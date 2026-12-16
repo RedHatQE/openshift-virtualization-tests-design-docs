@@ -48,7 +48,7 @@ The primary benefit is improved I/O throughput for storage-intensive workloads s
     - The existing `auto` policy must be modified so that each disk is allocated the full auto thread pool instead of a single round-robin thread, aligning behavior across virtio-blk and virtio-scsi bus types
     - Feature must be gated behind the `SCSIMultiIOThread` feature gate. The feature is in Developer Preview, and the gate is disabled by default, so a cluster administrator must enable it manually on the HyperConverged (HCO) CR, which propagates it to the KubeVirt CR
     - The new multi-threaded `auto` policy must be applied to both virtio-blk and virtio-scsi devices when the `SCSIMultiIOThread` feature gate is enabled. The `MultiIOThreadAutoPolicy` setting is tied to the feature gate and is not exposed to users on the HyperConverged (HCO) CR; it exists only to preserve the legacy single round-robin `auto` behavior for virtio-blk once the feature gate is eventually removed
-    - Thread count allocated to disks must not exceed the number of virtqueues (equal to vCPU count) for both virtio-blk and virtio-scsi
+    - The number of I/O threads mapped to the virtio-scsi controller must not exceed its number of virtqueues (equal to vCPU count) under any policy. Under the `auto` policy, the auto thread pool (and therefore each virtio-blk disk's allocation) is also capped at the vCPU count; under the `supplementalPool` policy, the domain allocates the full requested pool and virtio-blk disks are mapped to the full pool
 
 - [x] **Understand Value and Customer Use Cases**
   - *Describe the feature's value to customers:* Customers running database or storage-intensive workloads on VMs with multiple virtio-scsi disks can achieve higher I/O throughput by distributing I/O processing across multiple host threads, eliminating the single-thread bottleneck on the SCSI controller.
@@ -69,6 +69,7 @@ The primary benefit is improved I/O throughput for storage-intensive workloads s
     - With the shared policy, the SCSI controller maps all its virtqueues to a single shared I/O thread
     - With the auto policy, each virtio-blk disk and the SCSI controller's virtqueues are allocated the full pool of non-dedicated I/O threads, up to a maximum of one thread per virtqueue (one virtqueue per vCPU)
     - With the auto policy, the non-dedicated I/O thread pool itself is capped at a maximum of 8 threads regardless of the number of disks or vCPUs; workloads that require a larger pool must use the supplementalPool policy
+    - With the auto policy, disks that request `dedicatedIOThread` do not contribute to the auto pool size; they receive their own exclusive I/O thread outside the auto pool
     - With the supplementalPool policy, the SCSI controller maps its virtqueues to I/O threads drawn from the supplemental pool, which is shared with the virtio-blk disks (the same supplemental pool is used for both device types; there is no separate pool reserved for the SCSI controller)
     - Hotplugging virtio-scsi disks into a running VM with IOThreadsPolicy set uses the thread pool established at VM startup; a continuous fio writer on existing disks must complete with no I/O errors
     - Live migration of a VM with IOThreadsPolicy set must preserve the policy behavior on the destination node; a continuous fio writer on all disks must complete with no I/O errors
@@ -148,12 +149,13 @@ The primary benefit is improved I/O throughput for storage-intensive workloads s
 - **[P0]** Verify that setting dedicatedIOThread on a virtio-scsi disk is rejected at the VM admitter level with a validation error
 - **[P0]** Verify that the `auto` policy allocates the full auto thread pool to the SCSI controller's virtqueues when the `SCSIMultiIOThread` feature gate is enabled
 - **[P0]** Verify that the `auto` policy allocates the full auto thread pool to each virtio-blk disk when the `SCSIMultiIOThread` feature gate is enabled
+- **[P0]** Verify that the `auto` policy sizes the auto thread pool only from auto-eligible disks, excluding virtio-blk disks that request `dedicatedIOThread`
 - **[P0]** Verify that VMs with mixed virtio-blk and virtio-scsi disks deliver correct I/O behavior for both device types under each policy
 - **[P1]** Verify VM creation is rejected with a version-unsupported validation error when libvirt/QEMU are below the minimum (libvirt < 11.2.0 or QEMU < 10.0)
 - **[P1]** Verify that with the `SCSIMultiIOThread` feature gate disabled, the `auto` policy retains legacy single round-robin thread behavior for virtio-blk disks
 - **[P1]** Verify that hotplugging a virtio-scsi disk into a running VM with IOThreadsPolicy set uses the existing thread pool and that a continuous fio writer on existing disks completes with no I/O errors
-- **[P1]** Verify that I/O thread allocation per disk does not exceed the number of virtqueues (equal to vCPU count) for both virtio-blk and virtio-scsi, even when the policy would otherwise allocate more threads
-- **[P1]** Verify that the `auto` policy caps the non-dedicated I/O thread pool at a maximum of 8 threads, even on VMs with many disks and more than 8 vCPUs, and that the `supplementalPool` policy can exceed this maximum (bounded only by the virtqueue/vCPU count)
+- **[P1]** Verify that the number of I/O threads mapped to the virtio-scsi controller does not exceed its number of virtqueues (equal to vCPU count) under every policy, and that with the `supplementalPool` policy the domain still allocates the full requested pool and virtio-blk disks are mapped to the full pool
+- **[P1]** Verify that the `auto` policy caps the non-dedicated I/O thread pool at a maximum of 8 threads, even on VMs with many disks and more than 8 vCPUs, and that the `supplementalPool` policy can exceed this maximum (the domain allocates the full requested pool; only the virtio-scsi controller's mapping is capped at the virtqueue/vCPU count)
 - **[P1]** Verify that live migration of a VM with IOThreadsPolicy preserves the policy behavior on the destination node and that a continuous fio writer on all disks completes with no I/O errors
 - **[P1]** Verify that IOThreadsPolicy (auto) produces the expected I/O thread allocation and delivers correct I/O for Windows VMs with virtio-scsi disks when the feature gate is enabled
 
@@ -197,7 +199,7 @@ The primary benefit is improved I/O throughput for storage-intensive workloads s
   - *Details:* Not executed within this STP; performance benchmarking for this feature is owned and tracked by the perf team under [PERFSCALE-5979](https://redhat.atlassian.net/browse/PERFSCALE-5979)
 
 - [ ] **Scale Testing** — Validates feature behavior under increased load and at production-like scale
-  - *Details:* Not applicable; thread allocation is per-VM and bounded by vCPU count. No cluster-level scaling behavior is introduced.
+  - *Details:* Not applicable; thread allocation is per-VM (bounded by the vCPU count and the 8-thread maximum under `auto`, and by the user-specified pool size under `supplementalPool`). No cluster-level scaling behavior is introduced.
 
 - [ ] **Security Testing** — Verifies security requirements, RBAC, authentication, authorization, and vulnerability scanning
   - *Details:* Not applicable; no new RBAC roles, security boundaries, or authentication changes are introduced. Existing VM access controls apply.
@@ -323,7 +325,7 @@ The following conditions must be met before testing can begin:
   - *Priority:* P0
 
 - **[CNV-59316]** — As a user, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
-  - *Test Scenario:* [Tier 1] Verify auto IOThreadsPolicy on a VM (4 vCPUs, 2 virtio-scsi disks, 1 virtio-blk disk) with the `SCSIMultiIOThread` feature gate enabled shows in the domain XML that each virtio-blk disk and the SCSI controller's virtqueues are mapped across the auto pool, whose size is derived from the number of auto-eligible disks (capped at 8, fixed at startup)
+  - *Test Scenario:* [Tier 1] Verify auto IOThreadsPolicy on a VM (4 vCPUs, 2 virtio-scsi disks, 1 virtio-blk disk, plus 1 additional virtio-blk disk that requests `dedicatedIOThread`) with the `SCSIMultiIOThread` feature gate enabled shows in the domain XML that the non-dedicated virtio-blk disk and the SCSI controller's virtqueues are mapped across the auto pool, whose size is derived only from the 3 auto-eligible disks (capped at 8, fixed at startup) and matches the pool size of the same VM without the dedicated disk, while the dedicated virtio-blk disk is mapped to its own exclusive iothread outside the auto pool
   - *Priority:* P0
 
 - **[CNV-59316]** — As a user, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
@@ -355,7 +357,7 @@ The following conditions must be met before testing can begin:
   - *Priority:* P1
 
 - **[CNV-59316]** — As a user, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
-  - *Test Scenario:* [Tier 1] Verify on a VM with 2 vCPUs where only the virtio-blk disk requests dedicatedIOThread, plus a supplemental pool size of 8, that the domain XML shows iothread allocation for both the virtio-blk and virtio-scsi disks clamped to 2 (the vCPU/virtqueue count), not 8
+  - *Test Scenario:* [Tier 1] Verify on a VM with 2 vCPUs, 1 virtio-blk disk and 1 virtio-scsi disk, using the supplementalPool policy with a pool size of 8 and the `SCSIMultiIOThread` feature gate enabled, that the domain XML shows 8 domain iothreads, the virtio-blk disk mapped to all 8 pool iothreads, and the virtio-scsi controller mapped to only 2 iothreads (its virtqueue/vCPU count), not 8
   - *Priority:* P1
 
 - **[CNV-59316]** — As a user, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
@@ -367,7 +369,7 @@ The following conditions must be met before testing can begin:
   - *Priority:* P1
 
 - **[CNV-59316]** — As a cluster admin, I want to use the supplementalPool policy with hotplug-heavy workloads so that the SCSI controller has a sufficient thread pool for dynamically added disks
-  - *Test Scenario:* [Tier 2] Verify on a VM with more than 8 vCPUs that the supplementalPool policy with an explicit pool size greater than 8 allocates more than 8 iothreads (unlike the auto policy's 8-thread maximum), bounded only by the virtqueue/vCPU count
+  - *Test Scenario:* [Tier 2] Verify on a VM with more than 8 vCPUs, at least 1 virtio-blk disk and 1 virtio-scsi disk, using the supplementalPool policy with an explicit pool size greater than 8 and the `SCSIMultiIOThread` feature gate enabled, that the domain XML shows the full requested pool of domain iothreads (more than 8, unlike the auto policy's 8-thread maximum), each virtio-blk disk mapped to the full pool, and the virtio-scsi controller mapped to the smaller of the pool size and its virtqueue/vCPU count
   - *Priority:* P1
 
 - **[CNV-59316]** — As a user, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
