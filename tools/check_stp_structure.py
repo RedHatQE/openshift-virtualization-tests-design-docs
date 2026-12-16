@@ -146,14 +146,20 @@ def resolve_base_ref(root: Path, base_ref: str | None) -> tuple[str | None, str 
             return None, "base ref must not start with '-'"
         oid = _git_oid(root, "merge-base", "HEAD", base_ref) or _git_oid(root, "rev-parse", "--verify", f"{base_ref}^{{commit}}")
         return (oid, None) if oid else (None, f"cannot resolve base ref {base_ref!r}")
-    for candidate in DEFAULT_BASE_REFS:
-        if oid := _git_oid(root, "merge-base", "HEAD", candidate):
-            return oid, None
-    # PR merge commits (e.g. refs/pull/<N>/merge) place the base branch at HEAD^1.
-    if _git_oid(root, "rev-parse", "--verify", "HEAD^2^{commit}") and (
-        parent1 := _git_oid(root, "rev-parse", "--verify", "HEAD^1^{commit}")
-    ):
-        return parent1, None
+    # Prefer the newest remote merge-base so a stale remote doesn't flag merged STPs as new (incomparable bases keep priority order); fall back to local main only if no remote ref exists.
+    candidates: list[str] = []
+    for candidate in DEFAULT_BASE_REFS[:-1]:
+        if (oid := _git_oid(root, "merge-base", "HEAD", candidate)) and oid not in candidates:
+            candidates.append(oid)
+    if candidates:
+        best = candidates[0]
+        for oid in candidates[1:]:
+            anc = _run_git(root, "merge-base", "--is-ancestor", best, oid)
+            if anc and anc.returncode == 0:
+                best = oid
+        return best, None
+    if oid := _git_oid(root, "merge-base", "HEAD", DEFAULT_BASE_REFS[-1]):
+        return oid, None
     # Refuse silent HEAD fallback when commits exist (avoids diffing committed STPs against themselves); unborn repos treat all STPs as new.
     head = _run_git(root, "rev-parse", "--verify", "HEAD^{commit}")
     if head and head.returncode == 0:

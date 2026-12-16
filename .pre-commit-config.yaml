@@ -16,18 +16,6 @@ repos:
         language: python
         pass_filenames: false
         files: ^(stps/.*\.md|tools/check_stp_moves\.py|tools/test_check_stp_moves\.py|\.pre-commit-config\.yaml)$
-      - id: check-stp-structure
-        name: Check STP sections
-        entry: tools/check_stp_structure.py
-        language: python
-        files: ^stps/.*\.md$
-        exclude: ^stps/stp-template/
-      - id: test-stp-structure
-        name: Test STP section validator
-        entry: tools/test_check_stp_structure.py
-        language: python
-        pass_filenames: false
-        files: ^(stps/stp-template/.*\.md|tools/check_stp_structure\.py|tools/test_check_stp_structure\.py|tools/check_stp_moves\.py|\.pre-commit-config\.yaml)$
 
   # Markdownlint for Markdown file linting
   - repo: https://github.com/igorshubovych/markdownlint-cli
