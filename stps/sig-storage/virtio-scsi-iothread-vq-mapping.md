@@ -53,8 +53,8 @@ The primary benefit is improved I/O throughput for storage-intensive workloads s
 - [x] **Understand Value and Customer Use Cases**
   - *Describe the feature's value to customers:* Customers running database or storage-intensive workloads on VMs with multiple virtio-scsi disks can achieve higher I/O throughput by distributing I/O processing across multiple host threads, eliminating the single-thread bottleneck on the SCSI controller.
   - *List the customer use cases identified:*
-    - As a user, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
-    - As a user, I want VMs using the auto policy to benefit from per-queue IOThread assignment regardless of bus type
+    - As a VM owner, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
+    - As a VM owner, I want VMs using the auto policy to benefit from per-queue IOThread assignment regardless of bus type
     - As a cluster admin, I want to use the supplementalPool policy with hotplug-heavy workloads so that the SCSI controller has a sufficient thread pool for dynamically added disks
 
 - [x] **Testability**
@@ -112,7 +112,7 @@ The primary benefit is improved I/O throughput for storage-intensive workloads s
     - Maturity: DP in KubeVirt 1.10 (OCP 5.1)
     - `MultiIOThreadAutoPolicy` is a KubeVirt CR configuration (not a feature gate) that controls whether virtio-blk disks receive the multi-threaded `auto` policy. It is not exposed to users on the HyperConverged (HCO) CR: its state is tied to the `SCSIMultiIOThread` feature gate (gate on → multi-threaded auto for virtio-blk; gate off → legacy single round-robin auto), and it is retained only for backwards compatibility once the gate is eventually removed
     - virtio-scsi and virtio-blk both receive multi-threaded `auto` whenever the `SCSIMultiIOThread` feature gate is enabled; there is no user-facing way to enable the gate while keeping the legacy `auto` behavior for virtio-blk
-    - `dedicatedIOThread` + SCSI rejection at the VM admitter is pre-existing behavior, not introduced by this feature and out of scope
+    - `dedicatedIOThread` + SCSI rejection at the VM admitter is pre-existing behavior, not introduced by this feature; it is kept in scope as a P0 negative guardrail test
     - Requires libvirt 11.2.0+ / QEMU 10.0+; unsupported versions must reject VM creation with a clear error — silent degradation to single-thread is not acceptable
     - Thread-to-virtqueue mapping is verified via domain XML inspection or guest I/O distribution, not a user-facing API
     - Under auto policy, hotplug is bounded by the startup thread-pool size; heavy-hotplug users should use `supplementalPool`
@@ -166,6 +166,7 @@ The primary benefit is improved I/O throughput for storage-intensive workloads s
 *Regression*
 
 - **[P1]** Verify that disabling the feature gate on a running cluster does not disrupt existing VMs or their I/O workloads, and that restarted VMs revert to single-thread SCSI controller behavior and the `auto` policy reverts to single round-robin thread assignment
+
 **Out of Scope (Testing Scope Exclusions)**
 
 - **Adding new IOThreadsPolicy values**
@@ -312,59 +313,51 @@ The following conditions must be met before testing can begin:
 
 ### **III. Test Scenarios & Traceability**
 
-- **[CNV-59316]** — As a user, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
+- **[CNV-59316]** — As a VM owner, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
   - *Test Scenario:* [Tier 1] Verify that on a default cluster (feature gate never enabled), the domain XML shows the SCSI controller mapped to a single iothread regardless of the IOThreadsPolicy value set on the VM spec
   - *Priority:* P0
 
-- **[CNV-59316]** — As a user, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
+- **[CNV-59316]** — As a VM owner, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
   - *Test Scenario:* [Tier 1] Verify VM with virtio-scsi disks and feature gate explicitly disabled shows a single iothread mapped to the SCSI controller in the domain XML, regardless of IOThreadsPolicy
   - *Priority:* P0
 
-- **[CNV-59316]** — As a user, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
+- **[CNV-59316]** — As a VM owner, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
   - *Test Scenario:* [Tier 1] Verify shared IOThreadsPolicy on a VM (4 vCPUs, 2 virtio-scsi disks, 1 virtio-blk disk) produces exactly 1 iothread in the domain XML, with all SCSI controller virtqueues and all virtio-blk disks mapped to that single iothread
   - *Priority:* P0
 
-- **[CNV-59316]** — As a user, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
+- **[CNV-59316]** — As a VM owner, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
   - *Test Scenario:* [Tier 1] Verify auto IOThreadsPolicy on a VM (4 vCPUs, 2 virtio-scsi disks, 1 virtio-blk disk, plus 1 additional virtio-blk disk that requests `dedicatedIOThread`) with the `SCSIMultiIOThread` feature gate enabled shows in the domain XML that the non-dedicated virtio-blk disk and the SCSI controller's virtqueues are mapped across the auto pool, whose size is derived only from the 3 auto-eligible disks (capped at 8, fixed at startup) and matches the pool size of the same VM without the dedicated disk, while the dedicated virtio-blk disk is mapped to its own exclusive iothread outside the auto pool
   - *Priority:* P0
 
-- **[CNV-59316]** — As a user, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
+- **[CNV-59316]** — As a VM owner, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
   - *Test Scenario:* [Tier 1] Verify supplementalPool IOThreadsPolicy on a VM (4 vCPUs, 2 virtio-scsi disks, 1 virtio-blk disk) shows in the domain XML that the SCSI controller virtqueues and the virtio-blk disks are mapped to iothreads drawn from the same shared supplemental pool (no separate pool is reserved for the SCSI controller)
   - *Priority:* P0
 
-- **[CNV-59316]** — As a user, I want VMs using the auto policy to benefit from per-queue IOThread assignment regardless of bus type
+- **[CNV-59316]** — As a VM owner, I want VMs using the auto policy to benefit from per-queue IOThread assignment regardless of bus type
   - *Test Scenario:* [Tier 1] Verify auto IOThreadsPolicy on a VM (4 vCPUs, 2 virtio-blk disks, no virtio-scsi) with the `SCSIMultiIOThread` feature gate enabled shows in the domain XML that the virtio-blk disks are mapped across the auto pool (sized from the number of auto-eligible disks, capped at 8, fixed at startup), not a single round-robin thread
   - *Priority:* P0
 
-- **[CNV-59316]** — As a user, I want the `auto` policy to fall back to legacy behavior when the feature is disabled
+- **[CNV-59316]** — As a VM owner, I want the `auto` policy to fall back to legacy behavior when the feature is disabled
   - *Test Scenario:* [Tier 1] Verify auto IOThreadsPolicy on a VM (4 vCPUs, 2 virtio-blk disks, no virtio-scsi) with the `SCSIMultiIOThread` feature gate disabled shows in the domain XML that each virtio-blk disk is assigned a single round-robin iothread (legacy behavior)
   - *Priority:* P1
 
-- **[CNV-59316]** — As a user, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
-  - *Test Scenario:* [Tier 2] Verify shared IOThreadsPolicy on a VM (4 vCPUs, 2 virtio-scsi disks, 2 virtio-blk disks) with the `SCSIMultiIOThread` feature gate enabled shows in the domain XML that all SCSI controller virtqueues and all virtio-blk disks share a single iothread
-  - *Priority:* P0
-
-- **[CNV-59316]** — As a user, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
-  - *Test Scenario:* [Tier 2] Verify auto IOThreadsPolicy on a VM (4 vCPUs, 2 virtio-scsi disks, 2 virtio-blk disks) with the `SCSIMultiIOThread` feature gate enabled shows in the domain XML that all devices (SCSI controller virtqueues and virtio-blk disks) are mapped across the auto pool, sized from the number of auto-eligible disks (capped at 8, fixed at startup)
-  - *Priority:* P0
-
-- **[CNV-59316]** — As a user, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
-  - *Test Scenario:* [Tier 2] Verify supplementalPool IOThreadsPolicy on a VM (4 vCPUs, 2 virtio-scsi disks, 2 virtio-blk disks) with the `SCSIMultiIOThread` feature gate enabled shows in the domain XML that the SCSI controller virtqueues and the virtio-blk disks are mapped to iothreads drawn from the same shared supplemental pool (no separate pool is reserved for the SCSI controller)
+- **[CNV-59316]** — As a VM owner, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
+  - *Test Scenario:* [Tier 2] Verify auto IOThreadsPolicy on a VM (2 vCPUs, 2 virtio-scsi disks, 2 virtio-blk disks) with the `SCSIMultiIOThread` feature gate enabled shows in the domain XML that the auto pool is capped at 2 iothreads (the vCPU count, below the 4 auto-eligible disks), with both virtio-blk disks and the SCSI controller's virtqueues mapped to those 2 iothreads
   - *Priority:* P0
 
 - **[CNV-59316]** — As a cluster admin, I want to use the supplementalPool policy with hotplug-heavy workloads so that the SCSI controller has a sufficient thread pool for dynamically added disks
   - *Test Scenario:* [Tier 2] Verify hotplugging a virtio-scsi disk into a running VM with IOThreadsPolicy uses the existing thread pool and a continuous fio writer on existing disks completes with no I/O errors
   - *Priority:* P1
 
-- **[CNV-59316]** — As a user, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
+- **[CNV-59316]** — As a VM owner, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
   - *Test Scenario:* [Tier 1] Verify on a VM with 2 vCPUs, 1 virtio-blk disk and 1 virtio-scsi disk, using the supplementalPool policy with a pool size of 8 and the `SCSIMultiIOThread` feature gate enabled, that the domain XML shows 8 domain iothreads, the virtio-blk disk mapped to all 8 pool iothreads, and the virtio-scsi controller mapped to only 2 iothreads (its virtqueue/vCPU count), not 8
   - *Priority:* P1
 
-- **[CNV-59316]** — As a user, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
+- **[CNV-59316]** — As a VM owner, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
   - *Test Scenario:* [Tier 1] Verify that creating a VM that sets dedicatedIOThread on a virtio-scsi disk is rejected at the VM admitter level with a validation error (dedicatedIOThread is not compatible with SCSI disks, since the SCSI controller cannot map an exclusive thread to an individual disk)
   - *Priority:* P0
 
-- **[CNV-59316]** — As a user, I want VMs using the auto policy to benefit from per-queue IOThread assignment regardless of bus type
+- **[CNV-59316]** — As a VM owner, I want VMs using the auto policy to benefit from per-queue IOThread assignment regardless of bus type
   - *Test Scenario:* [Tier 1] Verify on a VM with more than 8 vCPUs and more than 8 auto-eligible disks, using the auto policy with the `SCSIMultiIOThread` feature gate enabled, that the domain XML shows the non-dedicated auto thread pool capped at 8 iothreads (not scaled to the disk or vCPU count), with each virtio-blk disk and the SCSI controller's virtqueues mapped into that 8-thread pool
   - *Priority:* P1
 
@@ -372,43 +365,43 @@ The following conditions must be met before testing can begin:
   - *Test Scenario:* [Tier 2] Verify on a VM with more than 8 vCPUs, at least 1 virtio-blk disk and 1 virtio-scsi disk, using the supplementalPool policy with an explicit pool size greater than 8 and the `SCSIMultiIOThread` feature gate enabled, that the domain XML shows the full requested pool of domain iothreads (more than 8, unlike the auto policy's 8-thread maximum), each virtio-blk disk mapped to the full pool, and the virtio-scsi controller mapped to the smaller of the pool size and its virtqueue/vCPU count
   - *Priority:* P1
 
-- **[CNV-59316]** — As a user, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
+- **[CNV-59316]** — As a VM owner, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
   - *Test Scenario:* [Tier 2] Verify live migration preserves I/O thread allocation on the SCSI controller and a continuous fio writer on all disks completes with no I/O errors
   - *Priority:* P1
 
-- **[CNV-59316]** — As a user, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
+- **[CNV-59316]** — As a VM owner, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
   - *Test Scenario:* [Tier 2] Verify disabling the feature gate does not disrupt I/O on running VMs that have IOThreadsPolicy set
   - *Priority:* P1
 
-- **[CNV-59316]** — As a user, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
+- **[CNV-59316]** — As a VM owner, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
   - *Test Scenario:* [Tier 2] Verify that a VM restarted after the feature gate is disabled reverts to single-thread SCSI controller behavior and the `auto` policy reverts to single round-robin thread assignment
   - *Priority:* P1
 
-- **[CNV-59316]** — As a user, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
+- **[CNV-59316]** — As a VM owner, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
   - *Test Scenario:* [Tier 2] Verify that creating a VM with IOThreadsPolicy and the feature gate enabled is rejected with a validation error on environments with libvirt < 11.2.0 or QEMU < 10.0
   - *Priority:* P1
 
-- **[CNV-59316]** — As a user, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
+- **[CNV-59316]** — As a VM owner, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
   - *Test Scenario:* [Tier 2] Verify that enabling the feature gate after an upgrade allows an existing VM with IOThreadsPolicy to use the policy-based SCSI controller allocation on next restart
   - *Priority:* P1
 
-- **[CNV-59316]** — As a user, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
+- **[CNV-59316]** — As a VM owner, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
   - *Test Scenario:* [Tier 2] Verify that disabling the feature gate after an upgrade does not disrupt running VMs and that restarted VMs revert to single-thread SCSI controller behavior and the `auto` policy reverts to single round-robin thread assignment
   - *Priority:* P1
 
-- **[CNV-59316]** — As a user, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
+- **[CNV-59316]** — As a VM owner, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
   - *Test Scenario:* [Tier 2] Verify that snapshot and restore of a VM with IOThreadsPolicy set completes successfully and the restored VM spec preserves the IOThreadsPolicy field
   - *Priority:* P1
 
-- **[CNV-59316]** — As a user, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
+- **[CNV-59316]** — As a VM owner, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
   - *Test Scenario:* [Tier 2] Verify that backup and restore of a VM with IOThreadsPolicy set completes successfully and the restored VM spec preserves the IOThreadsPolicy field
   - *Priority:* P1
 
-- **[CNV-59316]** — As a user, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
+- **[CNV-59316]** — As a VM owner, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
   - *Test Scenario:* [Tier 3] Verify a Windows VM (4 vCPUs, 2 virtio-scsi disks) with IOThreadsPolicy auto and the `SCSIMultiIOThread` feature gate enabled starts successfully, shows the expected iothread-to-virtqueue assignment in the domain XML, and delivers I/O on all disks
   - *Priority:* P1
 
-- **[CNV-59316]** — As a user, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
+- **[CNV-59316]** — As a VM owner, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
   - *Test Scenario:* [Tier 3] Verify a Windows VM (4 vCPUs, 2 virtio-scsi disks, 1 virtio-blk disk) with IOThreadsPolicy auto and the `SCSIMultiIOThread` feature gate enabled shows correct iothread-to-device assignment for both device types in the domain XML and delivers I/O on all disks
   - *Priority:* P1
 
