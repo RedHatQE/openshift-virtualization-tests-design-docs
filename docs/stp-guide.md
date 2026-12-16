@@ -32,6 +32,11 @@ This guide does not restate those instructions; it maps the template's parts and
 process around them.
 If this guide and the template ever disagree, the template wins and the guide must be fixed.
 
+Do not add, remove, rename, or reorder template sections. Section headings are checked automatically by
+[`tools/check_stp_structure.py`](../tools/check_stp_structure.py) in the PR `tox` check (`tox -e stp-structure`): new STPs must match the
+template's sections in order, and edits to existing STPs cannot remove template sections or add non-template
+or duplicate ones (moved-STP stubs are exempt).
+
 | Template part | Purpose |
 |:--------------|:--------|
 | Metadata & Tracking, Feature Overview | Identify the feature (links, maturity, owners) and explain it to a reader who has not seen it before |
@@ -165,6 +170,7 @@ section; they apply to testing goals and scenarios alike. See "Phase tag" there 
 - Traceability holds: every non-regression Testing Goal has a Section III scenario, and every acceptance
   criterion is covered by a scenario or by named existing regression coverage in Test Strategy
 - Every limitation, exclusion and risk entry is signed off (see Constraint Categories)
+- Section headings match the template (`tools/check_stp_structure.py` runs in the PR `tox` check via `tox -e stp-structure`)
 
 ## Moving an STP
 
