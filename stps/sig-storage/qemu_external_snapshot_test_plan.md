@@ -326,7 +326,7 @@ None identified from the supplied lab information; environment readiness must be
 - **[CNV-97387]** — As a VM owner, I want snapshot results to identify fallback outcomes and storage failures
   - *Test Scenario:* **TS-10**: [Tier 1] Request an External snapshot without a guest agent and verify that it reaches Ready, is reported as crash-consistent, and reports Direct mode.
     - *Priority:* P1
-  - *Test Scenario:* **TS-11**: [Tier 1] Request an External snapshot when the Linux guest filesystem freeze fails. Verify that the request produces no snapshot and reports a freeze error advising a retry in Direct mode.
+  - *Test Scenario:* **TS-11**: [Tier 1] Request an External snapshot when the Linux guest filesystem freeze fails. Verify that the request produces no snapshot and reports a freeze error advising a retry in Direct mode. Verify that the VM stays running without a restart. Once the fault clears, verify that previously acknowledged writes remain readable and new writes succeed on each affected filesystem.
     - *Priority:* P1
   - *Test Scenario:* **TS-12**: [Tier 1] Trigger a storage error during capture after temporary storage is allocated. Verify that the snapshot reports the storage error and never reports Ready, and that the VM stays running and acknowledged writes stay readable. After recovery, verify that new guest writes succeed and temporary storage is released.
     - *Priority:* P1
@@ -377,7 +377,7 @@ None identified from the supplied lab information; environment readiness must be
 - **[VIRTSTRAT-758]** — As a Windows application owner, I want recoverable application-consistent snapshots
   - *Test Scenario:* **TS-28**: [Tier 3] Verify restored multi-disk VSS application data is consistent despite slow storage completion
     - *Priority:* P1
-  - *Test Scenario:* **TS-29**: [Tier 3] Request an External snapshot when the Windows VSS freeze fails. Verify that the request produces no snapshot and reports a freeze error advising a retry in Direct mode. The message identifies the failed freeze and is distinguishable from the volume snapshot error reported for a storage capture failure (TS-12).
+  - *Test Scenario:* **TS-29**: [Tier 3] Request an External snapshot when the Windows VSS freeze fails. Verify that the request produces no snapshot and reports a freeze error advising a retry in Direct mode. The message identifies the failed freeze and is distinguishable from the volume snapshot error reported for a storage capture failure (TS-12). Verify that the VM stays running without a restart. Once the fault clears, verify that previously healthy VSS writers respond to a status check and are no longer frozen, previously acknowledged writes remain readable, and new guest writes succeed.
     - *Priority:* P1
 
 - **[CNV-97387]** — As a VM owner, I want capture to handle VM lifecycle and disk configuration
