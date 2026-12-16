@@ -7,10 +7,8 @@
 # not only the enabled ones, which is what keeps [Tier 1] a label an STP scenario
 # can carry.
 #
-# Consequence: a Tier 1 scenario produces no stub and no test. stub-generator
-# logs it as unmapped in Step 3 and reports a coverage ERROR in Step 5. Expect
-# that ERROR for mixed-tier STDs; exempting disabled tiers upstream is outside
-# this repository.
+# Consequence: a Tier 1 scenario produces no stub and no test, and STD
+# coverage validation does not count disabled-tier scenarios as missing.
 #
 # A SIG overrides `description`, and adds `default_package` and `reference_tests`
 # where its upstream Go package exists.
