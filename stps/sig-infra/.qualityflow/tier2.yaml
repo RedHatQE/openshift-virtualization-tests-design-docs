@@ -1,0 +1,13 @@
+# Tier 2 for sig-infra.
+description: >-
+  Boot sources working together end to end: a golden image combined with a
+  common template or instance type to boot a VM, cross-namespace golden-image
+  and boot-source multi-feature workflows, and upgrades that keep existing
+  sources bootable. Single-feature template, image, instance-type, or
+  cross-namespace template consumption checks with standard CI cost and
+  without non-default guests or special hardware/platform capabilities stay
+  Tier 1; costly, non-default-guest, or special-hardware/platform
+  single-feature checks (such as SAP, NUMA, or Windows instance types) route
+  to Tier 3.
+reference_tests:
+  - "https://github.com/RedHatQE/openshift-virtualization-tests/blob/main/tests/infrastructure/golden_images/test_common_templates_data_volumes.py"

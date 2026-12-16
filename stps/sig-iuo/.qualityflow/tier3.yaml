@@ -1,0 +1,8 @@
+# Tier 3 for sig-iuo.
+description: >-
+  Install/upgrade scopes needing dedicated cycles: multi-operator
+  upgrades, disconnected installs, upgrade windows longer than a CI lane.
+# TLS profile propagation is Tier 2 per stps/sig-iuo/.qualityflow/tier2.yaml,
+# and no standalone multi-operator/disconnected Tier 3 exemplar module exists
+# yet; null unsets inherited reference_tests cleanly.
+reference_tests: null
