@@ -380,28 +380,76 @@ class CheckStpStructureTest(unittest.TestCase):
         with mock.patch.dict(os.environ, {BASE_REF_ENV: ""}):
             self.assertEqual(resolve_base_ref(root, None), (base_oid, None))
 
-    def test_merge_commit_head_parent_autodetection(self):
+    def test_merge_commit_without_default_base_ref_fails(self):
         legacy_rel = "stps/sig-virt/legacy.md"
         broken_rel = "stps/sig-virt/broken-new.md"
-        root, base_oid = self.make_repo({legacy_rel: LEGACY_STP})
-        self.git(root, "branch", "-M", "main")
-        self.git(root, "checkout", "-b", "pr-branch")
+        root, _ = self.make_repo({legacy_rel: LEGACY_STP})
+        self.git(root, "branch", "-M", "base-branch")
+        self.git(root, "checkout", "-b", "feature")
         self.write_file(root, broken_rel, "# Broken\n")
         self.git(root, "add", broken_rel)
         self.git(root, "commit", "-m", "add broken new stp")
-        self.git(root, "checkout", "main")
-        self.git(root, "merge", "--no-ff", "-m", "merge pr", "pr-branch")
-        self.git(root, "checkout", "--detach", "HEAD")
-        self.git(root, "branch", "-D", "main", "pr-branch")
+        self.git(root, "checkout", "base-branch")
+        self.git(root, "commit", "--allow-empty", "-m", "advance base")
+        base_head = self.git(root, "rev-parse", "HEAD")
+        self.git(root, "checkout", "feature")
+        self.git(root, "merge", "--no-ff", "-m", "merge base into feature", "base-branch")
+        self.git(root, "branch", "-D", "base-branch")
+
+        self.assertEqual(self.git(root, "rev-parse", "HEAD^2"), base_head)
+        oid, err = resolve_base_ref(root, None)
+        self.assertIsNone(oid)
+        self.assertIsNotNone(err)
+        self.assertIn("cannot resolve a default base ref", err)
+        self.assertEqual(validate(root), [err])
+
+        for mode, env_val, arg_val in (("arg", None, base_head), ("env", base_head, None)):
+            with self.subTest(mode=mode), mock.patch.dict(os.environ, {BASE_REF_ENV: env_val} if env_val else {}):
+                self.assertEqual(resolve_base_ref(root, arg_val), (base_head, None))
+                errors = validate(root, arg_val)
+                self.assertTrue(
+                    any(e.startswith(f"{broken_rel}:") and "missing template section" in e for e in errors),
+                    errors,
+                )
+                self.assertFalse(any(e.startswith(f"{legacy_rel}:") for e in errors), errors)
+
+    def test_default_base_ref_prefers_newest_merge_base(self):
+        legacy_rel = "stps/sig-virt/legacy.md"
+        root, older_oid = self.make_repo()
+        self.git(root, "branch", "-M", "feature")
+        self.write_file(root, legacy_rel, LEGACY_STP)
+        self.git(root, "add", legacy_rel)
+        self.git(root, "commit", "-m", "add legacy stp")
+        newer_oid = self.git(root, "rev-parse", "HEAD")
+        self.write_file(root, "stps/sig-virt/new.md", PARENT_TMPL)
+        self.git(root, "add", "stps/sig-virt/new.md")
+        self.git(root, "commit", "-m", "add valid new stp")
+
+        for case, upstream_oid, origin_oid in (
+            ("upstream_stale", older_oid, newer_oid),
+            ("origin_stale", newer_oid, older_oid),
+        ):
+            with self.subTest(case=case):
+                self.git(root, "update-ref", "refs/remotes/upstream/main", upstream_oid)
+                self.git(root, "update-ref", "refs/remotes/origin/main", origin_oid)
+                self.assertEqual(resolve_base_ref(root, None), (newer_oid, None))
+                self.assertEqual(validate(root), [])
+
+    def test_local_main_ahead_of_remote_uses_remote_base_ref(self):
+        broken_rel = "stps/sig-virt/broken-on-main.md"
+        root, base_oid = self.make_repo()
+        self.git(root, "branch", "-M", "main")
+        self.git(root, "update-ref", "refs/remotes/origin/main", base_oid)
+        self.write_file(root, broken_rel, "# Broken\n")
+        self.git(root, "add", broken_rel)
+        self.git(root, "commit", "-m", "commit broken stp on main")
 
         self.assertEqual(resolve_base_ref(root, None), (base_oid, None))
-        self.assertEqual(base_oid, self.git(root, "rev-parse", "HEAD^1"))
         errors = validate(root)
         self.assertTrue(
             any(e.startswith(f"{broken_rel}:") and "missing template section" in e for e in errors),
             errors,
         )
-        self.assertFalse(any(e.startswith(f"{legacy_rel}:") for e in errors), errors)
 
     def test_untracked_draft_ignored_until_staged(self):
         root, _ = self.make_repo()
