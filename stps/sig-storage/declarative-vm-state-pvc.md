@@ -22,9 +22,11 @@
 - **EFI:** Extensible Firmware Interface.
 - **CBT:** QEMU Changed Block Tracking, which enables incremental backups of VM disks.
 - **CBT test disk:** A persistent guest disk on a dedicated PVC that supports online incremental backup. Keep the disk PVC and its VM volume name unchanged when moving VMState or attaching the disk to the adopter.
+- **Backup tracker:** User-facing resource that tracks a VM's CBT backup checkpoints for full and incremental backup chains.
 - **`DeclarativeVMState`:** Feature gate that allows a VM to reference an existing VMState PVC or request a new PVC through a volume claim template.
 - **`IncrementalBackup`:** Feature gate that makes full and incremental VM backups available.
-- **Declarative and implicit VMState:** With declarative VMState, the VM owner references or requests a PVC in the VM configuration. With implicit VMState, OpenShift Virtualization creates the PVC automatically.
+- **Declarative VMState:** The VM owner references or requests a VMState PVC in the VM configuration.
+- **Implicit VMState:** OpenShift Virtualization creates the VMState PVC automatically.
 - **Declarative-source snapshot:** A snapshot taken from a VM that explicitly references an existing VMState PVC or requests one through a volume claim template.
 - **Source storage:** The storage class or volume used before a clone or migration operation.
 
@@ -73,7 +75,7 @@ QE interprets the clone and migration requirements as preserving usable guest st
     - Compatibility and reliability: source adoption, clone and storage migration preserve saved guest state. Failed operations preserve the original volume and state.
     - Backup integrity requires preserving CBT history during same-VM VMState migration and clearing it on adoption by a different VM.
     - Observability: users can identify the active state volume and distinguish unavailable state, exclusive-use rejection and fresh-state fallback through VM status or warning events.
-    - Usability: II.2 covers API status, error, and warning feedback. The console and accessibility decision is pending in II.1.
+    - Usability: II.2 covers API status, error, and warning feedback. OpenShift web console and accessibility testing is documented as out of scope in II.1.
     - Downtime: Windows live storage migration must complete without stopping or restarting the guest.
     - Documentation: review release notes and clone/migration caveats against delivered behavior, including legacy-source, uncaptured-state, and storage-migration boundaries. Complete the reviews tracked by [CNV-79311](https://redhat.atlassian.net/browse/CNV-79311) and [CNV-79315](https://redhat.atlassian.net/browse/CNV-79315) before feature sign-off.
   - *Note any NFRs not covered and why:*
@@ -150,11 +152,11 @@ QE interprets the clone and migration requirements as preserving usable guest st
 
 - **Performance and scale benchmarking**
   - *Rationale:* QE will verify functional behavior within the lab's migration and storage limits. Jira and the design define no latency, throughput, or scale target to benchmark.
-  - *Sign-off (Quality Owner or Product Manager):* [Name/Date]
+  - *Sign-off (Quality Owner or Product Manager):* [Krzysztof Majcher](https://github.com/kmajcher-rh)/2026-12-17
 
 - **OpenShift web console workflows and accessibility**
-  - *Rationale:* The API exposes the active-volume status and actionable rejection and fallback feedback needed for these workflows. The QE owner will ask PM or UX whether testing the console and its accessibility would add customer value and record the approach here before accepting this exclusion.
-  - *Sign-off (Quality Owner or Product Manager):* [Name/Date]
+  - *Rationale:* Declarative VMState configuration, clone, and storage migration workflows are API/YAML-driven, and dedicated web console and accessibility testing does not add sufficient customer value for this release. API status, warning, and rejection feedback are covered in II.2.
+  - *Sign-off (Quality Owner or Product Manager):* [Krzysztof Majcher](https://github.com/kmajcher-rh)/2026-12-17
 
 **Test Limitations**
 
@@ -192,13 +194,13 @@ QE interprets the clone and migration requirements as preserving usable guest st
   - *Details:* Not applicable; no performance target is defined.
 
 - [ ] **Scale Testing** — Validates feature behavior under increased load and at production-like scale (e.g., large number of VMs, nodes, or concurrent operations)
-  - *Details:* See the proposed benchmarking exclusion in II.1. Run functional cases within the cluster's configured migration parallelism and available storage capacity.
+  - *Details:* See the benchmarking exclusion in II.1. Run functional cases within the cluster's configured migration parallelism and available storage capacity.
 
 - [x] **Security Testing** — Verifies security requirements, RBAC, authentication, authorization, and vulnerability scanning
   - *Details:* Verify captured vTPM and EFI state remains usable after clone or storage migration, and that uncaptured-state fallback creates independent fresh state. Run the existing exclusive-use check listed under Regression Testing.
 
 - [x] **Usability Testing** — Validates user-facing feedback
-  - *Details:* Through the API, verify that users can identify the active target PVC, understand why an uncaptured-state clone or source-only RWO migration is rejected, and distinguish fresh-state fallback from preservation. Reuse the missing and in-use errors covered by the regression checks. The console and accessibility decision is pending in II.1.
+  - *Details:* Through the API, verify that users can identify the active target PVC, understand why an uncaptured-state clone or source-only RWO migration is rejected, and distinguish fresh-state fallback from preservation. Reuse the missing and in-use errors covered by the regression checks. OpenShift web console and accessibility testing is documented as out of scope in II.1.
 
 - [ ] **Monitoring** — Does the feature require metrics and/or alerts?
   - *Details:* Not applicable; no new metric or alert requirement is defined.
@@ -399,4 +401,4 @@ This plan requires sign-off from at least one person per function.
 
 - Feature Owner: [Alvaro Romero](https://github.com/alromeros)
 - Quality Owner: [Dalia Frank](https://github.com/dalia-frank), [Jenia Peimer](https://github.com/jpeimer), [Ruth Netser](https://github.com/rnetser)
-- Product Manager: [Peter Lauterbach](https://github.com/peterclauterbach)
+- Product Manager: [Krzysztof Majcher](https://github.com/kmajcher-rh) on behalf of [Peter Lauterbach](https://github.com/peterclauterbach)
