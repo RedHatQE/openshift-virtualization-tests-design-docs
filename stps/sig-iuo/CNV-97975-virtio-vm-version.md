@@ -79,7 +79,7 @@ technology, and testability before formal test planning.
 - [x] **Non-Functional Requirements (NFRs)**
   - *List applicable NFRs and their targets:*
     - Monitoring: New Prometheus metric, recording rule, and alert with runbook
-    - Security: ConfigMap write requires admin namespace permission; metric does not introduce new exposure class beyond existing `kubevirt_vmi_guest_os_info`
+    - Security: Metric does not introduce new exposure class beyond existing `kubevirt_vmi_guest_os_info`; the ConfigMap is managed by HCO (manual writes are reconciled back) and no new RBAC roles are introduced
     - Scalability: Series cardinality bounded at ~6-10 per Windows VM; Linux VMs contribute zero series
     - Performance: `guest-get-devices` uses 30-minute cache TTL; minimal impact on stats poll
   - *Note any NFRs not covered and why:*
@@ -93,19 +93,19 @@ The limitations are documented to ensure alignment between development, QA, and 
 The following are confirmed product constraints accepted before testing begins.
 
 - **Windows-only:** The `guest-get-devices` command is Windows-only. Linux ships VirtIO drivers in-kernel and does not expose per-device info through the guest agent. Linux VMs produce no device series.
-  - *Sign-off:* [Name/Date — confirms awareness and acceptance of this limitation]
+  - *Sign-off:* Martin Tessun / Dec 17, 2026
 
 - **PCI devices only:** Only PCI devices are reported by the QEMU guest agent. Other device types (e.g., USB) are not surfaced.
-  - *Sign-off:* [Name/Date — confirms awareness and acceptance of this limitation]
+  - *Sign-off:* Martin Tessun / Dec 17, 2026
 
 - **No in-guest driver updates:** KubeVirt does not manage in-guest software. The feature reports driver versions but does not update them.
-  - *Sign-off:* [Name/Date — confirms awareness and acceptance of this limitation]
+  - *Sign-off:* Martin Tessun / Dec 17, 2026
 
 - **Existing VMs across upgrade:** VMs running during upgrade report no device data until live-migrated or restarted onto a new virt-launcher.
-  - *Sign-off:* [Name/Date — confirms awareness and acceptance of this limitation]
+  - *Sign-off:* Martin Tessun / Dec 17, 2026
 
 - **No per-namespace/per-VM policy overrides:** Deferred; driver currency is a driver property, not a VM property.
-  - *Sign-off:* [Name/Date — confirms awareness and acceptance of this limitation]
+  - *Sign-off:* Martin Tessun / Dec 17, 2026
 
 #### **3. Technology and Design Review**
 
@@ -150,7 +150,6 @@ This STP serves as the **overall roadmap for testing**, detailing the scope, app
 - **[P0]** Verify recording rule `vmi:kubevirt_vmi_guest_device_driver_build_number:max` correctly identifies (VMI, device) pairs with build numbers below the minimum
 - **[P1]** Verify `kubevirt_guest_device_driver_config_invalid` gauge is set to 1 when ConfigMap has unrecognized schema version, and previous valid mapping is retained
 - **[P1]** Verify driver monitoring capabilities are active out of the box in a fresh HCO installation without manual feature gate configuration
-- **[P1]** Verify alert fires with the default `drivers.yaml` shipped by CNV when a device's build number is below the shipped minimum
 - **[P1]** Verify alert does not fire for devices not covered by the ConfigMap mapping
 - **[P1]** Verify alert does not fire when a device's driver build number equals or exceeds the ConfigMap-defined minimum
 - **[P1]** Verify no device metric series are produced for a Windows VM when the guest agent is not running, and existing VMStatsCollector metrics for that VM are unaffected
@@ -168,7 +167,7 @@ The following items are explicitly Out of Scope for this test cycle and represen
 
 - **Windows VM availability**
   - Windows VMs with QEMU guest agent are required for end-to-end device metric validation. ConfigMap and alert logic can be tested with Linux-only clusters and synthesized metric data.
-  - *Sign-off:* [Name/Date — confirms awareness and acceptance of this limitation]
+  - *Sign-off:* Martin Tessun / Dec 17, 2026
 
 #### **2. Test Strategy**
 
@@ -178,7 +177,7 @@ The following items are explicitly Out of Scope for this test cycle and represen
   - *Details:* Core functional testing covers: metric emission from Windows VM guest agent data, ConfigMap-driven reference metric validation, recording rule evaluation, and alert firing. Alert resolution via in-guest driver update is covered by the Tier 3 alert resolution scenario (see Section III). Linux VM regression ensures no impact on existing metrics.
 
 - [x] **Automation Testing** — Confirms test automation plan is in place for CI and regression coverage
-  - *Details:* Tier 1 scenarios covered by existing upstream unit and functional tests in kubevirt and kubevirt-observability-controller. Tier 2 install-to-monitor scenario to be automated as a downstream functional test verifying the full gate-to-monitor workflow. Tier 3 Windows VM scenarios to be automated in the downstream Windows test suite.
+  - *Details:* Tier 1 scenarios covered by existing upstream unit and functional tests in kubevirt and kubevirt-observability-controller. Tier 2 install-to-monitor scenario to be automated as a downstream functional test verifying the out-of-the-box deployment workflow. Tier 3 Windows VM scenarios to be automated in the downstream Windows test suite.
 
 - [x] **Regression Testing** — Verifies that new changes do not break existing functionality
   - *Details:* Verify existing VMStatsCollector metrics are unaffected by the new `guest-get-devices` category. Verify unsupported agent commands (Linux VMs) do not fail entire VMI stats responses.
@@ -195,7 +194,7 @@ The following items are explicitly Out of Scope for this test cycle and represen
   - *Details:* N/A for initial release. Scale testing is deferred; see Risks section for the accepted scale risk with cardinality bounds.
 
 - [ ] **Security Testing** — Verifies security requirements
-  - *Details:* N/A — ConfigMap write requires admin namespace permission (existing Kubernetes RBAC). No new RBAC roles introduced beyond ClusterRole `list`/`watch` additions for the controller.
+  - *Details:* N/A — the ConfigMap is managed by HCO and not intended as a user-writable resource; manual changes are reconciled back to the shipped content. No new RBAC roles introduced beyond ClusterRole `list`/`watch` additions for the controller.
 
 - [ ] **Usability Testing** — Validates user experience
   - *Details:* N/A — deferred to CNV-92050, which carries its own STP. This STP covers the observability backend only.
@@ -211,8 +210,8 @@ The following items are explicitly Out of Scope for this test cycle and represen
 - [x] **Upgrade Testing** — Validates upgrade paths
   - *Details:* The `observeVMStat` feature gate is enabled by default and remains active across upgrade. VMs running during upgrade report no device data until live-migrated or restarted onto a new virt-launcher; device data appears after the first migration or restart. Existing metric regression coverage is provided by the Tier 1 Linux VM baseline scenario.
 
-- [x] **Dependencies** — Blocked by deliverables from other components/products
-  - *Details:* Blocked on CNV-93708 (VMStatsCollector/VEP #143) being available by default. Four repos involved: kubevirt/kubevirt, kubevirt/kubevirt-observability-controller, kubevirt/monitoring, kubevirt/hyperconverged-cluster-operator.
+- [x] **Dependencies** — Required deliverables from other components/products
+  - *Details:* Depended on CNV-93708 (VMStatsCollector/VEP #143) being available by default — delivered by Feature Freeze (Nov 30, 2026). Four repos involved: kubevirt/kubevirt, kubevirt/kubevirt-observability-controller, kubevirt/monitoring, kubevirt/hyperconverged-cluster-operator.
 
 - [x] **Cross Integrations** — Does the feature affect other features or require testing by other teams?
   - *Details:* UI team (CNV-92050) depends on these metrics for banner/notification feature. Doc team (CNV-97845, CNV-97849) documents metrics, alert, and runbook.
@@ -256,12 +255,12 @@ The following items are explicitly Out of Scope for this test cycle and represen
 
 The following conditions must be met before testing can begin:
 
-- [ ] Requirements and design documents are **approved and merged** (VEP #385)
-- [ ] Test environment can be **set up and configured** (see Section II.3 - Test Environment)
-- [ ] VMStatsCollector (VEP #143 / CNV-93708) is available by default
-- [ ] HCO changes merged: VMStatsCollector feature gate, observability controller deployment flags (CNV-98903)
-- [ ] Observability controller changes merged: device metric, ConfigMap loader, recording rule, alert (CNV-95504, CNV-97832, CNV-97833)
-- [ ] Windows VM images with QEMU guest agent available in test infrastructure
+- [x] Requirements and design documents are **approved and merged** (VEP #385)
+- [x] Test environment can be **set up and configured** (see Section II.3 - Test Environment)
+- [x] VMStatsCollector (VEP #143 / CNV-93708) is available by default
+- [x] HCO changes merged: observeVMStat feature gate, observability controller deployment flags (CNV-98903)
+- [x] Observability controller changes merged: device metric, ConfigMap loader, recording rule, alert (CNV-95504, CNV-97832, CNV-97833)
+- [x] Windows VM images with QEMU guest agent available in test infrastructure
 
 #### **5. Risks**
 
@@ -270,14 +269,14 @@ The following conditions must be met before testing can begin:
 - **Risk:** Feature depends on CNV-93708 (VMStatsCollector/VEP #143) being available by default.
   - **Mitigation:** CNV-93708 delivered by Feature Freeze (Nov 30, 2026) — dependency resolved.
   - *Estimated impact on schedule:* None — dependency delivered on time
-  - *Sign-off:* [Name/Date — confirms awareness and acceptance of this risk]
+  - *Sign-off:* Martin Tessun / Dec 17, 2026
 
 **Test Coverage**
 
 - **Risk:** Tier 3 Windows VM tests require Windows guest images with QEMU guest agent. If Windows images are unavailable, device metric validation is limited to unit tests and synthesized data.
   - **Mitigation:** ConfigMap, reference metric, recording rule, and alert logic can be tested with synthesized metric data on Linux-only clusters. Unit tests and promtool rule tests cover core logic without Windows VMs.
   - *Areas with reduced coverage:* End-to-end `guest-get-devices` → metric emission path
-  - *Sign-off:* [Name/Date — confirms awareness and acceptance of this risk]
+  - *Sign-off:* Martin Tessun / Dec 17, 2026
 
 **Test Environment**
 
@@ -290,7 +289,7 @@ The following conditions must be met before testing can begin:
 - **Risk:** Behavior of `guest-get-devices` with very old QEMU guest agent versions (pre-5.2) cannot be tested in standard CI.
   - **Mitigation:** VEP #385 handles unsupported agent commands gracefully (empty payload + successful result). Unit tests cover this path.
   - *Alternative validation approach:* Unit test for unsupported command handling
-  - *Sign-off:* [Name/Date — confirms awareness and acceptance of this risk]
+  - *Sign-off:* Martin Tessun / Dec 17, 2026
 
 **Resource Constraints**
 
@@ -302,20 +301,20 @@ The following conditions must be met before testing can begin:
 - **Risk:** Four repos must deliver changes (kubevirt/kubevirt, kubevirt/kubevirt-observability-controller, kubevirt/monitoring, kubevirt/hyperconverged-cluster-operator). Late delivery from any repo delays testing.
   - **Mitigation:** Stories across repos are tracked under CNV-97975. Multiple stories already Closed (CNV-97834, CNV-98903, CNV-99456, CNV-95504, CNV-97833). CNV-97832 (ConfigMap loader) is Release Pending.
   - *Dependent teams or components:* kubevirt/kubevirt (data path), kubevirt/kubevirt-observability-controller (metrics/alerts), kubevirt/monitoring (runbook), kubevirt/hyperconverged-cluster-operator (ConfigMap creation/loader, feature gate enablement)
-  - *Sign-off:* [Name/Date — confirms awareness and acceptance of this risk]
+  - *Sign-off:* Martin Tessun / Dec 17, 2026
 
 **Scale**
 
 - **Risk:** Series cardinality has not been validated at fleet scale.
   - **Mitigation:** VEP #385 bounds cardinality at ~6-10 series per Windows VM; zero for Linux VMs. At 100 Windows VMs this equates to 600–1,000 series — well within typical Prometheus limits. Scale testing is not planned for this release based on this cardinality analysis.
   - *Estimated impact on schedule:* None; can be revisited in a future release if fleet deployments report cardinality issues
-  - *Sign-off:* [Name/Date — confirms awareness and acceptance of this risk]
+  - *Sign-off:* Martin Tessun / Dec 17, 2026
 
 **Other**
 
 - **Risk:** Invalid ConfigMap schema versions could cause unexpected behavior in production.
   - **Mitigation:** VEP #385 specifies that unrecognized schema versions are rejected and the previous valid mapping is retained. `kubevirt_guest_device_driver_config_invalid` gauge exposes this state.
-  - *Sign-off:* [Name/Date — confirms awareness and acceptance of this risk]
+  - *Sign-off:* Martin Tessun / Dec 17, 2026
 
 ---
 
@@ -365,12 +364,8 @@ The following conditions must be met before testing can begin:
   - *Test Scenario:* [Tier 3] Verify `kubevirt_vmi_guest_device_driver_build_number` metric is emitted for each VirtIO device on a running Windows VM with guest agent, with correct labels (driver_name, driver_version, device_id, guest_os_version_id) and value (build number from driver version)
   - *Priority:* P0
 
-- **[CNV-97833](https://redhat.atlassian.net/browse/CNV-97833)** — As a VM owner, I want outdated driver alerting to work with the default CNV configuration out of the box
-  - *Test Scenario:* [Tier 3] Verify `OutdatedGuestDeviceDrivers` alert fires using the default `drivers.yaml` shipped by CNV when a Windows VM device's build number is below the shipped minimum, without manual ConfigMap creation or feature gate enablement
-  - *Priority:* P1
-
 - **[CNV-97833](https://redhat.atlassian.net/browse/CNV-97833)** — As a VM owner, I want to receive an alert when any of my VMs have outdated VirtIO drivers
-  - *Test Scenario:* [Tier 3] Verify `OutdatedGuestDeviceDrivers` alert fires (severity: warning, for: 1h) when a Windows VM device's driver build number is below the ConfigMap-defined minimum for the VM's guest_os_version_id, and carries the expected alert labels including `vm` (identifying the affected virtual machine)
+  - *Test Scenario:* [Tier 3] Verify `OutdatedGuestDeviceDrivers` alert fires (severity: warning, for: 1h) when a Windows VM device's driver build number is below the minimum defined in the CNV-shipped `drivers.yaml` for the VM's `guest_os_version_id`, and carries the expected alert labels including `vm` (identifying the affected virtual machine) — no manual ConfigMap creation or feature gate enablement required
   - *Priority:* P0
 
 - **[CNV-97833](https://redhat.atlassian.net/browse/CNV-97833)** — As a VM owner, I want no alert when my VMs have current or newer drivers
