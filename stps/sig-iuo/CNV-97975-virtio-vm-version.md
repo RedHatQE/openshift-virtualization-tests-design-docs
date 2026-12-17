@@ -81,7 +81,7 @@ technology, and testability before formal test planning.
     - Monitoring: New Prometheus metric, recording rule, and alert with runbook
     - Security: Metric does not introduce new exposure class beyond existing `kubevirt_vmi_guest_os_info`; the ConfigMap is managed by HCO (manual writes are reconciled back) and no new RBAC roles are introduced
     - Scalability: Series cardinality bounded at ~6-10 per Windows VM; Linux VMs contribute zero series
-    - Performance: `guest-get-devices` uses 30-minute cache TTL; minimal impact on stats poll
+    - Performance: `guest-get-devices` uses 5-minute cache TTL; minimal impact on stats poll
   - *Note any NFRs not covered and why:*
     - Usability: N/A — deferred to CNV-92050, which carries its own STP; this STP covers the observability backend only
     - Documentation: Metric and alert documentation is owned by the doc team under CNV-97845 and CNV-97849; no QE documentation deliverables for this STP
@@ -188,7 +188,7 @@ The following items are explicitly Out of Scope for this test cycle and represen
 **Non-Functional**
 
 - [ ] **Performance Testing** — Validates feature performance meets requirements
-  - *Details:* N/A for initial release. Response growth is ~1-2 KB per Windows VMI per poll (6-10 records of ~150 bytes). Cache TTL is 30 minutes for `guest-get-devices`.
+  - *Details:* N/A for initial release. Response growth is ~1-2 KB per Windows VMI per poll (6-10 records of ~150 bytes). Cache TTL is 5 minutes for `guest-get-devices`.
 
 - [ ] **Scale Testing** — Validates feature behavior under increased load
   - *Details:* N/A for initial release. Scale testing is deferred; see Risks section for the accepted scale risk with cardinality bounds.
@@ -381,7 +381,7 @@ The following conditions must be met before testing can begin:
   - *Priority:* P2
 
 - **[CNV-97833](https://redhat.atlassian.net/browse/CNV-97833)** — As a Windows VM owner who has updated VirtIO drivers, I want the outdated driver alert to clear
-  - *Test Scenario:* [Tier 3] Verify that after updating the VirtIO driver in a Windows guest to a build number at or above the ConfigMap-defined minimum, the `OutdatedGuestDeviceDrivers` alert resolves within the expected time window (cache refresh up to 30 minutes, plus scrape and rule-evaluation intervals of ~1 minute each; the `for: 1h` pending duration applies only to firing, not to resolution)
+  - *Test Scenario:* [Tier 3] Verify that after updating the VirtIO driver in a Windows guest to a build number at or above the ConfigMap-defined minimum, the `OutdatedGuestDeviceDrivers` alert resolves within the expected time window (cache refresh up to 5 minutes, plus scrape and rule-evaluation intervals of ~1 minute each; the `for: 1h` pending duration applies only to firing, not to resolution)
   - *Priority:* P1
 
 ---
