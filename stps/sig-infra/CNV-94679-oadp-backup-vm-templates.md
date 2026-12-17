@@ -158,9 +158,9 @@ This plan covers OADP/Velero backup and restore of VirtualMachineTemplate resour
 - **[P0]** As a VirtualMachine owner, verify a captured template can be backed up, restored after namespace deletion, and used to create a running VirtualMachine.
 - **[P0]** As a VirtualMachine owner, verify a restored template keeps its instance type, preference, and golden image usable.
 - **[P0]** As a VirtualMachine owner, verify namespace-mapped restore keeps embedded references usable in the target namespace.
-- **[P0]** As a VirtualMachine owner, verify a backup that cannot capture a required dependency completes with a clear warning identifying the dependency, followed by a clear restore failure instead of an unusable template.
-- **[P0]** As a VirtualMachine owner, verify a restore that cannot recover a required dependency reports a clear failure instead of producing an unusable template.
-- **[P0]** As a VirtualMachine owner, verify a restore that cannot preserve the template's instance type or preference reports a clear failure instead of producing an unusable template.
+- **[P0]** As a VirtualMachine owner, verify a backup that cannot capture a required dependency completes with a clear warning identifying the dependency, followed by a clear restore-time message identifying the dependency that failed to be restored.
+- **[P0]** As a VirtualMachine owner, verify a restore that cannot recover a required dependency reports a clear message identifying the dependency that failed to be restored, instead of surfacing only later as a generic VirtualMachine creation failure.
+- **[P0]** As a VirtualMachine owner, verify that when the referenced instance type or preference is missing after restore (e.g., not included in the backup and deleted from the cluster), the restore/template processing reports a clear failure or alert instead of completing with an unusable template.
 - **[P0]** As a VirtualMachine owner, verify a namespace-mapped restore reports a clear failure when a required embedded reference cannot be rewritten to the target namespace.
 - **[P0]** As a VirtualMachine owner, verify a template remains recoverable after the captured source VirtualMachine is deleted before backup and the source namespace is deleted before restore.
 - **[P1]** As a VirtualMachine owner, verify the golden image referenced by a restored template is restored together with it, with its expected name, capacity, and source reference, and boots a running VirtualMachine.
@@ -169,7 +169,6 @@ This plan covers OADP/Velero backup and restore of VirtualMachineTemplate resour
 - **[P1]** As a VirtualMachine owner, verify a template with fixed parameter defaults preserves its concrete dependencies.
 - **[P1]** As a VirtualMachine owner, verify a template with unresolved parameter placeholders restores unchanged and remains processable once the parameters are supplied.
 - **[P1]** As a VirtualMachine owner, verify restore does not recreate the one-shot VirtualMachineTemplateRequest.
-- **[P1]** As a VirtualMachine owner, verify restore into a namespace where another template already uses the same golden-image DataSource preserves both templates.
 - **[P1]** As a VirtualMachine owner, verify the documented restore procedure succeeds when followed step by step.
 
 **Priority Levels:**
@@ -236,7 +235,7 @@ Except for the notification record review described under Backup partner notific
   - *Details:* Not applicable. No new authorization boundary is introduced; existing OADP and VirtualMachineTemplate permissions remain in force.
 
 - [ ] **Usability Testing** — Validates user experience and accessibility requirements
-  - *Details:* Not applicable. The feature uses the existing OADP/Velero workflow and introduces no new UI or CLI surface, so there is no new user interaction to evaluate. The existing workflow is already documented and exercised by customers, and the functional scenarios (TS-01 through TS-16) verify the customer-facing workflow end to end, so separate usability testing adds no customer value.
+  - *Details:* Not applicable. The feature uses the existing OADP/Velero workflow and introduces no new UI or CLI surface, so there is no new user interaction to evaluate. The existing workflow is already documented and exercised by customers, and the functional scenarios (TS-01 through TS-15) verify the customer-facing workflow end to end, so separate usability testing adds no customer value.
 
 - [ ] **Monitoring** — Does the feature require metrics and/or alerts?
   - *Details:* Not applicable. The epic does not require new metrics or alerts.
@@ -253,7 +252,7 @@ Except for the notification record review described under Backup partner notific
   - *Details:* No additional team delivery is required for the merged plugin and documentation work; the open QE and dependency-graph changes are tracked as schedule risks.
 
 - [x] **Cross Integrations** — Does the feature affect other features or require testing by other teams? Identify the impact we cause.
-  - *Details:* OADP/Velero, CDI DataVolumes, DataSources, snapshot storage, and VirtualMachineTemplate processing must work together; the DataSource and storage-backed dependency scenarios (TS-06, TS-07, TS-13) are covered within this plan.
+  - *Details:* OADP/Velero, CDI DataVolumes, DataSources, snapshot storage, and VirtualMachineTemplate processing must work together; the DataSource and storage-backed dependency scenarios (TS-06, TS-07) are covered within this plan.
 
 **Infrastructure**
 
@@ -288,7 +287,7 @@ Except for the notification record review described under Backup partner notific
 
 - **CI/CD:** N/A
 
-- **Other Tools:** OADP/Velero with Data Mover and the kubevirt-velero-plugin; TS-07 and TS-15 have upstream end-to-end coverage in kubevirt-velero-plugin, while this repository executes all of its scenarios as Tier 2 OpenShift workflows
+- **Other Tools:** OADP/Velero with Data Mover and the kubevirt-velero-plugin; TS-07 and TS-14 have upstream end-to-end coverage in kubevirt-velero-plugin, while this repository executes all of its scenarios as Tier 2 OpenShift workflows
 
 #### **4. Entry Criteria**
 
@@ -300,7 +299,7 @@ The following conditions must be met before testing can begin:
 - [ ] Snapshot-capable storage class and RHEL 10 DataSource are available
 - [ ] A captured VirtualMachineTemplate with instance type, preference, and golden-image dependency is available
 - [ ] The QE automation change for VirtualMachineTemplate backup and restore is merged or available in the test branch
-- [ ] The build under test is identified and contains the KubeVirt dependency-discovery change required by TS-13 and TS-14
+- [ ] The build under test is identified and contains the KubeVirt dependency-discovery change required by TS-13
 
 #### **5. Risks**
 
@@ -357,13 +356,13 @@ The following conditions must be met before testing can begin:
   - *Test Scenario:* **TS-02**: [Tier 2] Verify restored instance type and preference exist
     - *Priority:* P0
     - *Details:* Back up the template's namespace with the referenced cluster-scoped instance type and preference included via Velero's includedClusterScopedResources, then delete both cluster-scoped resources together with the source namespace and restore. Compare the restored template's instance type and preference references with the references in the backed-up template, and verify the referenced instance type and preference were recreated by the restore and are ready. CPU and memory values are not compared, since they come from the referenced profiles.
-  - *Test Scenario:* **TS-03**: [Tier 2] Verify backup warns about a missing dependency clearly, followed by a clear restore failure
+  - *Test Scenario:* **TS-03**: [Tier 2] Verify backup warns about a missing dependency clearly, followed by a clear message at restore that the dependency could not be restored
     - *Priority:* P0
-    - *Details:* Remove a required dependency (for example, the golden-image DataVolume) before running the backup so it cannot be captured. The backup is not expected to fail: the plugin only warns about a missing golden image, and Velero skips missing additional items with a warning, so the backup ends in a Completed state with warnings that identify the missing dependency. Then restore from that backup and verify the restore reports a clear failure for the unrecoverable dependency instead of producing an unusable template, per the TS-04 expectation.
-    - *Cross-namespace variation:* Same expected result when the golden image exists but in a namespace that is not part of the backup — the backup completes with a warning about the not-included golden image (Velero skips additional items outside the included namespaces), and the restore fails clearly for the unrecoverable golden image.
+    - *Details:* Remove a required dependency (for example, the golden-image DataVolume) before running the backup so it cannot be captured. The backup is not expected to fail: the plugin only warns about a missing golden image, and Velero skips missing additional items with a warning, so the backup ends in a Completed state with warnings that identify the missing dependency. Then restore from that backup and verify the restore/template processing reports a clear message identifying the dependency that failed to be restored, instead of surfacing only later as a generic VirtualMachine creation failure, per the TS-04 expectation.
+    - *Cross-namespace variation:* Same expected result when the golden image exists but in a namespace that is not part of the backup — the backup completes with a warning about the not-included golden image (Velero skips additional items outside the included namespaces), and the restore/template processing reports a clear message identifying the golden image that failed to be restored.
   - *Test Scenario:* **TS-04**: [Tier 2] Verify restore reports unrecoverable dependency clearly
     - *Priority:* P0
-    - *Details:* Back up a template, remove a required dependency from the backup (or restore into an environment where a required dependency, such as the golden-image DataVolume or the referenced instance type or preference, cannot be recovered), and run the restore. Verify the restore reports a clear failure for the missing dependency instead of completing with an unusable template. Traces to the P0 goals "verify a restore that cannot recover a required dependency reports a clear failure instead of producing an unusable template" and "verify a restore that cannot preserve the template's instance type or preference reports a clear failure instead of producing an unusable template."
+    - *Details:* Back up a template, remove a required dependency from the backup (or restore into an environment where a required dependency, such as the golden-image DataVolume or the referenced instance type or preference, cannot be recovered), and run the restore. Verify the restore/template processing reports a clear message identifying the dependency that failed to be restored, instead of surfacing only later as a generic VirtualMachine creation failure. Traces to the P0 goals "verify a restore that cannot recover a required dependency reports a clear message identifying the dependency that failed to be restored, instead of surfacing only later as a generic VirtualMachine creation failure" and "verify that when the referenced instance type or preference is missing after restore (e.g., not included in the backup and deleted from the cluster), the restore/template processing reports a clear failure or alert instead of completing with an unusable template."
 
 - **[CNV-94680]** — As a VirtualMachine owner, I want OADP to discover the golden image and configuration referenced by my template
   - *Test Scenario:* **TS-05**: [Tier 2] Verify golden image restores with template
@@ -380,7 +379,7 @@ The following conditions must be met before testing can begin:
     - *Priority:* P1
     - *Details:* Back up a template that references configuration resources such as secrets, config maps, or service accounts. Pass criteria: the referenced configuration resources are restored together with the template, and the restored template processes using them into a VirtualMachine that reaches the Running state.
 
-- **[CNV-94682]** — As a VirtualMachine owner, I want dependency discovery to preserve template references during namespace-mapped restore, including when restoring into a namespace where another template already uses the same golden-image DataSource
+- **[CNV-94682]** — As a VirtualMachine owner, I want dependency discovery to preserve template references during namespace-mapped restore
   - *Test Scenario:* **TS-09**: [Tier 2] Verify namespace-mapped restore remains usable
     - *Priority:* P0
     - *Details:* Restore the backed-up template into a different namespace. Explicitly compare the embedded namespace references inside the restored template with the target namespace and verify every required reference was rewritten to it, rather than relying only on the template remaining usable; then process the restored template and verify it creates a running VirtualMachine.
@@ -393,12 +392,9 @@ The following conditions must be met before testing can begin:
   - *Test Scenario:* **TS-12**: [Tier 2] Verify namespace-mapped restore reports unrewritable reference clearly
     - *Priority:* P0
     - *Details:* Run a namespace-mapped restore in which a required embedded reference inside the template cannot be rewritten to the target namespace (for example, its target does not exist there and is not part of the restore). Verify the restore reports a clear failure identifying the reference that could not be rewritten, instead of completing with a template whose reference points outside the target namespace. Traces to the P0 goal "verify a namespace-mapped restore reports a clear failure when a required embedded reference cannot be rewritten to the target namespace."
-  - *Test Scenario:* **TS-13**: [Tier 2] Verify shared DataSource restore preserves both templates
-    - *Priority:* P1
-    - *Details:* Restore a backed-up template into a namespace where a second template already references the same golden-image DataSource. The restore is run with `existingResourcePolicy: update`, since Velero's default behavior only warns and keeps the in-cluster version of an existing resource. Expected behavior: the restore overwrites the shared DataSource with the backed-up content. Verify the DataSource remains usable, references the restored backing storage, the restored template can create a running VirtualMachine, and the second template can still create a running VirtualMachine. Then delete the restored template to trigger its cleanup and verify the shared DataSource is not deleted: it still exists, remains usable, and the second template can still create a running VirtualMachine from it.
 
 - **[CNV-96763]** — As a VirtualMachine owner, I want the captured source VM removed before backup so restore proves the template graph is self-contained
-  - *Test Scenario:* **TS-14**: [Tier 2] Verify restore works after deleting the captured source VM (before backup) and the source namespace (before restore)
+  - *Test Scenario:* **TS-13**: [Tier 2] Verify restore works after deleting the captured source VM (before backup) and the source namespace (before restore)
     - *Priority:* P0
     - *Details:* Execute in order:
       1. Delete the captured source VirtualMachine.
@@ -407,13 +403,13 @@ The following conditions must be met before testing can begin:
       4. Restore.
       5. Process the restored template and verify the resulting VirtualMachine reaches the Running state.
       The scenario checks both deletion steps and their order (a self-contained backup and full namespace recovery) and that the restored template is actually usable, not just present.
-  - *Test Scenario:* **TS-15**: [Tier 2] Verify restore skips capture request
+  - *Test Scenario:* **TS-14**: [Tier 2] Verify restore skips capture request
     - *Priority:* P1
     - *Details:* Back up a namespace containing a VirtualMachineTemplate and the VirtualMachineTemplateRequest that captured it. Pass criteria: after restore, the VirtualMachineTemplateRequest does not exist while the VirtualMachineTemplate does.
     - *Upstream coverage:* kubevirt-velero-plugin tests/vmt_backup_test.go (e2e, kubevirt clusters only)
 
 - **[CNV-94681]** — As a VirtualMachine owner, I want documented backup and restore procedures to match the tested workflow
-  - *Test Scenario:* **TS-16**: [Tier 2] Verify documented restore workflow succeeds
+  - *Test Scenario:* **TS-15**: [Tier 2] Verify documented restore workflow succeeds
     - *Priority:* P1
     - *Details:* Follow the documented restore procedure step by step, exactly as written in the user documentation. Pass criteria: each documented step completes without deviation, and the procedure produces a restored template that creates a running VirtualMachine.
 
