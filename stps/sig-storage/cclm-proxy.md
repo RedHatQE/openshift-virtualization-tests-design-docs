@@ -50,18 +50,18 @@ OpenShift Virtualization can migrate running virtual machines between clusters t
     - As a virtual machine owner, I want a running virtual machine to migrate between clusters without reboot or data loss.
 
 - [x] **Testability**
-  - *Note any requirements that are unclear or untestable:* None. The performance criterion needs an agreed baseline and measurement window before execution.
+  - *Note any requirements that are unclear or untestable:* None — all requirements this STP covers are testable and unambiguous. Proxy-overhead measurement needs an agreed baseline and measurement window, but performance testing is out of scope for this STP.
 
 - [x] **Acceptance Criteria**
   - *List the acceptance criteria:*
     - A cluster administrator can configure distinct in-cluster and cross-cluster migration networks, and existing in-cluster migrations continue to behave as before.
     - A running virtual machine migrates between clusters over the proxy datapath without reboot, and data written before the migration is intact afterward.
     - CCLM traffic uses the configured cross-cluster migration network and stays separate from in-cluster migration traffic.
-    - Connecting two clusters for CCLM requires only a small static address pool on the cross-cluster network, with no DHCP or address-exclusion automation.
-    - Cross-cluster migration traffic is reachable through a single inter-cluster port exposed as a Service, Ingress, or Route.
+    - When a dedicated cross-cluster migration network is configured (`crossClusterNetwork` set), connecting two clusters for CCLM requires only a small static address pool on that network, with no DHCP or address-exclusion automation, and peer proxy traffic uses the `crosscluster0` interface.
+    - When no cross-cluster migration network is configured (`crossClusterNetwork` unset), cross-cluster migration traffic travels over the pod network and is reachable through a single inter-cluster port exposed as a Service, Ingress, or Route.
     - Cross-cluster migration uses the local cluster's TLS trust, and an unauthorized peer is rejected.
     - An invalid migration or proxy configuration is rejected with an actionable error before a migration starts.
-    - Five concurrent migrations per cluster complete without instability, and proxy overhead is measured against an agreed baseline and documented.
+    - Five concurrent migrations per cluster complete without instability.
     - User-facing documentation and a release note describe the supported configuration, prerequisites, and the reduced static-IP allocation requirement.
 
 - [x] **Non-Functional Requirements (NFRs)**
@@ -69,7 +69,6 @@ OpenShift Virtualization can migrate running virtual machines between clusters t
     - Monitoring: no new alert or metric.
     - Observability: implementation metrics are available for performance analysis, but no user-facing alert threshold is specified.
     - UI: no UI.
-    - Performance: measure proxy overhead against an agreed baseline for a representative migration.
     - Scalability: five concurrent migrations per cluster complete without instability.
     - Security: local-cluster TLS trust is used for virt-handler-to-proxy communication, and unauthorized peers are rejected.
     - Usability: configuration errors are actionable, and documentation states prerequisites and supported endpoints.
@@ -77,7 +76,7 @@ OpenShift Virtualization can migrate running virtual machines between clusters t
     - Connectivity: one inter-cluster port works through Service, Ingress, and Route exposure.
     - Portability: bare-metal two-cluster CCLM is the initial target; other platforms are not named by the ticket.
     - Documentation: upstream user guide, downstream migration documentation, and release note are required.
-  - *Note any NFRs not covered and why:* Multi-cloud and long-duration soak coverage are not named by the ticket and are not planned in this cycle.
+  - *Note any NFRs not covered and why:* Performance (proxy-overhead measurement) should be owned by the dedicated team. Multi-cloud and long-duration soak coverage are not named by the ticket and are not planned in this cycle.
 
 #### **2. Feature Limitations**
 
@@ -94,7 +93,6 @@ OpenShift Virtualization can migrate running virtual machines between clusters t
   - *List identified challenges:*
     - Reproducing a two-cluster topology with distinct migration networks and static addresses.
     - Validating Service, Ingress, and Route exposure without hiding proxy-specific failures.
-    - Measuring proxy overhead with a stable workload and baseline.
     - Testing failure paths without corrupting an active migration.
   - *Impact on testing approach:* Tests need a dedicated two-cluster lane, explicit endpoint mode selection, and pre-migration workload markers.
 
@@ -115,7 +113,7 @@ OpenShift Virtualization can migrate running virtual machines between clusters t
 
 #### **1. Scope of Testing**
 
-This plan covers proxy-based CCLM configuration, address allocation, traffic separation, single-port endpoint exposure, TLS trust, workload continuity, concurrency, performance, failure handling, and upgrade persistence for CNV v5.2.0. It also verifies that existing in-cluster migration behavior remains unchanged. Documentation and release-note delivery is tracked by CNV-90645 and CNV-90649.
+This plan covers proxy-based CCLM configuration, address allocation, traffic separation, single-port endpoint exposure, TLS trust, workload continuity, concurrency, failure handling, and upgrade persistence for CNV v5.2.0. It also verifies that existing in-cluster migration behavior remains unchanged. Documentation and release-note delivery is tracked by CNV-90645 and CNV-90649.
 
 **Testing Goals**
 
@@ -132,7 +130,6 @@ This plan covers proxy-based CCLM configuration, address allocation, traffic sep
 - **[P1]** As a cluster administrator, verify migration fails safely without workload corruption when the peer endpoint is unavailable.
 - **[P1]** As a cluster administrator, verify configured migration and proxy settings survive a cluster upgrade.
 - **[P1]** As a cluster administrator, verify five concurrent migrations per cluster complete without instability.
-- **[P2]** As a cluster administrator, verify proxy overhead against an agreed baseline while the service remains stable.
 
 **Out of Scope (Testing Scope Exclusions)**
 
@@ -142,15 +139,14 @@ This plan covers proxy-based CCLM configuration, address allocation, traffic sep
 - **Multi-cloud platform coverage**
   - *Rationale:* The ticket names a two-cluster CCLM workflow but does not require cloud-specific validation.
   - *Sign-off (Quality Owner or Product Manager):* sign-off Jenia Peimer / 20.12.2026
+- **Performance and proxy-overhead measurement**
+  - *Rationale:* Proxy-overhead and throughput measurement should be owned by the dedicated team; this STP performs no performance testing.
+  - *Sign-off (Quality Owner or Product Manager):* sign-off Jenia Peimer / 20.12.2026
 
 **Test Limitations**
 
 - **Dedicated two-cluster proxy CCLM lane availability**
   - The intended lane may initially share infrastructure with the existing CCLM lane.
-  - *Sign-off:* sign-off Jenia Peimer / 20.12.2026
-
-- **Performance baseline definition**
-  - The ticket requires proxy-overhead measurement but does not define the baseline workload or threshold.
   - *Sign-off:* sign-off Jenia Peimer / 20.12.2026
 
 #### **2. Test Strategy**
@@ -161,7 +157,7 @@ This plan covers proxy-based CCLM configuration, address allocation, traffic sep
   - *Details:* Cover network configuration, proxy CCLM workflow, static address use, endpoint exposure, TLS, and failure handling.
 
 - [x] **Automation Testing** — Confirms test automation plan is in place for CI and regression coverage (all tests are expected to be automated)
-  - *Details:* Keep upstream unit tests as the implementation gate, automate Tier 2 scenarios in the CNV pytest suite, and run the five-migration and performance scenarios in a dedicated extended cycle.
+  - *Details:* Keep upstream unit tests as the implementation gate, automate Tier 2 scenarios in the CNV pytest suite, and run the five-migration concurrency scenario in a dedicated extended cycle.
 
 - [x] **Regression Testing** — Verifies that new changes do not break existing functionality
   - *Details:* Configure the proxy datapath and run the existing CCLM pytest suite and in-cluster live-migration suites in the CNV pytest suite.
@@ -171,8 +167,8 @@ This plan covers proxy-based CCLM configuration, address allocation, traffic sep
 
 **Non-Functional**
 
-- [x] **Performance Testing** — Validates feature performance meets requirements (latency, throughput, resource usage)
-  - *Details:* Measure migration duration, throughput, transferred bytes, and proxy resource use against an agreed direct-path baseline.
+- [ ] **Performance Testing** — Validates feature performance meets requirements (latency, throughput, resource usage)
+  - *Details:* Out of scope for this QE team — proxy-overhead and throughput measurement should be owned by the dedicated team.
 
 - [x] **Scale Testing** — Validates feature behavior under increased load and at production-like scale (e.g., large number of VMs, nodes, or concurrent operations)
   - *Details:* Validate the configured limit of five concurrent migrations per cluster and confirm stability after completion.
@@ -194,8 +190,8 @@ This plan covers proxy-based CCLM configuration, address allocation, traffic sep
 - [x] **Upgrade Testing** — Validates upgrade paths from previous versions, data migration, and configuration preservation
   - *Details:* Preserve configured migration, cross-cluster network, and proxy settings across an upgrade and confirm the configured CCLM path remains available without manual reconfiguration.
 
-- [ ] **Dependencies** — Blocked by deliverables from other components/products. Identify what we need from other teams before we can test.
-  - *Details:* No additional team delivery is blocking test execution; implementation is merged and remaining test work is scheduled.
+- [x] **Dependencies** — Blocked by deliverables from other components/products. Identify what we need from other teams before we can test.
+  - *Details:* MTV (Migration Toolkit for Virtualization) is the migration orchestrator for CCLM — it reads the target cluster's `status.synchronizationAddresses` and sets `connectURL` on the source migration to drive the cross-cluster migration.
 
 - [x] **Cross Integrations** — Does the feature affect other features or require testing by other teams? Identify the impact we cause.
   - *Details:* Confirm interaction with cluster networking endpoint types.
@@ -203,7 +199,7 @@ This plan covers proxy-based CCLM configuration, address allocation, traffic sep
 **Infrastructure**
 
 - [ ] **Cloud Testing** — Does the feature require multi-cloud platform testing? Consider cloud-specific features.
-  - *Details:* Not applicable; 
+  - *Details:* Not applicable.
 
 #### **3. Test Environment**
 
@@ -219,13 +215,15 @@ This plan covers proxy-based CCLM configuration, address allocation, traffic sep
 
 - **Storage:** ocs-storagecluster-ceph-rbd-virtualization
 
-- **Network:** OVN-Kubernetes, IPv4, distinct in-cluster and cross-cluster migration networks, static cross-cluster addresses
+- **Network:** OVN-Kubernetes, IPv4. Two configurations are exercised because exposure depends on the cross-cluster network mode:
+  - **Configuration A (exposure mode, `crossClusterNetwork` unset):** peer proxy traffic on the pod network exposed through a Service and Ingress/Route; an optional distinct in-cluster migration network carries virt-handler ↔ proxy traffic.
+  - **Configuration B (dedicated-network mode, `crossClusterNetwork` set):** distinct in-cluster and cross-cluster migration networks with a small static cross-cluster address pool; peer proxy traffic uses the `crosscluster0` interface (no Ingress or Route).
 
 - **Required Operators:** OpenShift Virtualization
 
 - **Platform:** Bare metal
 
-- **Special Configurations:** Proxy datapath and cross-cluster migration network enabled; Service, Ingress, or Route exposure configured per scenario
+- **Special Configurations:** Proxy datapath enabled (`decentralizedLiveMigrationDatapath: Proxy`). Configuration A uses `crossClusterNetwork` unset with Service, Ingress, or Route exposure per scenario; Configuration B uses `crossClusterNetwork` set with peer traffic on `crosscluster0`
 
 #### **3.1. Testing Tools & Frameworks**
 
@@ -233,14 +231,13 @@ This plan covers proxy-based CCLM configuration, address allocation, traffic sep
 
 - **CI/CD:** Dedicated or shared CCLM lane that toggles the proxy configuration
 
-- **Other Tools:** Standard performance collection tooling
+- **Other Tools:** N/A — no extra tooling needed
 
 #### **4. Entry Criteria**
 
-- [ ] Requirements and design documents are **approved and merged**
-- [ ] Test environment can be **set up and configured** (see Section II.3 - Test Environment)
-- [ ] Target build contains the merged proxy CCLM implementation
-- [ ] Performance baseline, workload, and collection window are agreed
+- [x] Requirements and design documents are **approved and merged**
+- [x] Test environment can be **set up and configured** (see Section II.3 - Test Environment)
+- [x] Target build contains the merged proxy CCLM implementation
 
 #### **5. Risks**
 
@@ -274,16 +271,16 @@ This plan covers proxy-based CCLM configuration, address allocation, traffic sep
 
 **Resource Constraints**
 
-- **Risk:** Concurrent-migration and performance scenarios need exclusive lane time and may compete with release testing.
+- **Risk:** Concurrent-migration scenarios need exclusive lane time and may compete with release testing.
   - **Mitigation:** Schedule extended cycles after P0 and P1 functional scenarios pass.
-  - *Current capacity gaps:* Extended-cycle scheduling and performance-analysis capacity
+  - *Current capacity gaps:* Extended-cycle scheduling capacity
   - *Sign-off:* Jenia Peimer / 20.12.2026
 
 **Dependencies**
 
-- **Risk:** The performance-baseline owner may not define the workload and collection window before test execution.
-  - **Mitigation:** Request the baseline definition with the P0 scenario results and track it in the performance-analysis workstream.
-  - *Dependent teams or components:* Performance analysis
+- **Risk:** MTV (Migration Toolkit for Virtualization) must be deployed on one of the clusters in the two-cluster test lane to orchestrate CCLM. No new MTV code or build is required.
+  - **Mitigation:** Include MTV deployment in environment setup.
+  - *Dependent teams or components:* MTV (Migration Toolkit for Virtualization)
   - *Sign-off:* Jenia Peimer / 20.12.2026
 
 ---
@@ -291,32 +288,30 @@ This plan covers proxy-based CCLM configuration, address allocation, traffic sep
 ### **III. Test Scenarios & Traceability**
 
 - **[CNV-90642]** — As a cluster administrator, I want proxy-based CCLM workflows that preserve workloads
-  - *Test Scenario:* **TS-01**: [Tier 2] Verify proxy CCLM preserves workload using static addresses
+  - *Test Scenario:* **TS-01**: [Tier 2] In Configuration B (`crossClusterNetwork` set), migrate a running VM between clusters over the proxy datapath using the static `crosscluster0` address pool. Pass: the VM reaches Running on the target cluster without reboot (boot ID/uptime unchanged), `status.synchronizationAddresses` advertises the `crosscluster0` address, and a data marker written before migration is present and intact afterward.
     - *Priority:* P0
-  - *Test Scenario:* **TS-02**: [Tier 2] Verify single-port Service, Ingress, and Route exposure
+  - *Test Scenario:* **TS-02**: [Tier 2] In Configuration A (`crossClusterNetwork` unset), for each exposure type (Service, Ingress, and Route), migrate a VM between clusters over the single inter-cluster port. Pass: `status.synchronizationAddresses` advertises the Ingress/Route URL (or pod-network endpoint when no Ingress/Route is present), and the VM migrates to completion over that single port for each exposure type.
     - *Priority:* P0
 
 - **[CNV-90642]** — As a cluster administrator, I want local migration and proxy configuration validated
-  - *Test Scenario:* **TS-03**: [Tier 1] Verify in-cluster migration with distinct networks
+  - *Test Scenario:* **TS-03**: [Tier 1] With distinct in-cluster and cross-cluster migration networks configured, run an in-cluster live migration. Pass: the in-cluster migration completes over the in-cluster migration network (`migration0`) with the VM Running, and existing in-cluster migration behavior is unchanged (no reboot, no data loss).
     - *Priority:* P0
-  - *Test Scenario:* **TS-05**: [Tier 1] Verify invalid proxy configuration rejection
+  - *Test Scenario:* **TS-05**: [Tier 1] Apply an invalid proxy configuration (for example, `crossClusterNetwork` set while the datapath is `Direct` or unset). Pass: actionable error before any migration starts, and already-running VMs are unaffected.
     - *Priority:* P0
 
 - **[CNV-90642]** — As a cluster administrator, I want CCLM security and failure behavior validated
-  - *Test Scenario:* **TS-06**: [Tier 2] Verify TLS security and peer rejection
+  - *Test Scenario:* **TS-06**: [Tier 2] Attempt CCLM between a trusted peer and an unauthorized peer. Pass: migration between trusted peers succeeds using the local cluster's TLS trust, while the unauthorized/untrusted peer is rejected at connection time and no migration channel is established.
     - *Priority:* P1
-  - *Test Scenario:* **TS-07**: [Tier 2] Verify safe failure when endpoint unavailable
+  - *Test Scenario:* **TS-07**: [Tier 2] Start a CCLM with the peer endpoint unreachable (or made unreachable mid-migration). Pass: the migration fails and is reported with an error, the source VM remains Running, and its pre-migration data is intact with no corruption.
     - *Priority:* P1
 
 - **[CNV-90642]** — As a cluster administrator, I want configured migration state preserved across upgrades
-  - *Test Scenario:* **TS-08**: [Tier 2] Verify proxy and migration configuration survive upgrade
+  - *Test Scenario:* **TS-08**: [Tier 2] Upgrade a cluster that has the proxy datapath, cross-cluster network, and in-cluster migration network configured. Pass: after the upgrade the `decentralizedLiveMigrationDatapath`, `crossClusterNetwork`, and `network` settings are preserved without manual reconfiguration, and a CCLM completes successfully post-upgrade.
     - *Priority:* P1
 
-- **[CNV-90642]** — As a cluster administrator, I want high-cost stability and overhead validated
-  - *Test Scenario:* **TS-09**: [Tier 3] Verify five concurrent proxy migrations
+- **[CNV-90642]** — As a cluster administrator, I want high-cost stability validated
+  - *Test Scenario:* **TS-09**: [Tier 3] Start five concurrent CCLM migrations on one cluster over the proxy datapath. Pass: all five migrations complete successfully, the synchronization controllers show no instability (no crashes or restarts), and each migrated VM is Running with data intact.
     - *Priority:* P1
-  - *Test Scenario:* **TS-10**: [Tier 3] Measure proxy throughput and stability
-    - *Priority:* P2
 
 ---
 
@@ -327,4 +322,3 @@ This Software Test Plan requires sign-off from at least one person per function:
 - Feature Owner: Alexander Wels @awels
 - Quality Owner: Jenia Peimer @jpeimer
 - Product Manager: Peter Lauterbach @peterclauterbach
-
