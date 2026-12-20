@@ -214,23 +214,9 @@ dropped. Repeat the two-line entry once per limitation. -->
   impact on how the feature will be tested. Repeat the first bullet per challenge, and the impact
   bullet per challenge if the impacts differ.
 
-  When the feature touches Windows guests, evaluate these risk areas:
-  - Virtual networking: virtio networking, secondary networks, NIC hotplug/unplug, offloads/MTU,
-    post-migration reconnect
-  - Storage & online snapshots: virtio storage, disk hotplug/unplug under I/O, NTFS, Windows VSS
-    freeze/thaw via Guest Agent
-  - Compute, hotplug & devices: CPU/memory/device hotplug, memory ballooning, Hyper-V
-    enlightenments/timers, PCI topology, vGPU/passthrough
-  - Firmware, security & bootstrapping: UEFI/Secure Boot, persistent vTPM/EFI state across
-    snapshots/clones/migrations, Windows preferences/Sysprep, Guest Agent & virtio driver
-    lifecycle
-  - Live migration: pre-copy/PostCopy convergence and handoff of network, timers, hotplugged
-    devices, and vTPM/EFI state
-
-  Windows relies on virtio guest drivers and platform features that can diverge from Linux
-  guests. In submitted STP prose, describe the risk and testing impact in user-facing terms
-  (e.g., "Windows guest driver differences" or observable guest behavior), not internal
-  implementation code details. -->
+  When the feature may touch Windows guest-facing risk areas, evaluate the Windows divergence
+  risks listed under "Windows Considerations" in docs/stp-guide.md, and describe the risk and
+  testing impact in user-facing terms (e.g., "Windows guest driver differences"). -->
   - [Testing challenge]
   - *Impact on testing approach:* [How the challenge changes the test approach]
 
@@ -438,32 +424,12 @@ Example: Strategy says "Performance testing is applicable — we will measure mi
 
 - [ ] **Compatibility Testing** — Ensures feature works across supported platforms, versions, guest operating systems (Linux, Windows, etc.), and configurations
   <!-- Does the feature maintain backward compatibility with previous API versions and configurations?
-  Also evaluate Windows guest OS coverage: does the feature touch guest-facing Windows areas
-  (virtual networking & virtio network drivers; storage, virtio disk hotplug & VSS snapshots;
-  CPU/memory/device hotplug, ballooning, Hyper-V/timers & passthrough; firmware, Secure Boot,
-  persistent vTPM/EFI, Sysprep/preferences & Guest Agent/virtio drivers; or live migration)
-  where Windows guests can behave differently from Linux guests? Windows relies on virtio guest
-  drivers and platform features that can diverge from Linux guests, so keep all submitted STP
-  prose (Compatibility Testing Details, Out of Scope Rationale, Testing Goals, and scenarios)
-  user-facing — e.g., "Windows guest driver differences" or observable guest behavior, not
-  internal implementation code details. Place each outcome cleanly, without mixing Constraint
-  Categories:
-  - Applies: add user-perspective Testing Goal(s) in II.1 and matching Section III scenario(s)
-    (typically [Tier 3] when setup/runtime cost is high; see docs/testing-tiers.md) — keep STP
-    text user-facing.
-  - Already covered by an existing Windows regression suite: name the suite under Regression
-    Testing in Test Strategy (II.2) — not Out of Scope, and without duplicating it in Section III.
-  - Supported by product but skipped by QE this cycle: record in Out of Scope (II.1) with a
-    user-facing rationale explaining why the residual risk is accepted this cycle,
-    plus Quality Owner or Product Manager sign-off.
-  - Unsupported by product: record in Feature Limitations (I.2) with sign-off.
-  - Blocked by lab/hardware: record in Test Limitations (II.1) with sign-off.
-  - Feature does not touch Windows guest-facing areas (genuinely guest-OS-agnostic,
-    e.g., control-plane or operator-only): state why in *Details* — no sign-off needed.
-    If the feature does touch those Windows guest-facing areas, Windows coverage cannot be
-    waived by an unsigned note in *Details*; skipping it requires a signed-off Out of Scope /
-    Feature Limitations / Test Limitations entry (see the cases above). Do not silently omit
-    Windows or dismiss it with a bare "tested on Linux". -->
+  Also evaluate Windows guest coverage per "Windows Considerations" in docs/stp-guide.md: when the
+  feature touches a Windows guest-facing area, apply one sanctioned outcome there per Windows
+  coverage decision (in a multi-SIG parent STP, delegating to a child STP requires that child STP
+  to document the Windows outcome); a guest-OS-agnostic note in *Details* (no sign-off) applies
+  only when the feature does not touch Windows guest-facing areas. Do not silently omit Windows
+  or dismiss it with a bare "tested on Linux"; keep all STP prose user-facing. -->
   - *Details:* [ Add details ]
 
 - [ ] **Upgrade Testing** — Validates upgrade paths from previous versions, data migration, and configuration preservation

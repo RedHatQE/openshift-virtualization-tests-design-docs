@@ -103,13 +103,11 @@ keep the `*Sign-off:*` line. -->
 - [ ] **Technology Challenges**
   <!-- The SIG-specific technical challenges, and their impact on how this SIG tests the feature.
   Repeat the first bullet per challenge, and repeat the impact bullet per challenge if the impacts
-  differ. Check whether this SIG's scope touches guest-facing Windows areas (virtual networking
-  & virtio network drivers; storage, virtio disk hotplug & VSS snapshots; CPU/memory/device
-  hotplug, ballooning, Hyper-V/timers & passthrough; firmware, Secure Boot, persistent vTPM/EFI,
-  Sysprep/preferences & Guest Agent/virtio drivers; or live migration), where Windows relies on
-  virtio guest drivers and platform features that can diverge from Linux guests; describe the
-  testing impact in user-facing terms (e.g., "Windows guest driver differences"), not internal
-  implementation code details. -->
+  differ. If this SIG's scope may touch Windows guest-facing risk areas, evaluate the Windows
+  divergence risks listed under "Windows Considerations" in docs/stp-guide.md, and describe the
+  testing impact in user-facing terms (e.g., "Windows guest driver differences") — or state
+  "None — covered by the parent STP" when the parent STP's Technology Challenges already evaluates
+  the relevant Windows guest divergence risks. -->
   - [SIG-specific testing challenge, or "None — covered by the parent STP"]
   - *Impact on testing approach:* [Impact on this SIG's tests, or "N/A — covered by the parent STP"]
 
@@ -223,17 +221,12 @@ to this SIG at all, uncheck and state "N/A — [reason]". -->
 **Integration & Compatibility**
 
 - [ ] **Compatibility Testing**
-  <!-- Evaluate Windows guest coverage when this SIG's scope touches guest-facing Windows areas
-  (virtual networking & virtio network drivers; storage, virtio disk hotplug & VSS snapshots;
-  CPU/memory/device hotplug, ballooning, Hyper-V/timers & passthrough; firmware, Secure Boot,
-  persistent vTPM/EFI, Sysprep/preferences & Guest Agent/virtio drivers; or live migration):
-  skipping Windows cannot be waived by an unsigned note in *Details*; cover it in SIG
-  II.1/III as user-facing scenarios, name an existing Windows regression suite under
-  Regression Testing (II.2), record it in a signed-off Out of Scope / Feature Limitations /
-  Test Limitations entry (keeping submitted prose user-facing — e.g., "Windows guest driver
-  differences", not internal implementation code details), or write "Covered by
-  parent STP" / "Covered by [SIG name]". "N/A — [reason, when non-guest-facing]" applies
-  only when this SIG's scope does not touch Windows guest-facing areas. -->
+  <!-- Evaluate Windows guest coverage per "Windows Considerations" in docs/stp-guide.md: when this
+  SIG's scope touches a Windows guest-facing area, apply a sanctioned outcome there per Windows
+  coverage decision — including "Covered by parent STP" / "Covered by [SIG name]" when that STP
+  documents a sanctioned Windows outcome; skipping Windows cannot be waived by an unsigned note in
+  *Details*. Use "N/A — [reason, when non-guest-facing]" only when this SIG's scope does not touch
+  Windows guest-facing areas; keep submitted prose user-facing. -->
   - *Details:* [SIG-specific, "Covered by parent STP", "Covered by [SIG name]", or "N/A — [reason, when non-guest-facing]"]
 
 - [ ] **Upgrade Testing**
