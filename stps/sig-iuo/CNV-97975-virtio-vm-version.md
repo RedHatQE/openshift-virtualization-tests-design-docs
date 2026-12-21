@@ -10,10 +10,11 @@
 - **Feature Maturity:**
   - DP: N/A
   - TP: N/A
-  - GA: 5.1 (CNV v5.1.0; the `observeVMStat` HCO feature gate (Beta, enabled by default) activates `VMStatsCollector` in KubeVirt — driver metric collection is active out of the box)
+  - GA: 5.1 (CNV v5.1.0)
 - **QE Owner(s):** Alex Barker (@albarker-rh)
 - **Owning SIG:** sig-iuo (Install, Upgrade, Operators)
 - **Participating SIGs:** sig-compute
+- **Child STPs:** N/A
 
 **Document Conventions (if applicable):**
 
@@ -25,12 +26,11 @@
 This feature enables fleet-wide visibility into VirtIO driver versions installed in Windows guest VMs.
 Cluster administrators can query per-device driver information for every Windows VM through Prometheus
 and identify which VMs are running drivers below the defined minimum build — without opening sessions to individual guest machines.
-An alert notifies VM owners when any device is running a driver build number below the organization's
-defined minimum. The minimum build numbers are configurable at runtime via a ConfigMap managed by HCO.
-CNV ships a default `drivers.yaml` downstream so no manual ConfigMap creation is needed once the feature is enabled.
+An alert notifies VM owners when any device is running a driver build number below the minimum defined
+for the CNV release; thresholds ship with the product and are updated with each CNV release.
 
 This is a GA feature in CNV v5.1.0 (GA: Feb 25, 2027, Feature Freeze: Nov 30, 2026).
-The feature is active out of the box — the `observeVMStat` feature gate is Beta and enabled by default in HCO, so no manual feature gate enablement is required.
+The feature is active out of the box and requires no manual configuration.
 
 ---
 
@@ -47,7 +47,6 @@ technology, and testability before formal test planning.
     - An alert must fire when a Windows VM device has a VirtIO driver build number below the defined minimum
     - Driver minimum build numbers must be configurable at runtime via ConfigMap without rebuilding KubeVirt
     - Linux VMs must produce no device series and suffer no impact to other metrics
-    - The feature is active by default via HCO's `observeVMStat` gate (Beta, enabled by default); HCO ships a default `drivers.yaml` so no manual ConfigMap creation or feature gate enablement is required
 
 - [x] **Understand Value and Customer Use Cases**
   - *Describe the feature's value to customers:* Checking Windows VM driver versions currently
@@ -55,10 +54,10 @@ technology, and testability before formal test planning.
     proactive driver management across VM fleets, preventing driver-related issues from being
     diagnosed reactively.
   - *List the customer use cases identified:*
-    - As a Windows VM owner, I want to know from the host side whether my guest has the right VirtIO driver version
-    - As a cluster admin, I want to see the VirtIO version installed in each Windows VM via a metric so I can identify VMs needing updates
-    - As a VM owner, I want an alert if any of my VMs have a driver older than the one provided by virtio-win.iso
-    - As a vendor distributing KubeVirt, I want to ship supported driver version definitions for out-of-box alerting
+    - As a Windows VM owner, I want to know from the host side whether my guest has the right VirtIO driver version, so that I can plan updates and prioritize VMs needing driver maintenance without opening sessions to individual guest machines
+    - As a cluster admin, I want to see the VirtIO version installed in each Windows VM via a metric, so that I can identify and prioritize VMs needing driver updates across the fleet without manual inspection
+    - As a VM owner, I want an alert if any of my VMs have a driver older than the one provided by virtio-win.iso, so that I can prioritize them rather than review the whole fleet
+    - As a vendor distributing KubeVirt, I want to ship supported driver version definitions for out-of-box alerting, so that customers receive outdated-driver alerts without manual configuration
 
 - [x] **Testability**
   - *Note any requirements that are unclear or untestable:* All requirements are testable.
@@ -87,7 +86,7 @@ technology, and testability before formal test planning.
     - Documentation: Metric and alert documentation is owned by the doc team under CNV-97845 and CNV-97849; no QE documentation deliverables for this STP
     - Portability: N/A — feature is platform-independent
 
-#### **2. Known Limitations**
+#### **2. Feature Limitations**
 
 The limitations are documented to ensure alignment between development, QA, and product teams.
 The following are confirmed product constraints accepted before testing begins.
@@ -119,7 +118,6 @@ The following are confirmed product constraints accepted before testing begins.
 - [x] **Technology Challenges**
   - *List identified challenges:*
     - Windows VM test infrastructure required for full end-to-end testing
-    - Depends on CNV-93708 (VEP #143 VMStatsCollector) being available by default
   - *Impact on testing approach:* Tests requiring `guest-get-devices` response data need Windows VMs with QEMU guest agent installed and running
 
 - [x] **API Extensions**
@@ -144,7 +142,7 @@ This STP serves as the **overall roadmap for testing**, detailing the scope, app
 **Testing Goals**
 
 - **[P0]** Verify `kubevirt_vmi_guest_device_driver_build_number` metric is emitted per VirtIO device for Windows VMs with correct labels (driver_name, driver_version, device_id, guest_os_version_id)
-- **[P0]** Verify `OutdatedGuestDeviceDrivers` alert fires when a device's driver build number is below the ConfigMap-defined minimum
+- **[P0]** Verify `OutdatedGuestDeviceDrivers` alert rule is registered in Prometheus with correct severity (warning) and expression — validated via `promtool` unit tests without requiring the 1h firing window
 - **[P0]** Verify no device series are produced for Linux VMs and existing VMStatsCollector metrics are unaffected
 - **[P0]** Verify ConfigMap `kubevirt-guest-device-drivers-config` correctly populates `kubevirt_guest_device_driver_minimum_build_number` reference metric
 - **[P0]** Verify recording rule `vmi:kubevirt_vmi_guest_device_driver_build_number:max` correctly identifies (VMI, device) pairs with build numbers below the minimum
@@ -174,10 +172,10 @@ The following items are explicitly Out of Scope for this test cycle and represen
 **Functional**
 
 - [x] **Functional Testing** — Validates that the feature works according to specified requirements and user stories
-  - *Details:* Core functional testing covers: metric emission from Windows VM guest agent data, ConfigMap-driven reference metric validation, recording rule evaluation, and alert firing. Alert resolution via in-guest driver update is covered by the Tier 3 alert resolution scenario (see Section III). Linux VM regression ensures no impact on existing metrics.
+  - *Details:* Core functional testing covers: metric emission from Windows VM guest agent data, ConfigMap-driven reference metric validation, recording rule evaluation, and alert rule validation via `promtool`. Alert resolution via in-guest driver update is covered by the Tier 3 alert resolution scenario (see Section III). Linux VM regression ensures no impact on existing metrics.
 
 - [x] **Automation Testing** — Confirms test automation plan is in place for CI and regression coverage
-  - *Details:* Tier 1 scenarios covered by existing upstream unit and functional tests in kubevirt and kubevirt-observability-controller. Tier 2 install-to-monitor scenario to be automated as a downstream functional test verifying the out-of-the-box deployment workflow. Tier 3 Windows VM scenarios to be automated in the downstream Windows test suite.
+  - *Details:* Tier 1 scenarios covered by existing upstream unit and functional tests in kubevirt and kubevirt-observability-controller, including `promtool` unit tests for the recording rule and alert rule. Tier 2 install-to-monitor scenario to be automated in `openshift-virtualization-tests` as a downstream functional test executed against each CNV build in the standard Tier 2 CI lane. Tier 3 Windows VM scenarios to be automated in the downstream Windows test suite.
 
 - [x] **Regression Testing** — Verifies that new changes do not break existing functionality
   - *Details:* Verify existing VMStatsCollector metrics are unaffected by the new `guest-get-devices` category. Verify unsupported agent commands (Linux VMs) do not fail entire VMI stats responses.
@@ -208,7 +206,7 @@ The following items are explicitly Out of Scope for this test cycle and represen
   - *Details:* Feature depends on VEP #143 VMStatsCollector (CNV-93708) being available by default. Must verify backward compatibility: existing VMStatsCollector behavior unaffected.
 
 - [x] **Upgrade Testing** — Validates upgrade paths
-  - *Details:* The `observeVMStat` feature gate is enabled by default and remains active across upgrade. VMs running during upgrade report no device data until live-migrated or restarted onto a new virt-launcher; device data appears after the first migration or restart. Existing metric regression coverage is provided by the Tier 1 Linux VM baseline scenario.
+  - *Details:* The feature gate is enabled by default and remains active across upgrade. VMs running during upgrade report no device data until live-migrated or restarted onto a new virt-launcher; device data appears after the first migration or restart. The Tier 1 Linux VM baseline scenario (CNV-95504) confirms that VMStatsCollector metrics that existed before this feature remain unaffected after it is introduced.
 
 - [x] **Dependencies** — Required deliverables from other components/products
   - *Details:* Depended on CNV-93708 (VMStatsCollector/VEP #143) being available by default — delivered by Feature Freeze (Nov 30, 2026). Four repos involved: kubevirt/kubevirt, kubevirt/kubevirt-observability-controller, kubevirt/monitoring, kubevirt/hyperconverged-cluster-operator.
@@ -225,7 +223,7 @@ The following items are explicitly Out of Scope for this test cycle and represen
 
 - **Cluster Topology:** 3-master/3-worker bare-metal
 
-- **OCP & OpenShift Virtualization Version(s):** OCP 4.20+ with OpenShift Virtualization 5.1 (CNV v5.1.0)
+- **OCP & OpenShift Virtualization Version(s):** OCP 5.1 with OpenShift Virtualization 5.1 (CNV v5.1.0)
 
 - **CPU Virtualization:** VT-x (Intel) or AMD-V enabled
 
@@ -352,6 +350,10 @@ The following conditions must be met before testing can begin:
   - *Test Scenario:* [Tier 1] Verify HCO configures the `--metrics-allowlist` flag with the expected metric names (kubevirt_vmi_guest_device_driver_build_number, kubevirt_guest_device_driver_minimum_build_number, kubevirt_guest_device_driver_config_invalid)
   - *Priority:* P1
 
+- **[CNV-97833](https://redhat.atlassian.net/browse/CNV-97833)** — As a cluster admin, I want the outdated driver alert to be correctly configured before GA
+  - *Test Scenario:* [Tier 1] Verify `OutdatedGuestDeviceDrivers` alert rule is defined with correct severity (warning), `for: 1h`, and expression referencing `vmi:kubevirt_vmi_guest_device_driver_build_number:max` — validated via `promtool` unit tests
+  - *Priority:* P0
+
 - **[CNV-97834](https://redhat.atlassian.net/browse/CNV-97834)** — As a cluster admin receiving an outdated driver alert, I want a runbook to guide me through resolution
   - *Test Scenario:* [Tier 1] Verify the `OutdatedGuestDeviceDrivers` alert includes a valid runbook URL pointing to the merged runbook in kubevirt/monitoring
   - *Priority:* P1
@@ -366,7 +368,7 @@ The following conditions must be met before testing can begin:
 
 - **[CNV-97833](https://redhat.atlassian.net/browse/CNV-97833)** — As a VM owner, I want to receive an alert when any of my VMs have outdated VirtIO drivers
   - *Test Scenario:* [Tier 3] Verify `OutdatedGuestDeviceDrivers` alert fires (severity: warning, for: 1h) when a Windows VM device's driver build number is below the minimum defined in the CNV-shipped `drivers.yaml` for the VM's `guest_os_version_id`, and carries the expected alert labels including `vm` (identifying the affected virtual machine) — no manual ConfigMap creation or feature gate enablement required
-  - *Priority:* P0
+  - *Priority:* P1
 
 - **[CNV-97833](https://redhat.atlassian.net/browse/CNV-97833)** — As a VM owner, I want no alert when my VMs have current or newer drivers
   - *Test Scenario:* [Tier 3] Verify `OutdatedGuestDeviceDrivers` alert does not fire when a Windows VM device's driver build number equals or exceeds the ConfigMap-defined minimum
