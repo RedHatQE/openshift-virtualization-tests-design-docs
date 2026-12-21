@@ -3,6 +3,7 @@
 import contextlib
 import io
 import os
+import posixpath
 import subprocess
 import sys
 import tempfile
@@ -15,6 +16,7 @@ if _TOOLS_DIR not in sys.path:
     sys.path.insert(0, _TOOLS_DIR)
 
 from check_stp_moves import fixture_git_env  # noqa: E402
+import check_stp_structure  # noqa: E402
 from check_stp_structure import (  # noqa: E402
     BASE_REF_ENV,
     CHILD_TEMPLATE,
@@ -70,7 +72,18 @@ LEGACY_STP = (
     "### **Old Extra Section**\n"
     "### **III. Test Scenarios & Traceability**\n"
 )
+LEGACY_CHILD_STP = (
+    "# Openshift-virtualization-tests Test plan\n"
+    "## **Legacy Child Feature - Quality Engineering Plan**\n"
+    "### **Metadata & Tracking**\n"
+    "### **Old Child Extra**\n"
+)
 MOVED_STUB = "<!-- STP-MOVED-TO: stps/sig-virt/current.md -->\n\n# MOVED\n\nMoved to [current](current.md).\n"
+
+
+def _moved_stub(old_path: str, target: str) -> str:
+    link = posixpath.relpath(target, posixpath.dirname(old_path))
+    return f"<!-- STP-MOVED-TO: {target} -->\n\n# MOVED\n\nMoved to [{target}]({link}).\n"
 
 
 class CheckStpStructureTest(unittest.TestCase):
@@ -145,6 +158,51 @@ class CheckStpStructureTest(unittest.TestCase):
         ):
             with self.subTest(case=name):
                 self.assertEqual(extract_headings(text), expected)
+
+    def test_extract_headings_ignores_raw_html_blocks(self):
+        for name, text, expected in (
+            ("multiline_pre", "<pre>\n### Fake\n</pre>\n### Real\n", [(3, "Real")]),
+            ("single_line_pre", "<pre>### Fake</pre>\n### Real\n", [(3, "Real")]),
+            ("type1_mismatched_closing_tag", "<pre>\n<script>x</script>\n### Real\n</pre>\n", [(3, "Real")]),
+            ("type1_single_line_mismatched_closing_tag", "<pre>x</script>\n### Real\n", [(3, "Real")]),
+            ("case_insensitive_pre", "<PRE class='x'>\n### Fake\n</PRE>\n### Real\n", [(3, "Real")]),
+            ("script_and_style", "<script>\n### Fake Script\n</script>\n<style>\n### Fake Style\n</style>\n### Real\n", [(3, "Real")]),
+            ("textarea", "<textarea>\n### Fake Area\n</textarea>\n### Real\n", [(3, "Real")]),
+            ("processing_instruction", "<?xml\n### Fake PI\n?>\n### Real\n", [(3, "Real")]),
+            ("declaration", "<!DOCTYPE\n### Fake Decl\n>\n### Real\n", [(3, "Real")]),
+            ("cdata", "<![CDATA[\n### Fake CDATA\n]]>\n### Real\n", [(3, "Real")]),
+            ("div_without_blank_line", "<div>\n### Fake\n</div>\n", []),
+            ("div_with_blank_line", "<div>\n### Fake\n</div>\n\n### Real\n", [(3, "Real")]),
+            ("details_without_blank_line", "<details>\n<summary>More</summary>\n### Fake\n</details>\n", []),
+            ("details_with_blank_line", "<details>\n<summary>More</summary>\n\n### Real Inside Details\n\n</details>\n", [(3, "Real Inside Details")]),
+            ("source_tag_with_trailing_text_not_type6", '<source src="a.png"> caption\n### Real\n', [(3, "Real")]),
+            ("type7_standalone_source_tag", '<source src="a.png">\n### Ignored\n\n### Real\n', [(3, "Real")]),
+            ("type7_custom_tag_without_blank_line", "<my-widget>\n### Fake\n</my-widget>\n", []),
+            ("type7_custom_tag_with_blank_line", "<my-widget data-x='1'>\n### Fake\n</my-widget>\n\n### Real\n", [(3, "Real")]),
+            ("type7_closing_pre_allowed", "</pre>\n### Fake\n\n### Real\n", [(3, "Real")]),
+            ("self_closing_pre_starts_no_block", "<pre/>\n### Real\n", [(3, "Real")]),
+            ("self_closing_pre_uppercase_starts_no_block", "<PRE/>\n### Real\n", [(3, "Real")]),
+            ("type7_does_not_interrupt_paragraph_br", "Some text\n<br>\n### Real Heading\n", [(3, "Real Heading")]),
+            ("type7_does_not_interrupt_paragraph_img", 'See diagram:\n<img src="x.png" alt="x">\n### Real Heading\n', [(3, "Real Heading")]),
+            ("type7_after_atx_heading_starts_block", "### Real Heading\n<my-widget>\n### Fake\n", [(3, "Real Heading")]),
+        ):
+            with self.subTest(case=name):
+                self.assertEqual(extract_headings(text), expected)
+
+    def test_html_wrapped_stp_reports_missing_section(self):
+        root, base = self.make_repo()
+        rel = "stps/sig-virt/html-wrapped.md"
+        wrapped = PARENT_TMPL.replace(
+            "### **III. Test Scenarios & Traceability**\n",
+            "<pre>\n### **III. Test Scenarios & Traceability**\n</pre>\n",
+        )
+        self.write_file(root, rel, wrapped)
+        self.git(root, "add", rel)
+        errors = validate(root, base)
+        self.assertTrue(any("missing template section '### III. Test Scenarios & Traceability'" in e for e in errors), errors)
+
+        self.write_file(root, rel, PARENT_TMPL)
+        self.assertEqual(validate(root, base), [])
 
     def test_empty_h2_heading_rejected(self):
         self.assertEqual(extract_headings("##\n##   \n## ***\n## ###\n"), [(2, "")] * 4)
@@ -259,6 +317,174 @@ class CheckStpStructureTest(unittest.TestCase):
         self.assertTrue(any("unexpected non-template section" in e for e in errors), errors)
         self.write_file(root, rel, PARENT_TMPL)
         self.assertEqual(validate(root, base), [])
+
+    def test_moved_legacy_parent_stp_preserves_baseline(self):
+        old_rel = "stps/sig-virt/legacy.md"
+        new_rel = "stps/sig-virt/renamed.md"
+        root, base = self.make_repo({old_rel: LEGACY_STP})
+        self.write_file(root, old_rel, _moved_stub(old_rel, new_rel))
+        self.write_file(root, new_rel, LEGACY_STP)
+        self.git(root, "add", old_rel, new_rel)
+
+        self.assertEqual(validate(root, base), [])
+        # Single-file CLI validation still discovers the move stub at the old path.
+        self.assertEqual(validate(root, base, [Path(new_rel)]), [])
+
+        # Adding an unexpected heading or removing a template heading after a move still fails.
+        self.write_file(root, new_rel, LEGACY_STP + "### **Brand New Section**\n")
+        errors = validate(root, base)
+        self.assertTrue(any(e.startswith(f"{new_rel}:") and "added non-template section" in e for e in errors), errors)
+
+        self.write_file(root, new_rel, LEGACY_STP.replace("### **Metadata & Tracking**\n", ""))
+        errors = validate(root, base)
+        self.assertTrue(any(e.startswith(f"{new_rel}:") and "removed template section" in e for e in errors), errors)
+
+    def test_moved_legacy_stp_onto_old_stub_path_preserves_baseline(self):
+        old_rel = "stps/sig-virt/legacy.md"
+        dest_rel = "stps/sig-virt/reused-slot.md"
+        root, base = self.make_repo({
+            old_rel: LEGACY_STP,
+            dest_rel: _moved_stub(dest_rel, "stps/sig-virt/elsewhere.md"),
+        })
+        self.write_file(root, old_rel, _moved_stub(old_rel, dest_rel))
+        self.write_file(root, dest_rel, LEGACY_STP)
+        self.git(root, "add", old_rel, dest_rel)
+
+        self.assertEqual(validate(root, base), [])
+        self.write_file(root, dest_rel, LEGACY_STP + "### **Brand New Section**\n")
+        errors = validate(root, base)
+        self.assertTrue(any(e.startswith(f"{dest_rel}:") and "added non-template section" in e for e in errors), errors)
+
+    def test_moved_legacy_child_and_cross_kind_moves(self):
+        # Child -> child preserves baseline.
+        root, base = self.make_repo({
+            "stps/sig-virt/feat/stp.md": PARENT_TMPL,
+            "stps/sig-virt/feat/old-child.md": LEGACY_CHILD_STP,
+            "stps/sig-virt/other/stp.md": PARENT_TMPL,
+        })
+        new_child = "stps/sig-virt/other/new-child.md"
+        self.write_file(root, "stps/sig-virt/feat/old-child.md", _moved_stub("stps/sig-virt/feat/old-child.md", new_child))
+        self.write_file(root, new_child, LEGACY_CHILD_STP)
+        self.git(root, "add", "stps")
+        self.assertEqual(validate(root, base), [])
+
+        # Parent -> child triggers strict child validation.
+        root2, base2 = self.make_repo({
+            "stps/sig-virt/legacy.md": LEGACY_STP,
+            "stps/sig-virt/feat/stp.md": PARENT_TMPL,
+        })
+        parent_as_child = "stps/sig-virt/feat/child.md"
+        self.write_file(root2, "stps/sig-virt/legacy.md", _moved_stub("stps/sig-virt/legacy.md", parent_as_child))
+        self.write_file(root2, parent_as_child, LEGACY_STP)
+        self.git(root2, "add", "stps")
+        errors = validate(root2, base2)
+        self.assertTrue(
+            any(e.startswith(f"{parent_as_child}:") and "missing template section '### Child-Only Scope'" in e for e in errors),
+            errors,
+        )
+
+        # Child -> parent triggers strict parent validation.
+        root3, base3 = self.make_repo({
+            "stps/sig-virt/feat/stp.md": PARENT_TMPL,
+            "stps/sig-virt/feat/old-child.md": LEGACY_CHILD_STP,
+        })
+        child_as_parent = "stps/sig-virt/promoted.md"
+        self.write_file(root3, "stps/sig-virt/feat/old-child.md", _moved_stub("stps/sig-virt/feat/old-child.md", child_as_parent))
+        self.write_file(root3, child_as_parent, LEGACY_CHILD_STP)
+        self.git(root3, "add", "stps")
+        errors = validate(root3, base3)
+        self.assertTrue(
+            any(e.startswith(f"{child_as_parent}:") and "missing template section '#### 2. Feature Limitations'" in e for e in errors),
+            errors,
+        )
+
+    def test_leftover_stp_md_move_stub_does_not_classify_sibling_as_child(self):
+        stub_parent = "stps/sig-virt/feat/stp.md"
+        sibling = "stps/sig-virt/feat/standalone.md"
+        root, base = self.make_repo({stub_parent: _moved_stub(stub_parent, "stps/sig-virt/new-feat/stp.md")})
+        self.write_file(root, sibling, PARENT_TMPL)
+        self.git(root, "add", sibling)
+        self.assertEqual(validate(root, base), [])
+
+        # Child template headings must fail because stp.md is only a moved stub.
+        self.write_file(root, sibling, CHILD_TMPL)
+        errors = validate(root, base)
+        self.assertTrue(any(e.startswith(f"{sibling}:") and "missing template section '#### 2. Feature Limitations'" in e for e in errors), errors)
+
+        # Moving a legacy sibling from a folder with a base stp.md stub preserves parent kind (not child).
+        old_sib = "stps/sig-virt/feat/legacy-sibling.md"
+        moved_sib = "stps/sig-virt/moved-parent.md"
+        root2, base2 = self.make_repo({
+            stub_parent: _moved_stub(stub_parent, "stps/sig-virt/new-feat/stp.md"),
+            old_sib: LEGACY_STP,
+        })
+        self.write_file(root2, old_sib, _moved_stub(old_sib, moved_sib))
+        self.write_file(root2, moved_sib, LEGACY_STP)
+        self.git(root2, "add", "stps")
+        self.assertEqual(validate(root2, base2), [])
+
+        # Multi-marker parent in working tree and at base is also treated as a move stub (not a parent STP).
+        multi_stub = "<!-- STP-MOVED-TO: stps/sig-virt/a.md -->\n<!-- STP-MOVED-TO: stps/sig-virt/b.md -->\n"
+        root3, base3 = self.make_repo({stub_parent: multi_stub, old_sib: LEGACY_STP})
+        self.assertFalse(check_stp_structure._is_child_stp(root3, Path(old_sib)))
+        self.assertFalse(check_stp_structure._is_child_stp_at_base(root3, base3, Path(old_sib)))
+
+        # Unreadable sibling stp.md logs a warning to stderr and returns False.
+        (root3 / stub_parent).write_bytes(b"\xff\xfe")
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            self.assertFalse(check_stp_structure._is_child_stp(root3, Path(old_sib)))
+        self.assertIn("warning:", stderr.getvalue())
+
+    def test_preexisting_stub_does_not_spoof_moved_baseline(self):
+        dest = "stps/sig-virt/new.md"
+        old_stub = "stps/sig-virt/old-stub.md"
+        root, base = self.make_repo({old_stub: _moved_stub(old_stub, dest)})
+        self.write_file(root, dest, LEGACY_STP)
+        self.git(root, "add", dest)
+        errors = validate(root, base)
+        self.assertTrue(any(e.startswith(f"{dest}:") and "missing template section" in e for e in errors), errors)
+        self.assertTrue(any(e.startswith(f"{dest}:") and "unexpected non-template section" in e for e in errors), errors)
+
+    def test_multi_marker_file_not_exempt_and_grants_no_baseline(self):
+        dest = "stps/sig-virt/dest.md"
+        multi = (
+            f"<!-- STP-MOVED-TO: {dest} -->\n"
+            "<!-- STP-MOVED-TO: stps/sig-virt/other.md -->\n\n"
+            "# MOVED\n"
+        )
+        # Current multi-marker file is not exempted, and does not grant a move baseline to dest.
+        old_rel = "stps/sig-virt/legacy.md"
+        root, base = self.make_repo({old_rel: LEGACY_STP})
+        self.write_file(root, old_rel, multi)
+        self.write_file(root, dest, LEGACY_STP)
+        self.git(root, "add", old_rel, dest)
+        errors = validate(root, base)
+        self.assertTrue(any(e.startswith(f"{old_rel}:") and "removed template section" in e for e in errors), errors)
+        self.assertTrue(any(e.startswith(f"{dest}:") and "missing template section" in e for e in errors), errors)
+
+        # Malformed multi-marker stub at base cannot spoof a baseline either.
+        malformed_base = "stps/sig-virt/malformed-stub.md"
+        root2, base2 = self.make_repo({malformed_base: multi})
+        self.write_file(root2, malformed_base, _moved_stub(malformed_base, dest))
+        self.write_file(root2, dest, LEGACY_STP)
+        self.git(root2, "add", malformed_base, dest)
+        errors2 = validate(root2, base2)
+        self.assertTrue(any(e.startswith(f"{dest}:") and "missing template section" in e for e in errors2), errors2)
+
+    def test_ambiguous_move_sources_do_not_guess_baseline(self):
+        dest = "stps/sig-virt/merged.md"
+        root, base = self.make_repo({
+            "stps/sig-virt/old-a.md": LEGACY_STP,
+            "stps/sig-virt/old-b.md": LEGACY_STP,
+        })
+        self.write_file(root, "stps/sig-virt/old-a.md", _moved_stub("stps/sig-virt/old-a.md", dest))
+        self.write_file(root, "stps/sig-virt/old-b.md", _moved_stub("stps/sig-virt/old-b.md", dest))
+        self.write_file(root, dest, LEGACY_STP)
+        self.git(root, "add", "stps")
+        errors = validate(root, base)
+        self.assertTrue(any(e.startswith(f"{dest}:") and "missing template section" in e for e in errors), errors)
+        self.assertTrue(any(e.startswith(f"{dest}:") and "unexpected non-template section" in e for e in errors), errors)
 
     # 4. CLI & error handling
     def test_invalid_base_ref_returns_error(self):
@@ -468,6 +694,29 @@ class CheckStpStructureTest(unittest.TestCase):
         self.addCleanup(os.chdir, prev_cwd)
         os.chdir(root)
         self.assertEqual(collect_targets(Path("."), None), [Path("stps/sig-virt/a.md"), Path("stps/sig-virt/feat/b.md")])
+
+    def test_git_ls_files_failure_surfaces_error(self):
+        root, base = self.make_repo({"stps/sig-virt/a.md": PARENT_TMPL})
+        new_rel = "stps/sig-virt/new.md"
+        self.write_file(root, new_rel, PARENT_TMPL)
+        real_run_git = check_stp_structure._run_git
+
+        for case, failure, expected_detail in (
+            ("nonzero_exit", subprocess.CompletedProcess(["git", "ls-files"], 128, "", "fatal: index corrupt"), "fatal: index corrupt"),
+            ("os_error", None, "git failed to execute"),
+        ):
+            def fake_run_git(r: Path, *args: str, _failure=failure):
+                if args and args[0] == "ls-files":
+                    return _failure
+                return real_run_git(r, *args)
+
+            expected_msg = f"cannot list tracked STP files via git ls-files: {expected_detail}"
+            with self.subTest(case=case), mock.patch.object(check_stp_structure, "_run_git", side_effect=fake_run_git):
+                with self.assertRaisesRegex(RuntimeError, expected_msg):
+                    collect_targets(root, None)
+                self.assertEqual(validate(root, base), [expected_msg])
+                # Explicit paths skip collect_targets' ls-files, so _moved_baselines still surfaces the error for a new STP.
+                self.assertEqual(validate(root, base, [Path(new_rel)]), [expected_msg])
 
     def test_live_repo_passes(self):
         self.assertEqual(validate(REPO_ROOT), [])
