@@ -239,6 +239,11 @@ The canonical STP may move, but its historical paths must remain available as pe
 
 The validator and its regression tests run as pre-commit-managed Python hooks in both local pre-commit and pre-commit.ci. They validate all existing moved-STP stubs; pre-commit does not inspect deleted paths that are no longer present in the working tree.
 
+When a single-target `STP-MOVED-TO` stub moves an existing STP to a new path (same parent/child kind),
+[`tools/check_stp_structure.py`](../tools/check_stp_structure.py) carries over its pre-move heading baseline, so the move is
+checked for edits rather than forcing an unrelated template migration. Moves that change parent/child kind, or
+destinations claimed by multiple stubs, are validated strictly as new STPs.
+
 Use this format for every historical path:
 
 ```markdown

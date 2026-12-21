@@ -20,8 +20,23 @@ from check_stp_moves import MARKER, git_env, without_fenced_blocks, without_html
 
 PARENT_TEMPLATE = Path("stps/stp-template/stp.md")
 CHILD_TEMPLATE = Path("stps/stp-template/child-stp.md")
-ATX_HEADING = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+(.*?))?[ \t]*(?:[ \t]+#+)?[ \t]*$")
+ATX_HEADING = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+(.*))?$")
 BLOCK_COMMENT_OPEN = re.compile(r"^ {0,3}<!--")
+HTML_TYPE1_OPEN = re.compile(r"^ {0,3}<(?:pre|script|style|textarea)(?:[ \t>]|$)", re.IGNORECASE)
+HTML_TYPE1_CLOSE = re.compile(r"</(?:pre|script|style|textarea)>", re.IGNORECASE)
+HTML_END_BLOCKS = (
+    (re.compile(r"^ {0,3}<\?"), "?>"),
+    (re.compile(r"^ {0,3}<![A-Za-z]"), ">"),
+    (re.compile(r"^ {0,3}<!\[CDATA\["), "]]>"),
+)
+HTML_TYPE6_OPEN = re.compile(
+    r"^ {0,3}</?(?:address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul)(?:[ \t]|$|/?>)",
+    re.IGNORECASE,
+)
+HTML_TYPE7_OPEN = re.compile(
+    r"""^ {0,3}(?:<(?!(?:pre|script|style|textarea)(?:[ \t/]|>))[A-Za-z][A-Za-z0-9-]*(?:[ \t]+[A-Za-z_:][A-Za-z0-9_.:-]*(?:[ \t]*=[ \t]*(?:[^\s"'=<>`]+|'[^']*'|"[^"]*"))?)*[ \t]*/?>|</[A-Za-z][A-Za-z0-9-]*[ \t]*>)[ \t]*$""",
+    re.IGNORECASE,
+)
 FENCE_OPEN = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 FENCE_CLOSE = re.compile(r"^ {0,3}(`{3,}|~{3,})[ \t]*$")
 BACKTICK_RUN = re.compile(r"`+")
@@ -46,14 +61,32 @@ def _fmt(heading: Heading) -> str:
     return f"{'#' * heading[0]} {heading[1]}" if heading[1] else "#" * heading[0]
 
 
+def _move_markers(text: str) -> list[str]:
+    return MARKER.findall(without_html_tags(without_inline_code(without_fenced_blocks(text))))
+
+
+def _move_target(text: str) -> str | None:
+    """Return target path when text has exactly one STP-MOVED-TO marker; multi-marker files are not stubs and grant no baseline."""
+    markers = _move_markers(text)
+    return markers[0] if len(markers) == 1 else None
+
+
+def _has_move_marker(text: str) -> bool:
+    return bool(_move_markers(text))
+
+
 def is_moved_stub(text: str) -> bool:
-    return bool(MARKER.search(without_html_tags(without_inline_code(without_fenced_blocks(text)))))
+    return bool(_move_target(text))
 
 
 def strip_non_heading_blocks(text: str) -> str:
     out_lines: list[str] = []
     fence: tuple[str, int] | None = None
     in_comment = False
+    # html_end sentinel: "" = blank-line terminator (Types 6-7); str/Pattern = closing condition (Types 1, 3-5; Type 2 comments use in_comment).
+    html_end: str | re.Pattern[str] | None = None
+    # CommonMark §4.6: Type 7 HTML blocks cannot interrupt a paragraph (non-blank, non-heading line); Types 1-6 can.
+    in_paragraph = False
     for line in text.splitlines():
         # CommonMark fences: closing uses same char with length >= opening; backtick info strings cannot contain '`'.
         if fence is not None:
@@ -64,14 +97,41 @@ def strip_non_heading_blocks(text: str) -> str:
             if "-->" in line:
                 in_comment = False
             continue
+        if html_end is not None:
+            if isinstance(html_end, re.Pattern):
+                if html_end.search(line):
+                    html_end = None
+            elif (not line.strip()) if html_end == "" else (html_end in line):
+                html_end = None
+            continue
+        if not line.strip():
+            in_paragraph = False
+            out_lines.append(line)
+            continue
         if opening := FENCE_OPEN.match(line):
             marker = opening.group(1)
             if marker[0] != "`" or "`" not in opening.group(2):
                 fence = (marker[0], len(marker))
+                in_paragraph = False
                 continue
         if BLOCK_COMMENT_OPEN.match(line):
             if "-->" not in line:
                 in_comment = True
+            in_paragraph = False
+            continue
+        if HTML_TYPE1_OPEN.match(line):
+            if not HTML_TYPE1_CLOSE.search(line):
+                html_end = HTML_TYPE1_CLOSE
+            in_paragraph = False
+            continue
+        if (closer := next((end for pat, end in HTML_END_BLOCKS if pat.match(line)), None)) is not None:
+            if closer not in line:
+                html_end = closer
+            in_paragraph = False
+            continue
+        if HTML_TYPE6_OPEN.match(line) or (not in_paragraph and HTML_TYPE7_OPEN.match(line)):
+            html_end = ""
+            in_paragraph = False
             continue
         pieces: list[str] = []
         i, n = 0, len(line)
@@ -106,7 +166,9 @@ def strip_non_heading_blocks(text: str) -> str:
             comment = line.find("<!--", i)
         if not in_comment:
             pieces.append(line[i:])
-        out_lines.append("".join(pieces))
+        emitted_line = "".join(pieces)
+        out_lines.append(emitted_line)
+        in_paragraph = bool(emitted_line.strip()) and not ATX_HEADING.match(emitted_line)
     return "\n".join(out_lines)
 
 
@@ -116,8 +178,11 @@ def extract_headings(text: str) -> list[Heading]:
         if not (match := ATX_HEADING.match(line)):
             continue
         level = len(match.group(1))
-        raw = (match.group(2) or "").strip()
-        raw = "" if re.fullmatch(r"#+", raw) else raw
+        raw = (match.group(2) or "").rstrip(" \t")
+        if raw.endswith("#"):
+            stripped = raw.rstrip("#")
+            if not stripped or stripped[-1] in " \t":
+                raw = stripped.rstrip(" \t")
         title = " ".join(raw.strip("*_").strip().split())
         headings.append((2, "<Feature Title>") if level == 2 and title else (level, title))
     return headings
@@ -175,7 +240,7 @@ def read_base_file(root: Path, base_oid: str, rel_posix: str) -> str | None:
 def validate_stp(rel_posix: str, text: str, template_headings: list[Heading], base_text: str | None) -> list[str]:
     if is_moved_stub(text):
         return []
-    if base_text is not None and is_moved_stub(base_text):
+    if base_text is not None and _has_move_marker(base_text):
         base_text = None
     curr = extract_headings(text)
     curr_counts, tmpl_counts = Counter(curr), Counter(template_headings)
@@ -198,6 +263,50 @@ def validate_stp(rel_posix: str, text: str, template_headings: list[Heading], ba
     return errors
 
 
+def _is_child_stp(root: Path, rel: Path) -> bool:
+    if rel.name == "stp.md":
+        return False
+    parent = root / rel.parent / "stp.md"
+    if not parent.is_file():
+        return False
+    try:
+        parent_text = parent.read_text(encoding="utf-8")
+    except (OSError, UnicodeError) as error:
+        print(f"warning: cannot read {(rel.parent / 'stp.md').as_posix()} to check parent STP: {error}", file=sys.stderr)
+        return False
+    return not _has_move_marker(parent_text)
+
+
+def _is_child_stp_at_base(root: Path, base_oid: str, rel: Path) -> bool:
+    if rel.name == "stp.md":
+        return False
+    parent_text = read_base_file(root, base_oid, (rel.parent / "stp.md").as_posix())
+    return parent_text is not None and not _has_move_marker(parent_text)
+
+
+def _moved_baselines(root: Path, base_oid: str) -> dict[str, tuple[str, bool] | None]:
+    """Map move targets to ``(base_text, old_is_child)``, or ``None`` if multiple sources target the same path."""
+    moved: dict[str, tuple[str, bool] | None] = {}
+    for old_rel in collect_targets(root, None):
+        try:
+            text = (root / old_rel).read_text(encoding="utf-8")
+        except (OSError, UnicodeError) as error:
+            print(f"warning: skipping {old_rel.as_posix()} while scanning move stubs: {error}", file=sys.stderr)
+            continue
+        target = _move_target(text)
+        old_posix = old_rel.as_posix()
+        if not target or target == old_posix:
+            continue
+        base_text = read_base_file(root, base_oid, old_posix)
+        if base_text is None or _has_move_marker(base_text):
+            continue
+        if target in moved:
+            moved[target] = None
+        else:
+            moved[target] = (base_text, _is_child_stp_at_base(root, base_oid, old_rel))
+    return moved
+
+
 def collect_targets(root: Path, paths: list[Path] | None) -> list[Path]:
     root = root.resolve()
     if paths:
@@ -209,7 +318,10 @@ def collect_targets(root: Path, paths: list[Path] | None) -> list[Path]:
         and Path(top_dir).resolve() == root
     ):
         tracked = _run_git(root, "ls-files", "-z", "--", "stps")
-        raw_paths = [Path(p) for p in tracked.stdout.split("\0") if p] if tracked and tracked.returncode == 0 else []
+        if tracked is None or tracked.returncode != 0:
+            detail = (tracked.stderr.strip() or f"exit status {tracked.returncode}") if tracked is not None else "git failed to execute"
+            raise RuntimeError(f"cannot list tracked STP files via git ls-files: {detail}")
+        raw_paths = [Path(p) for p in tracked.stdout.split("\0") if p]
     else:
         raw_paths = list((root / "stps").rglob("*.md")) if (root / "stps").is_dir() else []
     targets: set[Path] = set()
@@ -231,16 +343,34 @@ def validate(root: Path, base_ref: str | None = None, paths: list[Path] | None =
     base_oid, ref_err = resolve_base_ref(root, base_ref)
     if ref_err:
         return [ref_err]
+    try:
+        targets = collect_targets(root, paths)
+    except RuntimeError as error:
+        return [str(error)]
     errors: list[str] = []
-    for rel in collect_targets(root, paths):
+    moved_baselines: dict[str, tuple[str, bool] | None] | None = None
+    for rel in targets:
         rel_posix = rel.as_posix()
         try:
             text = (root / rel).read_text(encoding="utf-8")
         except (OSError, UnicodeError) as error:
             errors.append(f"{rel_posix}: cannot read file: {error}")
             continue
-        template = child_headings if (root / rel.parent / "stp.md").is_file() and rel.name != "stp.md" else parent_headings
-        errors.extend(validate_stp(rel_posix, text, template, read_base_file(root, base_oid, rel_posix) if base_oid else None))
+        new_is_child = _is_child_stp(root, rel)
+        template = child_headings if new_is_child else parent_headings
+        base_text = read_base_file(root, base_oid, rel_posix) if base_oid else None
+        if base_text is not None and _has_move_marker(base_text):
+            base_text = None
+        if base_oid and base_text is None and not is_moved_stub(text):
+            if moved_baselines is None:
+                try:
+                    moved_baselines = _moved_baselines(root, base_oid)
+                except RuntimeError as error:
+                    return [*errors, str(error)]
+            # Inherit the moved baseline only when parent/child kind is unchanged.
+            if (moved := moved_baselines.get(rel_posix)) is not None and moved[1] == new_is_child:
+                base_text = moved[0]
+        errors.extend(validate_stp(rel_posix, text, template, base_text))
     return errors
 
 
