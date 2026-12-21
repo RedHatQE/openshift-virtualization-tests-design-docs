@@ -23,8 +23,8 @@
 | **IOThread** | A dedicated host thread used to process disk I/O outside the main QEMU thread, reducing CPU contention |
 | **Virtqueue** | A queue used by virtio devices to exchange data between the guest and the host |
 | **IOThreadsPolicy** | A VM-level setting that controls how I/O threads are allocated to virtio-blk disks and to the virtio-scsi controller's virtqueues (shared, auto, or supplementalPool) |
-| **SCSIMultiIOThread** | The feature gate that enables multi-threaded I/O for the virtio-scsi controller. While the feature is in Developer Preview it is not exposed as a supported configuration and must be enabled by applying a JSON patch to the KubeVirt CR |
-| **MultiIOThreadAutoPolicy** | A KubeVirt CR configuration that enables the new multi-threaded `auto` policy behavior for virtio-blk disks. It is independent of the `SCSIMultiIOThread` feature gate: the gate can be enabled without it, in which case virtio-blk disks keep the legacy single round-robin `auto` behavior. To get the multi-threaded `auto` behavior for virtio-blk, it must be enabled manually (via JSON patch) while the feature gate is enabled. It is retained to preserve the legacy `auto` behavior for backwards compatibility once the feature gate is eventually removed |
+| **SCSIMultiIOThread** | The feature gate that enables multi-threaded I/O for the virtio-scsi controller. While the feature is in Developer Preview it is not exposed as a supported configuration and must be enabled through the `kubevirt.kubevirt.io/jsonpatch` annotation on the HyperConverged CR (a patch applied directly to the KubeVirt CR is reverted by HCO reconciliation). Applying a JSON patch marks the cluster as unsupported and blocks upgrades while the annotation is present |
+| **MultiIOThreadAutoPolicy** | A KubeVirt CR configuration that enables the new multi-threaded `auto` policy behavior for virtio-blk disks. It is independent of the `SCSIMultiIOThread` feature gate: the gate can be enabled without it, in which case virtio-blk disks keep the legacy single round-robin `auto` behavior. To get the multi-threaded `auto` behavior for virtio-blk, it must be enabled manually through the HCO JSON patch annotation while the feature gate is enabled. It is retained to preserve the legacy `auto` behavior for backwards compatibility once the feature gate is eventually removed |
 
 ### **Feature Overview**
 
@@ -32,7 +32,7 @@ This STP covers the **DP (KubeVirt v1.10 / OpenShift Virtualization 5.1)** phase
 
 Virtual machines that use multiple virtio-scsi disks can experience reduced I/O throughput under heavy workloads because the SCSI controller processes all disk I/O on a single thread. This feature lets the SCSI controller distribute I/O across multiple threads, enabling parallel disk operations and reducing CPU contention on the host. It also introduces an optional change to the existing `auto` policy so that each disk, regardless of bus type, is allocated the full auto thread pool (sized at VM startup from the disks that do not request a `dedicatedIOThread`) instead of a single round-robin thread.
 
-Users opt in by setting one of the existing I/O thread policies on the VM specification: shared (one thread for all virtio-blk disks and the SCSI controller's virtqueues), auto, or supplementalPool (suited for workloads that frequently hotplug disks). Because the feature is in Developer Preview, a cluster administrator must first enable the `SCSIMultiIOThread` feature gate by applying a JSON patch to the KubeVirt CR, which turns on the new behavior for the virtio-scsi controller. The multi-threaded `auto` behavior for virtio-blk disks is controlled separately by the `MultiIOThreadAutoPolicy` KubeVirt CR configuration, which must also be enabled manually (via JSON patch) while the feature gate is enabled; without it, virtio-blk disks keep the round-robin `auto` behavior. When the gate is disabled, running VMs are unchanged until restart, after which they revert to the single-thread SCSI controller and the round-robin `auto` behavior.
+Users opt in by setting one of the existing I/O thread policies on the VM specification: shared (one thread for all virtio-blk disks and the SCSI controller's virtqueues), auto, or supplementalPool (suited for workloads that frequently hotplug disks). Because the feature is in Developer Preview, a cluster administrator must first enable the `SCSIMultiIOThread` feature gate through the `kubevirt.kubevirt.io/jsonpatch` annotation on the HyperConverged CR, which turns on the new behavior for the virtio-scsi controller. The multi-threaded `auto` behavior for virtio-blk disks is controlled separately by the `MultiIOThreadAutoPolicy` KubeVirt CR configuration, which must also be enabled manually through the same HCO JSON patch annotation while the feature gate is enabled; without it, virtio-blk disks keep the round-robin `auto` behavior. Applying a JSON patch marks the cluster as unsupported and blocks upgrades until the annotation is removed. When the gate is disabled, running VMs are unchanged until restart, after which they revert to the single-thread SCSI controller and the round-robin `auto` behavior.
 
 The primary benefit is improved I/O throughput for storage-intensive workloads such as databases or analytics pipelines running on VMs with multiple virtio-scsi disks.
 
@@ -46,8 +46,8 @@ The primary benefit is improved I/O throughput for storage-intensive workloads s
   - *List the key D/S requirements reviewed:*
     - The existing IOThreadsPolicy API (shared, auto, supplementalPool) must be used to allocate additional I/O threads to the virtio-scsi controller without changes to the API itself
     - The existing `auto` policy must support allocating the full auto thread pool to each disk instead of a single round-robin thread, aligning behavior across virtio-blk and virtio-scsi bus types
-    - Feature must be gated behind the `SCSIMultiIOThread` feature gate. The feature is in Developer Preview, and the gate is disabled by default and not exposed as a supported configuration, so a cluster administrator must enable it manually by applying a JSON patch to the KubeVirt CR
-    - When the `SCSIMultiIOThread` feature gate is enabled, the new multi-threaded `auto` policy must be applied to the virtio-scsi controller. For virtio-blk disks, the multi-threaded `auto` policy must be applied only when the `MultiIOThreadAutoPolicy` KubeVirt CR configuration is also enabled; it is not tied to the feature gate status and must be enabled manually (via JSON patch) while the gate is enabled. With the gate enabled and `MultiIOThreadAutoPolicy` not set, virtio-blk disks keep the legacy single round-robin `auto` behavior. The setting is also retained to preserve the legacy behavior for virtio-blk once the feature gate is eventually removed
+    - Feature must be gated behind the `SCSIMultiIOThread` feature gate. The feature is in Developer Preview, and the gate is disabled by default and not exposed as a supported configuration, so a cluster administrator must enable it manually through the `kubevirt.kubevirt.io/jsonpatch` annotation on the HyperConverged CR. Applying the JSON patch marks the cluster as unsupported and blocks upgrades while the annotation is present
+    - When the `SCSIMultiIOThread` feature gate is enabled, the new multi-threaded `auto` policy must be applied to the virtio-scsi controller. For virtio-blk disks, the multi-threaded `auto` policy must be applied only when the `MultiIOThreadAutoPolicy` KubeVirt CR configuration is also enabled; it is not tied to the feature gate status and must be enabled manually through the HCO JSON patch annotation while the gate is enabled. With the gate enabled and `MultiIOThreadAutoPolicy` not set, virtio-blk disks keep the legacy single round-robin `auto` behavior. The setting is also retained to preserve the legacy behavior for virtio-blk once the feature gate is eventually removed
     - The number of I/O threads mapped to the virtio-scsi controller must not exceed its number of virtqueues (equal to vCPU count) under any policy. Under the `auto` policy, the auto thread pool (and therefore each virtio-blk disk's allocation) is also capped at the vCPU count; under the `supplementalPool` policy, the domain allocates the full requested pool and virtio-blk disks are mapped to the full pool
 
 - [x] **Understand Value and Customer Use Cases**
@@ -111,14 +111,14 @@ The primary benefit is improved I/O throughput for storage-intensive workloads s
   - *Key takeaways and concerns:*
     - Tracking: implementation/automation under CNV-59316; VEP/R&D story under CNV-86526
     - Maturity: DP in KubeVirt 1.10 (OCP 5.1)
-    - The `SCSIMultiIOThread` feature gate is not exposed as a supported configuration while the feature is in Developer Preview; it is enabled by applying a JSON patch to the KubeVirt CR
-    - `MultiIOThreadAutoPolicy` is a KubeVirt CR configuration (not a feature gate) that controls whether virtio-blk disks receive the multi-threaded `auto` policy. It is not tied to the `SCSIMultiIOThread` feature gate status: the gate can be enabled without it, and it must be enabled manually (via JSON patch) while the gate is enabled to get the multi-threaded `auto` behavior for virtio-blk. It is also retained for backwards compatibility once the gate is eventually removed
+    - The `SCSIMultiIOThread` feature gate is not exposed as a supported configuration while the feature is in Developer Preview; it is enabled through the `kubevirt.kubevirt.io/jsonpatch` annotation on the HyperConverged CR. A JSON patch applied directly to the KubeVirt CR is reverted by HCO reconciliation, and applying a JSON patch to HCO marks the cluster as unsupported and blocks upgrades while the annotation is present
+    - `MultiIOThreadAutoPolicy` is a KubeVirt CR configuration (not a feature gate) that controls whether virtio-blk disks receive the multi-threaded `auto` policy. It is not tied to the `SCSIMultiIOThread` feature gate status: the gate can be enabled without it, and it must be enabled manually through the HCO JSON patch annotation while the gate is enabled to get the multi-threaded `auto` behavior for virtio-blk. It is also retained for backwards compatibility once the gate is eventually removed
     - With the gate enabled, the virtio-scsi controller always receives multi-threaded `auto`; virtio-blk receives it only when `MultiIOThreadAutoPolicy` is also enabled, otherwise it keeps the legacy single round-robin `auto` behavior
     - `dedicatedIOThread` + SCSI rejection at the VM admitter is pre-existing behavior, not introduced by this feature; it is kept in scope as a P0 negative guardrail test
     - Requires libvirt 11.2.0+ / QEMU 10.0+; unsupported versions must reject VM creation with a clear error — silent degradation to single-thread is not acceptable
     - Thread-to-virtqueue mapping is verified via domain XML inspection or guest I/O distribution, not a user-facing API
     - Under auto policy, hotplug is bounded by the startup thread-pool size; heavy-hotplug users should use `supplementalPool`
-  - *Decisions:* tests enable the `SCSIMultiIOThread` feature gate and, where needed, the `MultiIOThreadAutoPolicy` configuration via JSON patch; `MultiIOThreadAutoPolicy` is exercised as an independent setting (gate on with and without it); version-unsupported rejection is an explicit negative test goal
+  - *Decisions:* tests enable the `SCSIMultiIOThread` feature gate and, where needed, the `MultiIOThreadAutoPolicy` configuration through the HCO JSON patch annotation; `MultiIOThreadAutoPolicy` is exercised as an independent setting (gate on with and without it); tests remove the annotation during teardown so the cluster returns to a supported, upgradable state; upgrade scenarios run the upgrade with the annotation absent and apply it only after the upgrade completes; version-unsupported rejection is an explicit negative test goal
   - *Sign-off:* Jose Manuel Castano / 2026-11-03
 
 - [x] **Technology Challenges**
@@ -128,12 +128,12 @@ The primary benefit is improved I/O throughput for storage-intensive workloads s
   - *Impact on testing approach:* Tests must validate on environments with the required libvirt/QEMU versions. On environments that do not meet the minimum versions (libvirt < 11.2.0 or QEMU < 10.0), the VM must be rejected at creation with a clear validation error indicating the unsupported version; silent degradation to single-thread behavior is not acceptable. The target OCP release ships libvirt 11.2.0+ and QEMU 10.0+; this rejection path applies only to clusters running older or mixed-version infrastructure
 
 - [x] **API Extensions**
-  - *List new or modified APIs:* The existing IOThreadsPolicy field in the VM spec is reused to control I/O thread allocation for the virtio-scsi controller's virtqueues. A new `MultiIOThreadAutoPolicy` configuration field in the KubeVirt CR controls the multi-threaded `auto` behavior for virtio-blk disks; it is independent of the feature gate status and only takes effect while the feature gate is enabled. The feature is gated behind the `SCSIMultiIOThread` feature gate. While the feature is in Developer Preview, neither the feature gate nor `MultiIOThreadAutoPolicy` is exposed as a supported configuration; both are enabled by applying a JSON patch to the KubeVirt CR.
-  - *Testing impact:* Tests must verify that existing IOThreadsPolicy values (shared, auto, supplementalPool) produce correct virtqueue-level mapping for the virtio-scsi controller when the `SCSIMultiIOThread` feature gate is enabled, and that the modified `auto` policy allocates thread pools to virtio-blk disks only when `MultiIOThreadAutoPolicy` is also enabled. Tests enable the feature gate and `MultiIOThreadAutoPolicy` via JSON patch, and cover the gate enabled both with and without `MultiIOThreadAutoPolicy`
+  - *List new or modified APIs:* The existing IOThreadsPolicy field in the VM spec is reused to control I/O thread allocation for the virtio-scsi controller's virtqueues. A new `MultiIOThreadAutoPolicy` configuration field in the KubeVirt CR controls the multi-threaded `auto` behavior for virtio-blk disks; it is independent of the feature gate status and only takes effect while the feature gate is enabled. The feature is gated behind the `SCSIMultiIOThread` feature gate. While the feature is in Developer Preview, neither the feature gate nor `MultiIOThreadAutoPolicy` is exposed as a supported configuration; both are enabled through the `kubevirt.kubevirt.io/jsonpatch` annotation on the HyperConverged CR, which marks the cluster as unsupported and blocks upgrades while the annotation is present.
+  - *Testing impact:* Tests must verify that existing IOThreadsPolicy values (shared, auto, supplementalPool) produce correct virtqueue-level mapping for the virtio-scsi controller when the `SCSIMultiIOThread` feature gate is enabled, and that the modified `auto` policy allocates thread pools to virtio-blk disks only when `MultiIOThreadAutoPolicy` is also enabled. Tests enable the feature gate and `MultiIOThreadAutoPolicy` through the HCO JSON patch annotation, and cover the gate enabled both with and without `MultiIOThreadAutoPolicy`
 
 - [x] **Test Environment Needs**
   - *See environment requirements in Section II.3 and testing tools in Section II.3.1*
-    - Ability to apply a JSON patch to the KubeVirt CR to enable the `SCSIMultiIOThread` feature gate (disabled by default) and, independently, the `MultiIOThreadAutoPolicy` configuration
+    - Ability to apply the `kubevirt.kubevirt.io/jsonpatch` annotation on the HyperConverged CR to enable the `SCSIMultiIOThread` feature gate (disabled by default) and, independently, the `MultiIOThreadAutoPolicy` configuration
 
 - [x] **Topology Considerations**
   - *Describe topology requirements:* Standard cluster topology; no multi-cluster or special network topology requirements
@@ -164,7 +164,7 @@ The primary benefit is improved I/O throughput for storage-intensive workloads s
 
 *Upgrade*
 
-- **[P1]** Verify that after a cluster upgrade, enabling the feature gate allows existing VMs with IOThreadsPolicy to use policy-based SCSI controller allocation on next restart, and disabling the feature gate does not disrupt running VMs and reverts behavior on restart
+- **[P1]** Verify that after a cluster upgrade (performed with the HCO JSON patch annotation absent, since it blocks upgrades), enabling the feature gate allows existing VMs with IOThreadsPolicy to use policy-based SCSI controller allocation on next restart, and disabling the feature gate does not disrupt running VMs and reverts behavior on restart
 
 *Regression*
 
@@ -220,7 +220,7 @@ The primary benefit is improved I/O throughput for storage-intensive workloads s
   - *Details:* Verify backward compatibility: VMs created without IOThreadsPolicy must behave identically to pre-feature behavior
 
 - [x] **Upgrade Testing** — Validates upgrade paths from previous versions, data migration, and configuration preservation
-  - *Details:* Verify that enabling the feature gate after upgrade allows existing VMs to use the IOThreadsPolicy-based SCSI controller allocation on next restart; verify that disabling the feature gate does not disrupt running VMs and that restarted VMs revert to single-thread behavior with the `auto` policy reverting to single round-robin thread assignment
+  - *Details:* Because the HCO JSON patch annotation blocks upgrades, the upgrade is performed with the annotation absent (feature gate disabled) and the annotation is applied only after the upgrade completes. Verify that enabling the feature gate after upgrade allows existing VMs to use the IOThreadsPolicy-based SCSI controller allocation on next restart; verify that disabling the feature gate does not disrupt running VMs and that restarted VMs revert to single-thread behavior with the `auto` policy reverting to single round-robin thread assignment
 
 - [x] **Dependencies** — Blocked by deliverables from other components/products
   - *Details:* Requires libvirt 11.2.0+ and QEMU 10.0+ in the OpenShift Virtualization stack; blocked until these versions are available in the target OCP release
@@ -253,7 +253,7 @@ The primary benefit is improved I/O throughput for storage-intensive workloads s
 
 - **Platform:** Bare metal
 
-- **Special Configurations:** `SCSIMultiIOThread` feature gate enabled by applying a JSON patch to the KubeVirt CR. The gate is not enabled by default, so every test run must enable it explicitly; scenarios that validate default behavior run with the gate left disabled. Scenarios that validate the multi-threaded `auto` behavior for virtio-blk disks additionally enable the `MultiIOThreadAutoPolicy` KubeVirt CR configuration via JSON patch; it is not enabled by the feature gate.
+- **Special Configurations:** `SCSIMultiIOThread` feature gate enabled through the `kubevirt.kubevirt.io/jsonpatch` annotation on the HyperConverged CR (not directly on the KubeVirt CR, where HCO reconciliation would revert it). The gate is not enabled by default, so every test run must enable it explicitly; scenarios that validate default behavior run with the gate left disabled. Scenarios that validate the multi-threaded `auto` behavior for virtio-blk disks additionally enable the `MultiIOThreadAutoPolicy` KubeVirt CR configuration through the same HCO JSON patch annotation; it is not enabled by the feature gate. While the annotation is present the cluster is unsupported and cannot be upgraded, so tests remove it during teardown.
 
 #### **3.1. Testing Tools & Frameworks**
 
@@ -294,6 +294,11 @@ The following conditions must be met before testing can begin:
   - **Mitigation:** Coordinate with platform team to confirm libvirt/QEMU version availability in target OCP builds; use development builds for early testing if needed
   - *Missing resources or infrastructure:* libvirt 11.2.0+ / QEMU 10.0+ in test environment
   - *Sign-off:* Danny Sanatar / 2026-11-18
+
+- **Risk:** Enabling the `SCSIMultiIOThread` feature gate and `MultiIOThreadAutoPolicy` requires the `kubevirt.kubevirt.io/jsonpatch` annotation on the HyperConverged CR, which marks the cluster as unsupported and blocks upgrades while it is present. A leftover annotation can break later upgrade lanes on shared clusters
+  - **Mitigation:** Tests remove the annotation during teardown and verify HCO reports the cluster as upgradable again; upgrade scenarios perform the upgrade with the annotation absent and apply it only afterwards
+  - *Missing resources or infrastructure:* None
+  - *Sign-off:* Pending
 
 **Untestable Aspects**
 
@@ -389,7 +394,7 @@ The following conditions must be met before testing can begin:
   - *Priority:* P1
 
 - **[CNV-59316]** — As a VM owner, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
-  - *Test Scenario:* [Tier 2] Verify that enabling the feature gate after an upgrade allows an existing VM with IOThreadsPolicy to use the policy-based SCSI controller allocation on next restart
+  - *Test Scenario:* [Tier 2] Verify that enabling the feature gate (via the HCO JSON patch annotation) after an upgrade performed with the annotation absent allows an existing VM with IOThreadsPolicy to use the policy-based SCSI controller allocation on next restart
   - *Priority:* P1
 
 - **[CNV-59316]** — As a VM owner, I want to dedicate multiple I/O threads for my virtio-scsi disks so that I can gain a performance increase during heavy I/O operations
