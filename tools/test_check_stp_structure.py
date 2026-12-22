@@ -185,6 +185,38 @@ class CheckStpStructureTest(unittest.TestCase):
             ("type7_does_not_interrupt_paragraph_br", "Some text\n<br>\n### Real Heading\n", [(3, "Real Heading")]),
             ("type7_does_not_interrupt_paragraph_img", 'See diagram:\n<img src="x.png" alt="x">\n### Real Heading\n', [(3, "Real Heading")]),
             ("type7_after_atx_heading_starts_block", "### Real Heading\n<my-widget>\n### Fake\n", [(3, "Real Heading")]),
+            ("type7_after_thematic_break", "---\n<my-widget>\n### Fake\n</my-widget>\n", []),
+            ("type7_after_asterisk_thematic_break", "***\n<my-widget>\n### Fake\n</my-widget>\n", []),
+            ("type7_after_underscore_thematic_break", "___\n<my-widget>\n### Fake\n</my-widget>\n", []),
+            ("type7_after_spaced_thematic_break", "* * *\n<my-widget>\n### Fake\n</my-widget>\n", []),
+            ("top_level_div_suppresses_following_heading", "<div>\n### Fake\n</div>\n### Still Ignored\n", []),
+        ):
+            with self.subTest(case=name):
+                self.assertEqual(extract_headings(text), expected)
+
+    def test_extract_headings_list_enclosed_html_blocks(self):
+        for name, text, expected in (
+            ("list_div_no_blank_before_heading", "- item\n\n  <div>\n  example\n  </div>\n### Required\n", [(3, "Required")]),
+            ("list_div_with_blank_before_heading", "- item\n\n  <div>\n  example\n  </div>\n\n### Required\n", [(3, "Required")]),
+            ("list_div_suppresses_indented_fake_heading", "- item\n\n  <div>\n  ### Fake\n  </div>\n### Required\n", [(3, "Required")]),
+            ("ordered_list_div", "1. item\n\n   <div>\n   ### Fake\n   </div>\n### Required\n", [(3, "Required")]),
+            ("list_type1_closed", "- item\n\n  <pre>\n  ### Fake\n  </pre>\n### Required\n", [(3, "Required")]),
+            ("list_type1_unclosed", "- item\n  <pre>\n  text\n### Required\n", [(3, "Required")]),
+            ("list_type7", "- item\n\n  <my-widget>\n  ### Fake\n  </my-widget>\n### Required\n", [(3, "Required")]),
+            ("list_comment_unclosed", "- item\n\n  <!--\n  ### Fake\n### Required\n", [(3, "Required")]),
+            ("indented_list_div", "  - item\n\n    <div>\n    ### Fake\n    </div>\n### Required\n", [(3, "Required")]),
+            ("nested_list_div", "- outer\n  - inner\n\n    <div>\n    ### Fake\n    </div>\n### Required\n", [(3, "Required")]),
+            ("bare_list_marker_type7", "-\n  <my-widget>\n  ### Fake\n  </my-widget>\n### Required\n", [(3, "Required")]),
+            ("same_line_list_div", "- <div>\n  ### Fake\n  </div>\n### Required\n", [(3, "Required")]),
+            ("tab_indented_list_div", "- item\n\n\t<div>\n\t### Fake\n\t</div>\n### Required\n", [(3, "Required")]),
+            ("top_level_div_after_list_still_suppresses", "- item\n<div>\n### Fake\n</div>\n### Still Ignored\n", []),
+            ("empty_marker_after_para", "text\n-\n<my-widget>\n### H\n", [(3, "H")]),
+            ("empty_ordered_marker_after_para", "text\n1.\n<my-widget>\n### H\n", [(3, "H")]),
+            ("ordered_2_after_para_not_list", "The version is\n2. item text\n   <div>\n   ### Fake\n   </div>\n### Not A Heading\n", []),
+            ("empty_list_item_ends_at_blank_line", "-\n\n  <div>\n  ### Fake\n  </div>\n### Still Ignored\n", []),
+            ("same_line_list_fence", "- ```\n  ### Fake\n  ```\n### Real\n", [(3, "Real")]),
+            ("unclosed_list_fence_ended_by_heading", "- item\n  ```\n  code\n### Real\n", [(3, "Real")]),
+            ("ordered_list_fence_relative_indent_close", "1. item\n   ```\n   code\n    ```\n\n### Real\n", [(3, "Real")]),
         ):
             with self.subTest(case=name):
                 self.assertEqual(extract_headings(text), expected)
@@ -354,6 +386,24 @@ class CheckStpStructureTest(unittest.TestCase):
         self.write_file(root, dest_rel, LEGACY_STP + "### **Brand New Section**\n")
         errors = validate(root, base)
         self.assertTrue(any(e.startswith(f"{dest_rel}:") and "added non-template section" in e for e in errors), errors)
+
+    def test_chain_move_preserves_canonical_baseline_ignoring_historical_stub(self):
+        a_rel = "stps/sig-virt/a.md"
+        b_rel = "stps/sig-virt/b.md"
+        c_rel = "stps/sig-virt/c.md"
+        root, base = self.make_repo({
+            a_rel: _moved_stub(a_rel, b_rel),
+            b_rel: LEGACY_STP,
+        })
+        self.write_file(root, a_rel, _moved_stub(a_rel, c_rel))
+        self.write_file(root, b_rel, _moved_stub(b_rel, c_rel))
+        self.write_file(root, c_rel, LEGACY_STP)
+        self.git(root, "add", a_rel, b_rel, c_rel)
+
+        self.assertEqual(validate(root, base), [])
+        self.write_file(root, c_rel, LEGACY_STP + "### **Brand New Section**\n")
+        errors = validate(root, base)
+        self.assertTrue(any(e.startswith(f"{c_rel}:") and "added non-template section" in e for e in errors), errors)
 
     def test_moved_legacy_child_and_cross_kind_moves(self):
         # Child -> child preserves baseline.
