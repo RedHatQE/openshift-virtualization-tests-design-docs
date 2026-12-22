@@ -21,6 +21,8 @@ from check_stp_moves import MARKER, git_env, without_fenced_blocks, without_html
 PARENT_TEMPLATE = Path("stps/stp-template/stp.md")
 CHILD_TEMPLATE = Path("stps/stp-template/child-stp.md")
 ATX_HEADING = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+(.*))?$")
+THEMATIC_BREAK = re.compile(r"^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$")
+LIST_ITEM = re.compile(r"^( {0,3})(?:[-+*]|(\d{1,9})[.)])([ \t]+|$)")
 BLOCK_COMMENT_OPEN = re.compile(r"^ {0,3}<!--")
 HTML_TYPE1_OPEN = re.compile(r"^ {0,3}<(?:pre|script|style|textarea)(?:[ \t>]|$)", re.IGNORECASE)
 HTML_TYPE1_CLOSE = re.compile(r"</(?:pre|script|style|textarea)>", re.IGNORECASE)
@@ -79,58 +81,139 @@ def is_moved_stub(text: str) -> bool:
     return bool(_move_target(text))
 
 
+def _split_indent(line: str) -> tuple[int, str]:
+    """Return ``(column, rest)``, expanding leading tabs to 4-column tab stops (CommonMark §2.1)."""
+    col = 0
+    for idx, ch in enumerate(line):
+        if ch == " ":
+            col += 1
+        elif ch == "\t":
+            col += 4 - (col % 4)
+        else:
+            return col, line[idx:]
+    return col, ""
+
+
+def _list_item_indent(line: str, base_col: int, in_paragraph: bool = False) -> tuple[int, str] | None:
+    """Parse a CommonMark §5.2 list marker, returning ``(content_col, rest)`` or ``None``.
+
+    ``THEMATIC_BREAK`` runs first because ``---`` / ``***`` take precedence over bullet markers.
+    Empty items and items with 5+ columns of space after the marker advance by 1 column (leaving
+    extra leading spaces as indented content). When ``in_paragraph`` is ``True``, empty items and
+    ordered markers whose integer value is not ``1`` cannot interrupt the paragraph.
+    """
+    if THEMATIC_BREAK.match(line) or not (match := LIST_ITEM.match(line)):
+        return None
+    is_empty = not line[match.end(0) :].strip()
+    if in_paragraph and (is_empty or (match.group(2) is not None and int(match.group(2)) != 1)):
+        return None
+    marker_end = match.end(0) - len(match.group(3))
+    col = base_col + marker_end
+    if is_empty:
+        return col + 1, ""
+    after = col
+    for ch in match.group(3):
+        after += 4 - (after % 4) if ch == "\t" else 1
+    if after - col >= 5:
+        return col + 1, " " * (after - col - 1) + line[match.end(0) :]
+    return after, line[match.end(0) :]
+
+
 def strip_non_heading_blocks(text: str) -> str:
     out_lines: list[str] = []
     fence: tuple[str, int] | None = None
+    fence_list_indent: int | None = None
     in_comment = False
     # html_end sentinel: "" = blank-line terminator (Types 6-7); str/Pattern = closing condition (Types 1, 3-5; Type 2 comments use in_comment).
     html_end: str | re.Pattern[str] | None = None
-    # CommonMark §4.6: Type 7 HTML blocks cannot interrupt a paragraph (non-blank, non-heading line); Types 1-6 can.
+    # CommonMark §5.2: track enclosing list items as (content_indent, is_empty) so unindented lines end list-enclosed blocks and blank lines end empty items.
+    list_indents: list[tuple[int, bool]] = []
+    html_list_indent: int | None = None
+    # CommonMark §4.6 / §5.2: paragraph-continuation lines exclude blank lines, ATX headings, thematic breaks, list items, and block containers;
+    # Type 7 HTML blocks, empty list items, and ordered markers != 1 cannot interrupt a paragraph.
     in_paragraph = False
     for line in text.splitlines():
+        is_blank = not line.strip()
+        indent, rest = (0, "") if is_blank else _split_indent(line)
         # CommonMark fences: closing uses same char with length >= opening; backtick info strings cannot contain '`'.
         if fence is not None:
-            if (close := FENCE_CLOSE.match(line)) and close.group(1)[0] == fence[0] and len(close.group(1)) >= fence[1]:
+            if not is_blank and fence_list_indent is not None and indent < fence_list_indent:
                 fence = None
-            continue
+                fence_list_indent = None
+                while list_indents and indent < list_indents[-1][0]:
+                    list_indents.pop()
+                in_paragraph = False
+            else:
+                if not is_blank:
+                    fence_line = " " * (indent - (fence_list_indent or 0)) + rest
+                    if (close := FENCE_CLOSE.match(fence_line)) and close.group(1)[0] == fence[0] and len(close.group(1)) >= fence[1]:
+                        fence = None
+                        fence_list_indent = None
+                continue
+        if not is_blank and html_list_indent is not None and indent < html_list_indent:
+            in_comment = False
+            html_end = None
+            html_list_indent = None
+            in_paragraph = False
         if in_comment:
             if "-->" in line:
                 in_comment = False
+                html_list_indent = None
             continue
         if html_end is not None:
             if isinstance(html_end, re.Pattern):
                 if html_end.search(line):
                     html_end = None
-            elif (not line.strip()) if html_end == "" else (html_end in line):
+                    html_list_indent = None
+            elif is_blank if html_end == "" else (html_end in line):
                 html_end = None
+                html_list_indent = None
             continue
-        if not line.strip():
+        if is_blank:
+            while list_indents and list_indents[-1][1]:
+                list_indents.pop()
             in_paragraph = False
             out_lines.append(line)
             continue
-        if opening := FENCE_OPEN.match(line):
+        while list_indents and indent < list_indents[-1][0]:
+            list_indents.pop()
+        if list_indents:
+            list_indents = [(col, False) for col, _ in list_indents]
+        base_indent = list_indents[-1][0] if list_indents else 0
+        content = " " * (indent - base_indent) + rest
+        while (item := _list_item_indent(content, base_indent, in_paragraph)) is not None:
+            base_indent, content = item
+            list_indents.append((base_indent, not content.strip()))
+            in_paragraph = False
+        active_list_indent = list_indents[-1][0] if list_indents else None
+        if opening := FENCE_OPEN.match(content):
             marker = opening.group(1)
             if marker[0] != "`" or "`" not in opening.group(2):
                 fence = (marker[0], len(marker))
+                fence_list_indent = active_list_indent
                 in_paragraph = False
                 continue
-        if BLOCK_COMMENT_OPEN.match(line):
-            if "-->" not in line:
+        if BLOCK_COMMENT_OPEN.match(content):
+            if "-->" not in content:
                 in_comment = True
+                html_list_indent = active_list_indent
             in_paragraph = False
             continue
-        if HTML_TYPE1_OPEN.match(line):
-            if not HTML_TYPE1_CLOSE.search(line):
+        if HTML_TYPE1_OPEN.match(content):
+            if not HTML_TYPE1_CLOSE.search(content):
                 html_end = HTML_TYPE1_CLOSE
+                html_list_indent = active_list_indent
             in_paragraph = False
             continue
-        if (closer := next((end for pat, end in HTML_END_BLOCKS if pat.match(line)), None)) is not None:
-            if closer not in line:
+        if (closer := next((end for pat, end in HTML_END_BLOCKS if pat.match(content)), None)) is not None:
+            if closer not in content:
                 html_end = closer
+                html_list_indent = active_list_indent
             in_paragraph = False
             continue
-        if HTML_TYPE6_OPEN.match(line) or (not in_paragraph and HTML_TYPE7_OPEN.match(line)):
+        if HTML_TYPE6_OPEN.match(content) or (not in_paragraph and HTML_TYPE7_OPEN.match(content)):
             html_end = ""
+            html_list_indent = active_list_indent
             in_paragraph = False
             continue
         pieces: list[str] = []
@@ -164,11 +247,13 @@ def strip_non_heading_blocks(text: str) -> str:
                 break
             i = end + 3
             comment = line.find("<!--", i)
-        if not in_comment:
+        if in_comment:
+            html_list_indent = active_list_indent
+        else:
             pieces.append(line[i:])
         emitted_line = "".join(pieces)
         out_lines.append(emitted_line)
-        in_paragraph = bool(emitted_line.strip()) and not ATX_HEADING.match(emitted_line)
+        in_paragraph = bool(content.strip()) and bool(emitted_line.strip()) and not ATX_HEADING.match(content) and not THEMATIC_BREAK.match(content)
     return "\n".join(out_lines)
 
 
