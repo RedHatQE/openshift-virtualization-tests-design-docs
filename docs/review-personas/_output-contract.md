@@ -10,7 +10,7 @@ Each report starts with exactly this block — no extra lines inside it:
 ## Persona run
 - Persona: sections/traceability
 - STP: stps/sig-network/<feature>/stp.md
-- Reviewed at: <PR head commit SHA>
+- Reviewed at: <reviewed STP commit SHA>
 - Rulebook: <base commit SHA>
 - Sources: <none | comma-separated immutable stamps>
 - Findings: <count>
@@ -21,6 +21,8 @@ Each report starts with exactly this block — no extra lines inside it:
   include the deleted or moved child's still-live parent STP; exclude `stps/stp-template/`,
   deleted STPs, and `<!-- STP-MOVED-TO: ... -->` stubs.
 - `Reviewed at` / `Rulebook` — exact commit SHAs, never `"the working tree"`, a branch name like `main`, or an abbreviation; supply both at invocation.
+  `<reviewed STP commit SHA>` is the PR head commit SHA for normal PR reviews; the pre-merge
+  brand-new-rulebook case below pins it to the merged test STP's commit SHA.
   `<base commit SHA>` is the target branch tip commit SHA in the target repository, sampled once at review start and reused across all persona runs in the same cycle.
   For a pre-merge test of a brand-new persona or other brand-new rulebook file(s) with no base-branch
   counterpart — a file that renames, moves, replaces, or supersedes an existing rulebook file remains
@@ -47,16 +49,19 @@ Recorded once for the whole review by a **merge owner who is not the author**, c
 - STP: <same comma-separated STP list>
 - Rulebook: <base SHA>
 - Sources: <none | comma-separated immutable stamps — union of all external sources read in the cycle>
-- Ran: <persona> @ <head SHA>, <N> findings · <persona> @ <head SHA>, <N> findings
+- Ran: <persona> @ <reviewed STP SHA>, <N> findings · <persona> @ <reviewed STP SHA>, <N> findings
 - Partial: sections/requirements — no feature request supplied; roles/feature-owner — no design doc
 - Not run: sections/constraints — the persona errored and wrote no report
 - Reason: author pass before requesting review
 - Recorded by: <name — not the author>
 ```
 
-The `- Sources:` line follows the run-header rule above. A persona re-run on a newer head SHA
-replaces its superseded earlier entry in `Ran:`, so `## Coverage` lists only the current head
-SHA's cycle.
+The `- Rulebook:` line copies the run-header form verbatim, including any
+`(new rulebook files: <PR commit SHA>)` suffix in pre-merge brand-new-rulebook runs.
+The `- Sources:` line follows the run-header rule above. A persona re-run on a newer reviewed
+STP SHA replaces its superseded earlier entry in `Ran:`, so `## Coverage` lists only the current
+reviewed STP SHA's cycle; if the rulebook SHA changes — the base commit SHA, or a pre-merge
+rulebook PR's `<PR commit SHA>` — re-running supersedes the prior rows too.
 
 A report without a valid `## Persona run` header counts as not run; a partial run is not a clean run — only this block records which is which.
 

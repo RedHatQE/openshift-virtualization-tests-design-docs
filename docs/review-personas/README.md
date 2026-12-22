@@ -41,18 +41,22 @@ record `- Rulebook: <base commit SHA> (new rulebook files: <PR commit SHA>)`; su
 test STP's path, its commit SHA (for `- Reviewed at:`), and its file content/diff separately —
 the rulebook PR's `<PR commit SHA>` supplies only the brand-new rulebook file(s)).
 
-Then review <STP path(s)> at commit <PR head commit SHA> against rulebook commit <base commit SHA>
-— exact commit SHAs, never "working tree" or a branch name — and external sources:
+Then review <STP path(s)> at commit <reviewed STP commit SHA> (the PR head commit SHA for normal
+PR reviews, or the merged test STP's commit SHA for pre-merge brand-new-rulebook runs; the
+rulebook PR's `<PR commit SHA>` loads only the brand-new rulebook file(s)) against rulebook
+commit <base commit SHA> — exact commit SHAs, never "working tree" or a branch name — and
+external sources:
 <none | immutable source stamps per _output-contract.md>, using this diff:
 <paste `gh pr diff <number>` output>
 
 For a role run (roles/*), also include the current section reports (all 6 for multi-SIG STPs; 5 for
 single-SIG STPs where sections/multi-sig is skipped) for the same STP path(s),
-head SHA, rulebook SHA and matching external-source stamps (or `none` for personas that
-take no external sources). If the PR head commit SHA has changed since the section reports
-were run, re-run all applicable section personas (5 for single-SIG, 6 for multi-SIG) on the new
-PR head commit SHA first, so every section report's `- Reviewed at:` matches the current
-PR head SHA.
+reviewed STP SHA, rulebook SHA and matching external-source stamps (or `none` for personas that
+take no external sources). If the reviewed STP commit SHA or the rulebook commit SHA (the base
+commit SHA, or the rulebook PR's `<PR commit SHA>` for brand-new rulebook files) has changed
+since the section reports were run, re-run all applicable section personas (5 for single-SIG,
+6 for multi-SIG) first, so every section report's `- Reviewed at:` and `- Rulebook:` match the
+current run.
 
 Start the report with the contract's "## Persona run" header and end it with a "## Cleared" block.
 Do NOT sign, approve, or fill any sign-off cell — sign-offs and decisions are for the human whose
@@ -128,11 +132,16 @@ records that in `## Coverage`.
    brand-new rulebook file(s).
 3. Run `sections/` first, one persona per context, and save each report to gitignored
    `review-out/<name>.md`.
-4. After the author commits fixes for the section defects (or whenever the PR head commit SHA
-   changes), re-run all applicable section personas (5 for single-SIG, 6 for multi-SIG) on the new
-   PR head commit SHA; once the re-run reports no open section defects, run `roles/` the same
-   way, passing those current section reports — each matching the current PR head SHA in
-   `- Reviewed at:` — plus each role's required external sources.
+4. After the author commits fixes for the section defects (or whenever the reviewed STP commit
+   SHA or the rulebook commit SHA changes — the base commit SHA, or the rulebook PR's
+   `<PR commit SHA>` for brand-new rulebook files), re-run all applicable section personas
+   (5 for single-SIG, 6 for multi-SIG) on the current reviewed STP commit SHA — the PR head
+   commit SHA for normal PR reviews, or the merged test STP's commit SHA for pre-merge
+   brand-new-rulebook runs; the rulebook PR's `<PR commit SHA>` loads only the brand-new
+   rulebook file(s). Once the re-run reports no open section defects, run `roles/` the same way,
+   passing those current section reports — each matching the current reviewed STP SHA in
+   `- Reviewed at:` and the current rulebook SHA in `- Rulebook:` — plus each role's required
+   external sources.
 5. Validate each report before merging: a matching `## Persona run` header and a populated
    `## Cleared` block.
 
