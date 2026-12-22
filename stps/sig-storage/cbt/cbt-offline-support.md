@@ -208,7 +208,9 @@ found will not be classified as defects for this release.
   - *Details:* Extend existing CBT workflows with stopped-VM output validation. Offline chains include a full baseline and two increments, with guest writes between checkpoints; verify mode-specific completion, failure handling and startup gating. Successful pull validation retrieves the data before request deletion. Push cancellation occurs during writing and preserves prior history for retry.
 
 - [x] **Automation Testing** — Confirms test automation plan is in place for CI and regression coverage (all tests are expected to be automated)
-  - *Details:* Automate offline API and Linux/Windows recovery under CNV-96537 (design/automation: CNV-100769/100770). Backup integrity checks validate complete backup chains for bootability and matching checkpoint checksums, using restore only to validate backup integrity rather than testing restore rejection of incomplete chains.
+  - *Details:* Backup integrity checks validate complete backup chains for bootability and matching checkpoint checksums, using restore only to validate backup integrity rather than testing restore rejection of incomplete chains.
+    - **Tier 1:** Upstream `kubevirt/kubevirt` owns and automates these scenarios in `tests/storage/backup.go` ([CNV-96537](https://redhat.atlassian.net/browse/CNV-96537); [CNV-100648](https://redhat.atlassian.net/browse/CNV-100648) for GA never-started VM coverage).
+    - **Tier 2 and Tier 3:** Downstream `RedHatQE/openshift-virtualization-tests` owns and automates these scenarios in `tests/storage/cbt/test_offline_cbt.py` (design: [CNV-100769](https://redhat.atlassian.net/browse/CNV-100769); automation: [CNV-100770](https://redhat.atlassian.net/browse/CNV-100770); GA upgrade TS-25: [CNV-103073](https://redhat.atlassian.net/browse/CNV-103073)).
 
 - [x] **Regression Testing** — Verifies that new changes do not break existing functionality
   - *Details:* The [online CBT STP](cbt.md) and [CNV-67413](https://redhat.atlassian.net/browse/CNV-67413) own running-VM coverage. Run the existing [CBT tests](https://github.com/RedHatQE/openshift-virtualization-tests/blob/main/tests/storage/cbt/test_cbt.py) for online full/incremental chains, multi-disk and Windows backups, concurrency and migration on the feature cluster. Current automation checks running-VM backup status and disk lists. Extend these workflows for offline data validation. Retain the online pull mutual TLS check from the online CBT STP as regression coverage. Execution of that check is unverified.
@@ -378,7 +380,7 @@ Scenarios use the applicable child Jira story or trace to CNV-96511 for the offl
   - *Priority:* P0
 
 - **[CNV-96511]** — As a cluster admin, I want Linux VM startup blocked while an offline backup is active and allowed when it completes according to its mode.
-  - *Test Scenario:* [Tier 2] **TS-06:** Verify Linux startup waits for offline backup completion.
+  - *Test Scenario:* [Tier 1] **TS-06:** Verify Linux startup waits for offline backup completion.
   - **Push execution** — Attempt startup while the backup is writing and verify it stays blocked. Verify startup is allowed after writing succeeds and the backup completes.
   - **Pull execution** — Attempt startup while the backup is active and verify it stays blocked, including after successful retrieval. Verify startup is allowed after deleting the backup request.
   - *Priority:* P0
@@ -396,7 +398,7 @@ Scenarios use the applicable child Jira story or trace to CNV-96511 for the offl
   - *Priority:* P1
 
 - **[CNV-96511]** — As a cluster admin, I want source deletion to abort offline backups without blocking VM deletion in push and pull modes
-  - *Test Scenario:* [Tier 2] **TS-09:** Verify source deletion aborts offline backups without blocking removal.
+  - *Test Scenario:* [Tier 1] **TS-09:** Verify source deletion aborts offline backups without blocking removal.
   - *Priority:* P0
 
 - **[CNV-96511]** — As a cluster admin, I want overlapping offline backup requests rejected while the existing backup remains active
@@ -432,7 +434,7 @@ Scenarios use the applicable child Jira story or trace to CNV-96511 for the offl
 
 - **[CNV-96511]** — As a backup provider, I want offline backups to identify eligible disks they could not read.
   - *Test Scenario:* [Tier 2] **TS-14:** Verify offline backups identify unavailable eligible disks.
-  - Cover Linux (Tier 2) and Windows Server 2022 (Tier 3) stopped VMs. Verify that each unavailable eligible disk is reported and its data is omitted from the backup output without attempting restore or recovery validation rejection.
+  - Verify that each unavailable eligible disk on a stopped Linux VM is reported and its data is omitted from the backup output without attempting restore or recovery validation rejection.
   - **Push execution** — Verify that each unavailable eligible disk is reported and its data is omitted from the backup output on the target PVC.
   - **Pull execution** — Verify that each unavailable eligible disk is reported and its data is omitted from the retrieved backup data.
   - *Priority:* P0 [TP]
