@@ -387,7 +387,7 @@ Scenarios use the applicable child Jira story or trace to CNV-96511 for the offl
 
 - **[CNV-96511]** — As a backup provider, I want the original offline backup request to resume after interrupted preparation in either mode.
   - *Test Scenario:* [Tier 1] **TS-07:** Verify offline backups recover from interrupted preparation.
-  - Interrupt backup preparation and let it resume.
+  - Interrupt backup preparation by deleting the offline exporter pod (or its underlying `VirtualMachineExport`), and verify that the controller reconciles and recreates it so the original backup request resumes without resubmission.
   - **Push execution** — Verify that the original request completes and the target PVC contains the expected backup data.
   - **Pull execution** — Retrieve and verify the expected data from the original request. Verify that deleting the request after retrieval completes the backup.
   - *Priority:* P1
