@@ -83,7 +83,7 @@ parent STP"`.
 ## Do NOT report
 
 - Testing goals, scenarios, tiers, priorities, traceability — [`traceability`](./traceability.md)
-- Sign-offs, Out of Scope, Test Limitations, risks, `IV` — [`constraints`](./constraints.md)
+- Sign-offs, Out of Scope, Test Limitations, `II.5` risk structure, categories, and mitigations, `IV` — [`constraints`](./constraints.md); testable `II.5` risk→coverage tracing is [`traceability`](./traceability.md)'s
 - Environment, test strategy, tools, entry criteria — [`strategy`](./strategy.md)
 - Word choice, implementation-name leakage, placeholders, formatting — [`language-hygiene`](./language-hygiene.md)
 - Family shape, directory structure, parent↔child links — [`multi-sig`](./multi-sig.md)

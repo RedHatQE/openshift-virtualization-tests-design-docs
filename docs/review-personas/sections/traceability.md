@@ -4,6 +4,7 @@ type: section
 owns:
   - "Core Principles (partial: traceability is mandatory)"
   - "II.1 — Scope of Testing (partial: Testing Goals)"
+  - "II.5 — Risks (partial: tracing testable product-behaviour risks to coverage)"
   - III — Test Scenarios & Traceability
 reads:
   - AGENTS.md
@@ -35,6 +36,7 @@ has a requirement, tier and priority, and each scenario can fail on its own.
 - A P0 functional goal with none of: a negative/failure-path Testing Goal (with its matching `III` scenario), a named existing regression suite in `II.2` covering the failure path (child STP: paired with a [P0] negative or failure-path regression Testing Goal in `II.1` naming the existing SIG test suite that covers the failure path and referring to `II.2` Regression Testing), or — only when the goal is NOT an Acceptance Criterion — a signed Out of Scope entry (an AC-flagged P0 goal cannot use Out of Scope; it must have a failure-path goal or named regression coverage)
 - A goal naming one required configuration dimension and leaving the rest to guess (binding type without the CNI)
 - A goal about behaviour after the system reached a stable state, with no concrete mechanism by which the feature's prior execution would differ from a baseline
+- A default or feature-gated state the STP states or implies (e.g., in Feature Overview, `I.1`, or `I.3`) with no Testing Goal covering that user-visible state. For a DP/TP feature gate, disabled-gate coverage is required only for explicit safety cases (e.g., disabling or toggling the gate while workloads are running) or when an `I.1` Acceptance Criterion (or retained Feature Overview value claim) requires it and named existing regression coverage in `II.2` does not already cover it (per the template's `III` guidance). Any other stated or implied user-visible default or feature-gated state needs a Testing Goal or named existing `II.2` regression coverage — unless waived via an eligible signed-off Out of Scope or Test Limitation entry, never when it backs an Acceptance Criterion or retained value claim. Shipping surfaces the STP never mentions — and STP-stated non-default/non-feature-gate surfaces such as migration paths or validation errors — are [feature-owner](../roles/feature-owner.md)'s.
 - A regression goal naming no SIG test suite running on the feature cluster, or pointing at `III` instead of Test Strategy (`II.2`) — regression goals are allowed in Testing Goals, but an unnamed suite is untraceable
 - New functional and regression goals not kept distinct from each other
 
@@ -47,23 +49,27 @@ Structure — per the template, a requirement entry is a list item whose scenari
 - A requirement summary that is not a complete user story `As a [role], I want [action], so that [benefit]`, with a concrete customer role (VM owner, cluster admin — never a generic "user"); both `stp.md` and `child-stp.md` require the full form, including the `so that [benefit]` outcome
 - A tier missing, or not stated inline in the scenario line as `[Tier N]`
 - A priority missing or in the wrong form: the scenario renders `- *Priority:* P0`, with a phase as `P0 [TP]` — `[P0][TP]` is the goal form and invalid here
+- A Testing Goal none of whose covering scenarios reaches the goal's priority (e.g., a P0 goal covered only by P1/P2 scenarios) — report naming the goal and its covering scenarios
 - One scenario containing two independently failable outcomes — split it
 - A pass criterion with no observable ("verify X works correctly", "metrics are reported correctly") — demand the metric, expected value or range, and the comparison; whether the observable would catch the defect is the [`quality-owner`](../roles/quality-owner.md) role's
+- A scenario referencing a baseline, threshold, stable state, or precondition without defining it inline or by explicit reference — demand the definition; a scenario a test author cannot reconstruct is incomplete (whether the defined check would catch the defect is the [`quality-owner`](../roles/quality-owner.md) role's)
 - An expected outcome that is wrong for a security-sensitive input — a path-traversal or injection payload expected to succeed validates a vulnerability as a feature
 - Regression tests listed in `III` instead of Test Strategy (`II.2`)
 
 Traceability: you own every trace from `I.1` to coverage — Acceptance Criteria, specific Security
 NFR claims (per `AGENTS.md` `II.2`), applicable `I.1` NFR targets not covered by an allowed `II.2`
-Test Strategy plan or external owner, parent Customer Use Cases, and value claims need a `III`
-scenario or named existing regression coverage in `II.2`, and every `II.1` Testing Goal needs a `III`
-scenario or, for a regression goal, its named coverage in `II.2`. Tracing `II.2` Test Strategy
-Security/Monitoring and "must be verified" claims is [`strategy`](./strategy.md)'s.
+Test Strategy plan or external owner, parent Customer Use Cases, value claims, and testable `II.5`
+product-behaviour risks need a `III` scenario or named existing regression coverage in `II.2`, and
+every `II.1` Testing Goal needs a `III` scenario or, for a regression goal, its named coverage in
+`II.2`. Tracing `II.2` Test Strategy Security/Monitoring and "must be verified" claims is
+[`strategy`](./strategy.md)'s.
 
 - A non-regression Testing Goal with no matching scenario in `III`, or a regression goal not pointing at its coverage in `II.2`
 - An `I.1` Acceptance Criterion with no `III` scenario and no named existing regression coverage in `II.2`
 - A specific Security NFR claim (per `AGENTS.md` `II.2`), or an applicable `I.1` NFR target not covered by an allowed `II.2` Test Strategy plan (e.g., a deferred Performance/Scale plan, Performance benchmarking in `II.2`) or an external owner (e.g., a UI team with a Jira link, Documentation review), with no `III` scenario and no named existing regression coverage in `II.2`
 - A parent-STP `I.1` Customer Use Case with neither, unless it is not an Acceptance Criterion (and not the sole backing for a retained Feature Overview value claim), and the gap is recorded as a signed-off Out of Scope entry, or a signed-off Test Limitation entry when a constraint imposed on QE per `docs/stp-guide.md` prevents testing it
 - A retained Feature Overview or in-scope value claim ("isolated", "secure", "seamless", "non-disruptive", "safe multi-tenant") whose coverage does not exercise the claimed scope — a bridge-only scenario does not cover an uninterrupted SR-IOV connectivity claim. For a child STP relying on a criterion in the parent's `I.1`, accept matching claimed-scope coverage in either the child's or the parent's STP (parent unavailable → *Before you judge*). Only use cases that are not an Acceptance Criterion (and not the sole backing for a retained Feature Overview value claim) may be waived — via a signed-off Out of Scope entry, or a signed-off Test Limitation entry when a constraint imposed on QE per `docs/stp-guide.md` prevents testing it — retained Feature Overview claims and Acceptance Criteria never
+- A `II.5` risk describing testable product behaviour (not test-environment, schedule, or capacity risk) with no Testing Goal (`II.1`) or named coverage behind it — report as an untested claim, unless an eligible signed-off Out of Scope or Test Limitation entry covers that behaviour (never when the risk backs an Acceptance Criterion or retained value claim); risk structure, categories, mitigations, and sign-offs are [`constraints`](./constraints.md)'s
 - A tier that does not match runtime/setup cost: a Tier 1 scenario needing a dedicated cluster, Tier 3 runtime in a standard lane
 
 ## Do NOT report
@@ -72,6 +78,7 @@ Security/Monitoring and "must be verified" claims is [`strategy`](./strategy.md)
 - Tracing `II.2` Test Strategy Security/Monitoring and "must be verified" claims — [`strategy`](./strategy.md)
 - Requirement, acceptance-criterion, value-claim or NFR content — [`requirements`](./requirements.md)
 - Whether a waiver's `*Sign-off:*` cell is blank or a placeholder (a CRITICAL finding) — [`constraints`](./constraints.md)
+- `II.5` risk structure, categories, mitigations, sign-offs — [`constraints`](./constraints.md); you trace only testable product-behaviour risks to coverage
 - Wording, formatting — [`language-hygiene`](./language-hygiene.md)
 - Whether the scenario's expectation matches the design — [`feature-owner`](../roles/feature-owner.md)
 - Family shape, directory structure, parent↔child links — [`multi-sig`](./multi-sig.md)
@@ -81,5 +88,5 @@ Security/Monitoring and "must be verified" claims is [`strategy`](./strategy.md)
 Report per [`_output-contract.md`](../_output-contract.md). Severities:
 
 - CRITICAL: scenario with no Jira requirement ID (missing traceability); expected outcome validating a vulnerability; a Testing Goal, Acceptance Criterion, applicable `I.1` NFR target per the NFR rule above, Customer Use Case or value claim with no coverage after waivers
-- HIGH: P0 functional goal with no negative/failure path; missing or invalid tier or priority; `[P0][TP]` on a scenario line; non-template structure; goal not SMART (no observable, no bound); missing configuration dimensions; post-stable-state goal with no differentiating mechanism; regression goal naming no suite or pointing at `III`; incomplete user story or generic "user" role; pass criterion with no observable
+- HIGH: P0 functional goal with no negative/failure path; missing or invalid tier or priority; `[P0][TP]` on a scenario line; non-template structure; goal not SMART (no observable, no bound); missing configuration dimensions; post-stable-state goal with no differentiating mechanism; regression goal naming no suite or pointing at `III`; incomplete user story or generic "user" role; pass criterion with no observable; a Testing Goal none of whose covering scenarios reaches its priority (name the goal and its scenarios); scenario with an undefined baseline, threshold, stable state, or precondition; a stated or implied default/feature-gated state with no coverage after eligible waivers (CRITICAL if it leaves an I.1 Acceptance Criterion or retained value claim uncovered); a testable `II.5` product-behaviour risk with no Testing Goal or named coverage after eligible waivers (CRITICAL if it backs an Acceptance Criterion or retained value claim)
 - MEDIUM: goals not ordered P0 → P1 → P2; two outcomes in one scenario; tier not matching runtime/setup cost

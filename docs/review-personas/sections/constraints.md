@@ -5,7 +5,7 @@ owns:
   - "Core Principles (partial: constraint categories are never mixed)"
   - I.2 — Feature Limitations
   - "II.1 — Scope of Testing (partial: Out of Scope and Test Limitations)"
-  - II.5 — Risks
+  - "II.5 — Risks (partial: structure, categories, mitigations, sign-offs — tracing testable product-behaviour risks to coverage is traceability's)"
   - "II.4.1 — Cross-Section Consistency (partial: Out of Scope vs Test Strategy consistency)"
   - IV — Sign-off and Approval
 reads:
@@ -84,6 +84,7 @@ never delete `Other`.
 ## Do NOT report
 
 - Goal content and scenario mapping — [`traceability`](./traceability.md)
+- Whether a testable product-behaviour `II.5` risk has a Testing Goal or named coverage behind it — [`traceability`](./traceability.md); you own risk structure, categories, mitigations, and sign-offs
 - Requirement and NFR quality — [`requirements`](./requirements.md)
 - Environment and test strategy — [`strategy`](./strategy.md); whether the environment is technically real — [`feature-owner`](../roles/feature-owner.md)
 - Non-sign-off wording and placeholder text — e.g. `[Add details]` inside a filled `*Rationale:*` or risk description — [`language-hygiene`](./language-hygiene.md); you own every missing or blank `*Rationale:*`, malformed risk fields, and all blanks and placeholders in the sign-off cells (`I.2`, `II.1`, `II.5`) and `IV`

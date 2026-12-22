@@ -7,7 +7,7 @@ owns:
   - II.3 — Test Environment
   - II.3.1 — Testing Tools & Frameworks
   - II.4 — Entry Criteria
-  - "II.4.1 — Cross-Section Consistency (partial: entry-criteria status, testability vs automation, and claim tracing of II.2 Security/Monitoring and 'must be verified' claims — the Out of Scope note is constraints')"
+  - "II.4.1 — Cross-Section Consistency (partial: entry-criteria status, testability vs automation, cross-section agreement of statuses, versions, CI lanes, and configurations, and claim tracing of II.2 Security/Monitoring and 'must be verified' claims — the Out of Scope note is constraints')"
 reads:
   - AGENTS.md
   - docs/stp-guide.md
@@ -49,6 +49,7 @@ Parent STPs fill every template field; child STPs state only SIG-specific additi
 - OCP or OpenShift Virtualization version vague where an exact version or qualified range is known
 - Storage class generic ("any storage") where the test depends on its behaviour
 - Platform unnamed, or a non-standard configuration the tests need missing from Special Configurations
+- A filled-in field contradicting what another section requires — filed once under `II.4.1` below; vague or empty fields stay yours here, and whether the environment is technically provisionable is [`feature-owner`](../roles/feature-owner.md)'s
 
 ## II.3.1 — Testing Tools & Frameworks
 
@@ -64,6 +65,7 @@ Parent: requirements/design approved + test environment configured + a feature-s
 
 - A required criterion missing
 - `[x]` on an item that Dependencies or Test Limitations still describe as a blocker (parent and child)
+- An entry criterion that is not an observable, verifiable condition (e.g., a pending decision, an undefined "ready", a future-phase milestone blocking the current phase) — demand the concrete pass/fail gate condition
 
 ## II.4.1 — Cross-Section Consistency
 
@@ -72,6 +74,7 @@ claim in `II.2` (per `AGENTS.md` `II.4.1`: Security/Monitoring claims in Test St
 must have matching Testing Goals in `II.1` and Section `III` scenarios):
 
 - Entry criteria status contradicting Dependencies or Test Limitations
+- A status, version, CI lane, or configuration — including any `II.3` environment field — stated in one section contradicting the same value stated elsewhere in the STP (e.g., provisioning status, declared CI/CD lanes vs Test Strategy / Section `III` scenarios, automation scope vs new scenarios) — report both lines; Out of Scope vs `II.2`/Section `III` contradictions are [`constraints`](./constraints.md)'s, STP-vs-VEP/design-doc contradictions are [`requirements`](./requirements.md)'s, and vocabulary and term choice are [`language-hygiene`](./language-hygiene.md)'s
 - Testability claiming existing suites suffice while Automation says new automation is required
 - A security or monitoring claim in `II.2`, or any `II.2` "must be verified" claim, with no Testing Goal (`II.1`) plus `III` scenario behind it — report the gap even when one of the two links exists; both are required, and a named existing regression suite in `II.2` is not a substitute. The `I.1` NFR position itself is [`requirements`](./requirements.md)'s; the trace from the `II.2` claim to goal to scenario is yours
 
@@ -80,7 +83,7 @@ must have matching Testing Goals in `II.1` and Section `III` scenarios):
 - Goal wording, priorities, mapping (other than the `II.4.1` claim trace) — [`traceability`](./traceability.md)
 - Tracing `I.1` items — Acceptance Criteria, Customer Use Cases, value claims, and applicable `I.1` NFR targets — to `II.1`/`III`; that is [`traceability`](./traceability.md)'s. You trace only `II.2` Test Strategy Security/Monitoring and "must be verified" claims
 - Requirement and acceptance-criterion quality — [`requirements`](./requirements.md)
-- Sign-off completeness, Out of Scope, Test Limitations, risks, `IV` — [`constraints`](./constraints.md)
+- Sign-off completeness, Out of Scope, Test Limitations, `II.5` risk structure, categories, and mitigations, `IV` — [`constraints`](./constraints.md); testable `II.5` risk→coverage tracing is [`traceability`](./traceability.md)'s
 - Wording, formatting, and template placeholder text in `II.3`/`II.3.1`/`II.4` — [`language-hygiene`](./language-hygiene.md); an empty, missing, or vague `II.3`/`II.3.1`/`II.4` field is still yours
 - Whether the environment the STP describes is technically real — [`feature-owner`](../roles/feature-owner.md)
 - Family shape, directory structure, parent↔child links — [`multi-sig`](./multi-sig.md)
@@ -89,6 +92,6 @@ must have matching Testing Goals in `II.1` and Section `III` scenarios):
 
 Report per [`_output-contract.md`](../_output-contract.md). Severities:
 
-- CRITICAL: any cross-section contradiction — entry criteria (`II.4`) vs Dependencies/Test Limitations; `II.2` Usability vs the UI team; `[x]` on an item Dependencies or Test Limitations still call a blocker; `I.1` Testability vs `II.2` Automation
-- HIGH: a missing or unjustified testing type; an unbacked "must be verified" claim in `II.2`; an untraced Security/Monitoring claim in `II.2`; `I.3` checkbox/handoff defects; a vague or empty environment field, or an empty or vague child `II.3`/`II.3.1`/`II.4` line — a vague field silently blocks the test run
+- CRITICAL: any cross-section contradiction — entry criteria (`II.4`) vs Dependencies/Test Limitations; `II.2` Usability vs the UI team; `[x]` on an item Dependencies or Test Limitations still call a blocker; `I.1` Testability vs `II.2` Automation; a status, version, CI lane, configuration, or `II.3` environment field contradicting its statement elsewhere in the STP
+- HIGH: a missing or unjustified testing type; an unbacked "must be verified" claim in `II.2`; an untraced Security/Monitoring claim in `II.2`; `I.3` checkbox/handoff defects; an entry criterion that is not an observable, verifiable condition; a vague or empty environment field, or an empty or vague child `II.3`/`II.3.1`/`II.4` line — a vague field silently blocks the test run
 - MEDIUM: process/runbook language in Test Strategy

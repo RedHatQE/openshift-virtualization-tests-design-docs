@@ -81,7 +81,7 @@ Check each link of what you know is shipping: requirement, goal, scenario, relea
 - Guaranteed behaviour asserted *during* an operation whose design specifies only the end state
 - A non-disruption claim over a documented interruption window
 - An error-path expectation that does not match the error the implementation returns
-- A changed user-facing surface — flag, default, migration path, validation error — with no scenario
+- A changed user-facing surface — flag, default, migration path, validation error — with no scenario; for a default or feature-gated state the STP already states or implies, cite [traceability](../sections/traceability.md)'s open finding instead of filing a duplicate (you own every shipping surface the STP never mentions, plus any non-default, non-feature-gate surface such as a migration path or validation error the STP states without coverage)
 - A backward-compatibility or backport concern absent from the plan
 - An upgrade marked N/A without evaluation: the coverage defect is [`strategy`](../sections/strategy.md)'s (cite it);
   assuming it is fine is your DECISION

@@ -205,6 +205,14 @@ the report format, the ownership tables — lives only in
   feature completes") require explicit justification. Once stable, the system typically cannot
   distinguish how it arrived there. Such scenarios must name a concrete mechanism by which the
   feature's prior execution would produce a different outcome than a baseline reaching the same state.
+- [ ] A user-visible default or feature-gated state the STP states or implies is covered by a Testing
+  Goal or named existing regression coverage in II.2 — unless waived via a signed-off Out of Scope or
+  Test Limitation entry (never when it backs an Acceptance Criterion or retained Feature Overview
+  value claim)
+- [ ] For DP/TP feature gates, disabled-gate scenarios are required only for explicit safety cases
+  (e.g., disabling the gate while workloads are running) or when an I.1 Acceptance Criterion (or
+  retained Feature Overview value claim) requires it and named existing regression coverage in II.2
+  does not already cover it (per `stps/stp-template/stp.md`)
 
 **Out of Scope:**
 - [ ] Each item has Rationale and a Quality Owner or Product Manager Sign-off with a name
@@ -302,6 +310,8 @@ the report format, the ownership tables — lives only in
 - [ ] At minimum: requirements approved + test environment configured
 - [ ] Feature-specific entry criteria added where applicable
 - [ ] Items marked `[x]` when completed, `[ ]` when pending
+- [ ] Every entry criterion is an observable, verifiable pass/fail condition — not a pending decision
+  or an unevidenced "ready" gate
 
 ### II.4.1 — Cross-Section Consistency
 
@@ -310,6 +320,8 @@ Reviewers must verify these cross-references between sections:
 - [ ] Entry Criteria completion status (`[x]` vs `[ ]`) matches Dependencies and Test Limitations
   — do not mark entry criteria complete if Dependencies or Test Limitations describe the same
   item as a blocker
+- [ ] Any status, version, CI lane, or configuration — including II.3 Test Environment fields such as
+  platform, storage class, or OCP range — stated in one section matches every other mention in the STP
 - [ ] Testability claims ("all requirements testable through existing suites") align with
   Automation Testing (II.2) and Section III — if new automation is required, Testability
   must say so
@@ -339,6 +351,9 @@ Reviewers must verify these cross-references between sections:
 - [ ] When no risk exists: only a short justification in the Mitigation field is needed
   (not just "N/A"); no Sign-off or category-specific supplemental fields are required
 - [ ] Mitigations are specific and actionable (not "we will address this")
+- [ ] Any risk describing testable product behavior (not test-environment, schedule, or capacity risk)
+  has a Testing Goal (II.1) or named coverage — unless covered by a signed-off Out of Scope or Test
+  Limitation entry (never when it backs an Acceptance Criterion or retained value claim)
 
 **Common rejection reasons:**
 - All risks marked N/A (unrealistic — every feature has some risk)
@@ -358,6 +373,8 @@ Reviewers must verify these cross-references between sections:
   (P0/P1/P2, optionally with a phase tag)
 - [ ] Every non-regression Testing Goal from Section II.1 has a matching scenario here; regression goals
   refer to their coverage in Test Strategy (II.2)
+- [ ] At least one scenario covering each Testing Goal reaches the goal's priority (a P0 goal is not
+  covered only by P1/P2 scenarios)
 - [ ] Every Acceptance Criterion from Section I.1 is covered by a scenario here, or by named existing
   regression coverage in Test Strategy (II.2)
 - [ ] For a parent STP, every Customer Use Case from Section I.1 is covered by a scenario here or by
@@ -370,6 +387,8 @@ Reviewers must verify these cross-references between sections:
 - [ ] Scenario descriptions include observable pass criteria — not just "verify X works correctly."
   Define what "correctly" means (e.g., "metrics are non-zero and consistent with the observed
   migration workload," not "metrics are reported correctly")
+- [ ] Scenarios referencing a baseline, threshold, stable state, or precondition define it inline or by
+  explicit reference
 - [ ] Scenario expected outcomes are correct — especially for security-sensitive operations.
   A scenario that expects success for a path-traversal input or injection payload validates
   a vulnerability as correct behavior. Verify the expected result matches the feature's
