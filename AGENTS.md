@@ -208,11 +208,12 @@ the report format, the ownership tables — lives only in
 - [ ] A user-visible default or feature-gated state the STP states or implies is covered by a Testing
   Goal or named existing regression coverage in II.2 — unless waived via a signed-off Out of Scope or
   Test Limitation entry (never when it backs an Acceptance Criterion or retained Feature Overview
-  value claim)
-- [ ] For DP/TP feature gates, disabled-gate scenarios are required only for explicit safety cases
-  (e.g., disabling the gate while workloads are running) or when an I.1 Acceptance Criterion (or
-  retained Feature Overview value claim) requires it and named existing regression coverage in II.2
-  does not already cover it (per `stps/stp-template/stp.md`)
+  value claim) — except a DP/TP feature gate's disabled state outside explicit safety cases (e.g.,
+  disabling the gate while workloads are running) or an uncovered I.1 Acceptance Criterion or retained
+  Feature Overview value claim: per `stps/stp-template/stp.md`, DP/TP STPs focus on the gate enabled
+  and do not require disabled-gate Testing Goals or Section III scenarios outside those conditions
+  (if already covered by named II.2 regression, reference it there); a disabled-gate non-regression
+  Testing Goal kept in II.1 anyway still follows the Section III rules
 
 **Out of Scope:**
 - [ ] Each item has Rationale and a Quality Owner or Product Manager Sign-off with a name
@@ -322,6 +323,9 @@ Reviewers must verify these cross-references between sections:
   item as a blocker
 - [ ] Any status, version, CI lane, or configuration — including II.3 Test Environment fields such as
   platform, storage class, or OCP range — stated in one section matches every other mention in the STP
+  that describes the same item in the same scope (same scenario, configuration, or version role);
+  legitimate differences — e.g., upgrade source vs destination versions, or distinct CI lanes for
+  separate scenarios — are not contradictions
 - [ ] Testability claims ("all requirements testable through existing suites") align with
   Automation Testing (II.2) and Section III — if new automation is required, Testability
   must say so
@@ -373,8 +377,9 @@ Reviewers must verify these cross-references between sections:
   (P0/P1/P2, optionally with a phase tag)
 - [ ] Every non-regression Testing Goal from Section II.1 has a matching scenario here; regression goals
   refer to their coverage in Test Strategy (II.2)
-- [ ] At least one scenario covering each Testing Goal reaches the goal's priority (a P0 goal is not
-  covered only by P1/P2 scenarios)
+- [ ] At least one covering scenario for each non-regression Testing Goal reaches the goal's priority
+  (e.g., a P0 non-regression goal is not covered only by P1/P2 scenarios); regression goals are
+  excluded from this Section III check, while their named II.2 coverage stays required
 - [ ] Every Acceptance Criterion from Section I.1 is covered by a scenario here, or by named existing
   regression coverage in Test Strategy (II.2)
 - [ ] For a parent STP, every Customer Use Case from Section I.1 is covered by a scenario here or by

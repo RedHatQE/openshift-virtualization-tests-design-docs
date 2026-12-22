@@ -6,7 +6,7 @@ owns:
   - I.2 — Feature Limitations
   - "II.1 — Scope of Testing (partial: Out of Scope and Test Limitations)"
   - "II.5 — Risks (partial: structure, categories, mitigations, sign-offs — tracing testable product-behaviour risks to coverage is traceability's)"
-  - "II.4.1 — Cross-Section Consistency (partial: Out of Scope vs Test Strategy consistency)"
+  - "II.4.1 — Cross-Section Consistency (partial: Out of Scope vs Test Strategy / Section III consistency)"
   - IV — Sign-off and Approval
 reads:
   - AGENTS.md
