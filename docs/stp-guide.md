@@ -31,6 +31,9 @@ The STP is a **mandatory deliverable** for formal QE sign-off and feature accept
 This guide does not restate those instructions; it maps the template's parts and explains their purpose and the
 process around them.
 If this guide and the template ever disagree, the template wins and the guide must be fixed.
+Shared reference sections in this guide (such as `Constraint Categories` and `Windows Considerations`)
+hold the detailed definitions referenced by the templates; the templates remain authoritative for
+STP structure and field format.
 
 | Template part | Purpose |
 |:--------------|:--------|
@@ -65,8 +68,9 @@ testing priorities. Testing Goals are specific and measurable so that completion
 Out of Scope and Test Limitations make the gap between what the product can do and what QE verifies visible.
 
 **II.2 Test Strategy.** Decides which testing types apply and the high-level approach for each, including
-dependencies on other components, monitoring, impact on other features and UI. Goals say *what* must be
-verified; the strategy says *how* and with which types of testing.
+dependencies on other components, monitoring, impact on other features, guest OS compatibility
+(including Windows guests when guest-facing paths are affected — see Windows Considerations below),
+and UI. Goals say *what* must be verified; the strategy says *how* and with which types of testing.
 
 **II.3 Test Environment and Tools.** States the virtualization-specific needs up front, so the environment can
 be prepared in time; the template lists the fields to fill. Tools are listed only when they are new or
@@ -157,6 +161,57 @@ needs only a justification in the Mitigation field. The template shows where eac
 section; they apply to testing goals and scenarios alike. See "Phase tag" there before tagging a goal.
 
 **Tier** — see [Testing Tiers](./testing-tiers.md). Every scenario in Section III states its tier.
+
+## Windows Considerations
+
+Windows guests rely on virtio guest drivers and platform features that can diverge from Linux
+guests. When a feature (or a child STP's SIG scope) touches any of these guest-facing risk
+areas, its STP must explicitly evaluate Windows guest coverage:
+
+- Virtual networking: virtio networking, secondary networks, NIC hotplug/unplug, offloads/MTU,
+  post-migration reconnect
+- Storage & online snapshots: virtio storage, disk hotplug/unplug under I/O, NTFS, Windows VSS
+  freeze/thaw via Guest Agent
+- Compute, hotplug & devices: CPU/memory/device hotplug, memory ballooning, Hyper-V
+  enlightenments/timers, PCI topology, vGPU/passthrough
+- Firmware, security & bootstrapping: UEFI/Secure Boot, persistent vTPM/EFI state across
+  snapshots/clones/migrations, Windows preferences/Sysprep, Guest Agent & virtio driver
+  lifecycle
+- Live migration: pre-copy/PostCopy convergence and handoff of network, timers, hotplugged
+  devices, and vTPM/EFI state
+
+Submitted STP prose stays user-facing: describe the risk and testing impact in user-facing terms
+(e.g., "Windows guest driver differences" or observable guest behavior), not internal
+implementation code details.
+
+When a feature (or child SIG scope) touches one of these areas, each Windows coverage decision
+uses one of the following sanctioned outcomes, placed cleanly without mixing Constraint Categories:
+
+- **Applies**: add user-perspective Testing Goal(s) in II.1 and matching Section III scenario(s) —
+  typically [Tier 3] when setup/runtime cost is high (see [Testing Tiers](./testing-tiers.md))
+- **Already covered by an existing Windows regression suite**: name the suite under Regression
+  Testing in Test Strategy (II.2) — not Out of Scope, and not duplicated in Section III
+- **Supported by product but skipped by QE this cycle**: record in Out of Scope (II.1) with a
+  user-facing rationale for why the residual risk is accepted this cycle, plus Quality Owner or
+  Product Manager sign-off
+- **Unsupported by product**: record in Feature Limitations (I.2) with sign-off
+- **Blocked by lab/hardware**: record in Test Limitations (II.1) with sign-off
+- **Multi-SIG delegation**: state "Covered by parent STP" / "Covered by [SIG name]" (in a child
+  STP) or "Covered by [child STP / SIG name]" (in a multi-SIG parent STP) in Compatibility Testing
+  *Details* — valid only when the referenced STP documents a sanctioned Windows outcome
+  (II.1/III scenarios, a named Windows regression suite, or a signed-off limitation/Out of Scope
+  entry) for that area
+
+If the feature (or child SIG scope) does **not** touch any Windows guest-facing area above
+(genuinely guest-OS-agnostic, e.g., control-plane or operator-only), state why in Compatibility
+Testing *Details* (or "N/A — [reason, when non-guest-facing]" in a child STP) — no sign-off is needed.
+
+When a feature (or child SIG scope) **does** touch any Windows guest-facing area above, do not
+silently omit Windows, dismiss it with a bare "tested on Linux/Fedora/RHEL", or waive it with an
+unsigned note in *Details* — every coverage decision must use one of the sanctioned outcomes above
+(covering Windows in II.1/III or via a named regression suite, delegating to another STP that
+documents a sanctioned Windows outcome, or recording a signed-off Out of Scope, Feature
+Limitations, or Test Limitations entry).
 
 ## Checklist Before Requesting Review
 
