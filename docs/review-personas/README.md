@@ -24,7 +24,11 @@ supersedes. When testing before merge, read ONLY those brand-new
 file(s) from the PR commit under test, keep every existing rulebook file (`AGENTS.md`, templates, guides,
 existing personas, `.markdownlint.yaml`, and this README and `_output-contract.md` once merged) pinned
 to the base branch, and record that PR commit in the run header as
-`- Rulebook: <base commit SHA> (new rulebook files: <PR commit SHA>)`.
+`- Rulebook: <base commit SHA> (new rulebook files: <PR commit SHA>)`. In pre-merge testing against
+a merged STP, `<PR commit SHA>` loads ONLY the brand-new rulebook file(s), while `- Reviewed at:`
+uses the merged test STP's commit SHA (supplied with its path and content/diff separately); changing
+either `<base commit SHA>` or `<PR commit SHA>` counts as a rulebook commit SHA change requiring
+section re-runs.
 
 ## Tell your assistant to use them
 
@@ -34,17 +38,15 @@ This is the whole thing, for a reviewer in a chat window:
 Read the persona file docs/review-personas/<sections|roles>/<persona>.md and
 docs/review-personas/_output-contract.md, together with every repository path listed in that
 persona's `reads:` block. Read all of them from the base branch, not the PR head — a PR can edit
-the rulebook it is judged by, so use `git show <base>:<path>` (or, for pre-merge testing of brand-new rulebook file(s) with no base-branch counterpart
-against a merged STP, read only those brand-new file(s) from the rulebook PR's commit SHA
-(`<PR commit SHA>`), keep every existing rulebook file pinned to `<base commit SHA>`, and
-record `- Rulebook: <base commit SHA> (new rulebook files: <PR commit SHA>)`; supply the merged
-test STP's path, its commit SHA (for `- Reviewed at:`), and its file content/diff separately —
-the rulebook PR's `<PR commit SHA>` supplies only the brand-new rulebook file(s)).
+the rulebook it is judged by, so use `git show <base>:<path>`. For pre-merge testing of brand-new
+rulebook file(s) with no base-branch counterpart against a merged STP, read ONLY those brand-new
+file(s) from `<PR commit SHA>`, keep every existing rulebook file pinned to `<base commit SHA>`,
+record `- Rulebook: <base commit SHA> (new rulebook files: <PR commit SHA>)`, and supply the merged
+test STP's path, commit SHA (for `- Reviewed at:`), and content/diff separately, per
+`docs/review-personas/_output-contract.md`.
 
-Then review <STP path(s)> at commit <reviewed STP commit SHA> (the PR head commit SHA for normal
-PR reviews, or the merged test STP's commit SHA for pre-merge brand-new-rulebook runs; the
-rulebook PR's `<PR commit SHA>` loads only the brand-new rulebook file(s)) against rulebook
-commit <base commit SHA> — exact commit SHAs, never "working tree" or a branch name — and
+Then review <STP path(s)> at commit <reviewed STP commit SHA> (per `_output-contract.md`) against
+rulebook commit <base commit SHA> — exact commit SHAs, never "working tree" or a branch name — and
 external sources:
 <none | immutable source stamps per _output-contract.md>, using this diff:
 <paste `gh pr diff <number>` output>
@@ -52,8 +54,7 @@ external sources:
 For a role run (roles/*), also include the current section reports (all 6 for multi-SIG STPs; 5 for
 single-SIG STPs where sections/multi-sig is skipped) for the same STP path(s),
 reviewed STP SHA, rulebook SHA and matching external-source stamps (or `none` for personas that
-take no external sources). If the reviewed STP commit SHA or the rulebook commit SHA (the base
-commit SHA, or the rulebook PR's `<PR commit SHA>` for brand-new rulebook files) has changed
+take no external sources). If the reviewed STP commit SHA or the rulebook commit SHA has changed
 since the section reports were run, re-run all applicable section personas (5 for single-SIG,
 6 for multi-SIG) first, so every section report's `- Reviewed at:` and `- Rulebook:` match the
 current run.
@@ -119,29 +120,22 @@ records that in `## Coverage`.
 **Level 2 — isolated subagents.** One persona per read-only context, tool-agnostic:
 
 1. Snapshot the persona file, `_output-contract.md`, and every non-`<...>` `reads:` repository path
-   from the base branch (`git show <base>:<path>`) — except for pre-merge testing of brand-new
-   rulebook file(s) with no base-branch counterpart against a merged STP: read only those brand-new
-   file(s) from the rulebook PR's commit SHA (`<PR commit SHA>`), keep every existing rulebook
-   file pinned to `<base commit SHA>`, and record
-   `- Rulebook: <base commit SHA> (new rulebook files: <PR commit SHA>)`.
+   from the base branch (`git show <base>:<path>`) — pre-merge brand-new-rulebook runs follow the
+   base-branch reading exception above.
 2. Stage the PR diff and the changed STPs — plus the full `stps/<sig>/<feature>/` directory for
    multi-SIG features — and any external sources (`Feature Tracking` Jira, VEP/design doc) read-only,
    outside the repository. For a pre-merge run against a merged STP (step 1's brand-new-rulebook
-   case), stage that merged test STP's path, its commit SHA (for `- Reviewed at:`), and its file
-   content/diff separately from the rulebook PR's `<PR commit SHA>`, which supplies only the
-   brand-new rulebook file(s).
+   case), stage that merged test STP's path, commit SHA (for `- Reviewed at:`), and content/diff
+   separately, per the base-branch reading exception above.
 3. Run `sections/` first, one persona per context, and save each report to gitignored
    `review-out/<name>.md`.
 4. After the author commits fixes for the section defects (or whenever the reviewed STP commit
-   SHA or the rulebook commit SHA changes — the base commit SHA, or the rulebook PR's
-   `<PR commit SHA>` for brand-new rulebook files), re-run all applicable section personas
-   (5 for single-SIG, 6 for multi-SIG) on the current reviewed STP commit SHA — the PR head
-   commit SHA for normal PR reviews, or the merged test STP's commit SHA for pre-merge
-   brand-new-rulebook runs; the rulebook PR's `<PR commit SHA>` loads only the brand-new
-   rulebook file(s). Once the re-run reports no open section defects, run `roles/` the same way,
-   passing those current section reports — each matching the current reviewed STP SHA in
-   `- Reviewed at:` and the current rulebook SHA in `- Rulebook:` — plus each role's required
-   external sources.
+   SHA or the rulebook commit SHA changes), re-run all applicable section personas (5 for
+   single-SIG, 6 for multi-SIG) on the current reviewed STP commit SHA (pre-merge
+   brand-new-rulebook runs follow the base-branch reading exception above). Once the re-run reports no
+   open section defects, run `roles/` the same way, passing those current section reports —
+   each matching the current reviewed STP SHA in `- Reviewed at:` and the current rulebook SHA
+   in `- Rulebook:` — plus each role's required external sources.
 5. Validate each report before merging: a matching `## Persona run` header and a populated
    `## Cleared` block.
 
@@ -192,11 +186,8 @@ reads:                   # repository paths, plus <angle-bracketed> external sou
    the boundary is wrong. A persona that takes over a check edits the persona it came from and this
    file's ownership tables in the same PR.
 5. Test the new persona once against a merged STP before trusting it. The new persona does not yet
-   exist on the base branch: read ONLY the brand-new rulebook file(s) with no base-branch counterpart
-   (the new persona, plus any new shared rulebook file such as `_output-contract.md` introduced by the
-   same PR) from the PR commit under test while keeping every existing rulebook file pinned to the
-   base branch (per the base-branch rule above), and record that PR commit in the run header as
-   `- Rulebook: <base commit SHA> (new rulebook files: <PR commit SHA>)`.
+   exist on the base branch: follow the base-branch reading exception above (record
+   `- Rulebook: <base commit SHA> (new rulebook files: <PR commit SHA>)`).
 
 ## Related
 

@@ -86,11 +86,9 @@ the report format, the ownership tables — lives only in
   Scope exemption for an untested overview claim.
 
 **Common rejection reasons:**
-- Feature Overview makes claims ("isolated", "secure", "non-disruptive", "seamless", "safe multi-tenant")
-  with no falsifiable Section I.1 acceptance criterion (for **child STPs**, in neither the child's `I.1`
-  nor the parent STP's `I.1`) and matching test coverage in Section III or named existing regression
-  coverage in Test Strategy (II.2) — untested claims must be removed from the Feature Overview rather
-  than moved to Out of Scope
+- Feature Overview value claims with no falsifiable Section I.1 acceptance criterion and matching
+  coverage — per the value-claim rule above, untested claims are removed from the Feature Overview,
+  never moved to Out of Scope
 - Feature Overview describes internal system changes instead of user capabilities
 
 ### I.1 — Requirement & User Story Review
@@ -101,17 +99,16 @@ the report format, the ownership tables — lives only in
 - [ ] Acceptance criteria are individual list items — each is a specific, verifiable pass/fail condition
 - [ ] Acceptance criteria describe observable user outcomes, not internal system behavior
 - [ ] For retained Feature Overview or in-scope seamless/non-disruptive claims, acceptance criteria
-  must include at least one condition that can *only* pass if disruption never occurred (for **child
-  STPs**, the matching falsifiable Section `I.1` acceptance criterion may live in either the child's
-  `I.1` or the parent STP's `I.1` — flag only when neither defines one). A criterion that checks
-  end-state alone (e.g., "X is present after the operation") is insufficient — it would also pass
-  after a disruptive stop-and-restart cycle. The criterion must be one that *would fail* if a
-  disrupt-then-restore sequence happened instead of the claimed seamless path. (Use cases
-  that are not an Acceptance Criterion (and not the sole backing for a retained Feature Overview
-  value claim) may instead be recorded as either a
-  signed Out of Scope entry with Rationale and Quality Owner or Product Manager sign-off, or a signed
-  Test Limitation entry when a constraint imposed on QE per `docs/stp-guide.md` prevents testing
-  them; never waive retained Feature Overview claims or Acceptance Criteria.)
+  must include at least one condition that can *only* pass if disruption never occurred — one that
+  *would fail* if a disrupt-then-restore sequence happened instead of the claimed seamless path;
+  an end-state check alone (e.g., "X is present after the operation") is insufficient — a disruptive
+  stop-and-restart cycle would also pass it (for **child STPs**, the matching falsifiable Section
+  `I.1` acceptance criterion may live in either the child's `I.1` or the parent STP's `I.1` — flag
+  only when neither defines one). Use cases that are not an Acceptance Criterion (and not the sole
+  backing for a retained Feature Overview value claim) may instead be waived via a signed Out of
+  Scope entry (with Rationale and Quality Owner or Product Manager sign-off) or a signed Test
+  Limitation entry (when a constraint imposed on QE per `docs/stp-guide.md` prevents testing) —
+  retained Feature Overview claims and Acceptance Criteria are never waived.
 - [ ] NFRs explicitly address every NFR the template lists, including monitoring and observability, Usability,
   Downtime, Connectivity and Portability
 - [ ] NFRs not covered have justification
@@ -186,16 +183,15 @@ the report format, the ownership tables — lives only in
 - [ ] If regression goals are included in Testing Goals, they identify which SIG test suites
   run on the feature cluster. Regression testing is primarily documented in Test Strategy (II.2),
   and regression tests are NOT included in the Test Scenarios section (III).
-- [ ] Every P0 functional goal handles its negative/failure path (e.g., "what happens if migration fails?",
-  "what if the VM starts during the operation?", "what about error handling?") via at least one of
-  three cases: (a) a negative or failure-path Testing Goal with a matching Section III
+- [ ] Every P0 functional goal handles its negative/failure path (e.g., "what happens if migration
+  fails?", "what if the VM starts during the operation?", "what about error handling?") via at least
+  one of three cases: (a) a negative or failure-path Testing Goal with a matching Section III
   scenario; (b) a named existing regression suite in II.2 covering the failure path (child STP:
   paired with a [P0] negative or failure-path regression Testing Goal in II.1 naming the existing
-  SIG test suite that covers the failure path and referring to II.2 Regression Testing); or (c) — only
-  when the P0 goal is NOT also an Acceptance Criterion — a signed-off Out of Scope entry (Quality
-  Owner or Product Manager). A P0 goal that is also an Acceptance Criterion cannot use Out of Scope
-  and must be tested via a Section III scenario or named existing regression coverage in II.2.
-  "Considered" alone is insufficient.
+  SIG test suite that covers the failure path and referring to II.2 Regression Testing); or (c) —
+  only when the P0 goal is NOT also an Acceptance Criterion — a signed-off Out of Scope entry
+  (Quality Owner or Product Manager). An AC-flagged P0 goal cannot use Out of Scope and must use
+  (a) or (b); "considered" alone is insufficient.
 - [ ] Goals are ordered by priority (P0 first, then P1, then P2); phase tags do not change the ordering
 - [ ] Testing goals are fully actionable: they name all configuration dimensions needed to implement
   the test (e.g., for networking: both the binding type and the CNI in use). A goal that names
@@ -205,15 +201,14 @@ the report format, the ownership tables — lives only in
   feature completes") require explicit justification. Once stable, the system typically cannot
   distinguish how it arrived there. Such scenarios must name a concrete mechanism by which the
   feature's prior execution would produce a different outcome than a baseline reaching the same state.
-- [ ] A user-visible default or feature-gated state the STP states or implies is covered by a Testing
-  Goal or named existing regression coverage in II.2 — unless waived via a signed-off Out of Scope or
-  Test Limitation entry (never when it backs an Acceptance Criterion or retained Feature Overview
-  value claim) — except a DP/TP feature gate's disabled state outside explicit safety cases (e.g.,
-  disabling the gate while workloads are running) or an uncovered I.1 Acceptance Criterion or retained
-  Feature Overview value claim: per `stps/stp-template/stp.md`, DP/TP STPs focus on the gate enabled
-  and do not require disabled-gate Testing Goals or Section III scenarios outside those conditions
-  (if already covered by named II.2 regression, reference it there); a disabled-gate non-regression
-  Testing Goal kept in II.1 anyway still follows the Section III rules
+- [ ] A user-visible default or feature-gated state the STP states or implies needs a Testing Goal,
+  named existing II.2 regression coverage, or an eligible signed-off Out of Scope / Test Limitation
+  entry (never when backing an AC or retained Feature Overview value claim). Per
+  `stps/stp-template/stp.md`, DP/TP STPs focus on the gate enabled — disabled-gate goals/scenarios
+  are required only for explicit safety cases (e.g., disabling the gate while workloads are running)
+  or an uncovered I.1 AC / retained value claim (if already covered by named II.2 regression,
+  reference it there; a disabled-gate non-regression goal kept in II.1 anyway still follows
+  Section III)
 
 **Out of Scope:**
 - [ ] Each item has Rationale and a Quality Owner or Product Manager Sign-off with a name
@@ -236,11 +231,8 @@ the report format, the ownership tables — lives only in
   (e.g., CNI) to make the goal implementable
 - Test scenario added for post-stable-state behavior without justifying why the feature's
   execution history would produce a different outcome than baseline
-- A P0 functional goal's failure path handled by none of the three allowed cases: no negative or
-  failure-path Testing Goal (with matching Section III scenario), no named existing regression suite
-  in II.2 — and no Out of Scope entry with Quality Owner or Product Manager sign-off, which is
-  allowed only when the P0 goal is not also an Acceptance Criterion (an AC-flagged P0 goal must be
-  tested via a Section III scenario or named existing regression coverage in II.2)
+- A P0 functional goal's failure path handled by none of the three cases in the P0 failure-path rule
+  above — note an AC-flagged P0 goal can never use Out of Scope
 
 ### II.2 — Test Strategy
 
@@ -322,10 +314,9 @@ Reviewers must verify these cross-references between sections:
   — do not mark entry criteria complete if Dependencies or Test Limitations describe the same
   item as a blocker
 - [ ] Any status, version, CI lane, or configuration — including II.3 Test Environment fields such as
-  platform, storage class, or OCP range — stated in one section matches every other mention in the STP
-  that describes the same item in the same scope (same scenario, configuration, or version role);
-  legitimate differences — e.g., upgrade source vs destination versions, or distinct CI lanes for
-  separate scenarios — are not contradictions
+  platform, storage class, or OCP range — matches every other mention of the same item in the same
+  scope (same scenario, configuration, or version role); legitimate differences (e.g., upgrade source
+  vs destination versions, distinct CI lanes for separate scenarios) are not contradictions
 - [ ] Testability claims ("all requirements testable through existing suites") align with
   Automation Testing (II.2) and Section III — if new automation is required, Testability
   must say so
@@ -503,10 +494,8 @@ Metadata, the child's own `SIG` field must name the SIG the child covers.
 - Use the current template format for STPs being added or modified in the PR
   (do not retroactively enforce on already-merged STPs)
 - Remove all template HTML comments and example text before submitting
-- Handle each P0 functional goal's failure path via at least one of three cases:
-  a negative or failure-path Testing Goal with a matching Section III scenario, a named existing
-  regression suite in II.2 covering the failure path, or — only when the P0 goal is not also an
-  Acceptance Criterion — a signed-off Out of Scope entry (Quality Owner or Product Manager)
+- Handle each P0 functional goal's failure path per the II.1 three-case rule
+  (an AC-flagged P0 goal can never use Out of Scope)
 - Document what is NOT tested with explicit sign-off — anything untested must be visible
 - Order testing goals by priority (P0 first)
 
