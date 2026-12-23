@@ -3,4 +3,5 @@ description: >-
   A VM with the scenario's network binding and CNI together: connectivity,
   the interface the guest sees, and live migration with traffic on it.
 reference_tests:
-  - "https://github.com/RedHatQE/openshift-virtualization-tests/blob/main/tests/network/bond/test_bond_modes.py"
+  - "https://github.com/RedHatQE/openshift-virtualization-tests/blob/main/tests/network/user_defined_network/ip_specification/test_ip_specification.py"
+  - "https://github.com/RedHatQE/openshift-virtualization-tests/blob/main/tests/network/provider_migration/test_ip_persistence.py"
