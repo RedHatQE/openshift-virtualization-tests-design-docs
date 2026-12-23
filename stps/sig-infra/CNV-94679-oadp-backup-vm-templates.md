@@ -165,7 +165,9 @@ This plan covers OADP/Velero backup and restore of VirtualMachineTemplate resour
 - **[P0]** As a VirtualMachine owner, verify a template remains recoverable after the captured source VirtualMachine is deleted before backup and the source namespace is deleted before restore.
 - **[P1]** As a VirtualMachine owner, verify the golden image referenced by a restored template is restored together with it, with its expected name, capacity, and source reference, and boots a running VirtualMachine.
 - **[P1]** As a VirtualMachine owner, verify DataSource-backed and PVC-only golden images are captured and restored.
-- **[P1]** As a VirtualMachine owner, verify configuration resources referenced by a template (secrets, config maps, service accounts) are restored together with it.
+- **[P0]** As a VirtualMachine owner, verify a backup scoped to the VirtualMachineTemplate resource only — not the whole namespace — still captures the template's dependencies (golden image and referenced configuration resources).
+- **[P1]** As a VirtualMachine owner, verify configuration resources referenced by a template (secrets, config maps, service accounts, network attachments) are restored together with it.
+- **[P1]** As a VirtualMachine owner, verify a namespace-mapped restore rewrites the Multus network names embedded in the template to the target namespace.
 - **[P1]** As a VirtualMachine owner, verify a template with fixed parameter defaults preserves its concrete dependencies.
 - **[P1]** As a VirtualMachine owner, verify a template with unresolved parameter placeholders restores unchanged and remains processable once the parameters are supplied.
 - **[P1]** As a VirtualMachine owner, verify restore does not recreate the one-shot VirtualMachineTemplateRequest.
@@ -235,7 +237,7 @@ Except for the notification record review described under Backup partner notific
   - *Details:* Not applicable. No new authorization boundary is introduced; existing OADP and VirtualMachineTemplate permissions remain in force.
 
 - [ ] **Usability Testing** — Validates user experience and accessibility requirements
-  - *Details:* Not applicable. The feature uses the existing OADP/Velero workflow and introduces no new UI or CLI surface, so there is no new user interaction to evaluate. The existing workflow is already documented and exercised by customers, and the functional scenarios (TS-01 through TS-15) verify the customer-facing workflow end to end, so separate usability testing adds no customer value.
+  - *Details:* Not applicable. The feature uses the existing OADP/Velero workflow and introduces no new UI or CLI surface, so there is no new user interaction to evaluate. The existing workflow is already documented and exercised by customers, and the functional scenarios (TS-01 through TS-16) verify the customer-facing workflow end to end, so separate usability testing adds no customer value.
 
 - [ ] **Monitoring** — Does the feature require metrics and/or alerts?
   - *Details:* Not applicable. The epic does not require new metrics or alerts.
@@ -377,12 +379,15 @@ The following conditions must be met before testing can begin:
     - *Upstream coverage:* kubevirt-velero-plugin tests/vmt_backup_test.go (e2e, kubevirt clusters only)
   - *Test Scenario:* **TS-08**: [Tier 2] Verify restored template uses referenced configuration
     - *Priority:* P1
-    - *Details:* Back up a template that references configuration resources such as secrets, config maps, or service accounts. Pass criteria: the referenced configuration resources are restored together with the template, and the restored template processes using them into a VirtualMachine that reaches the Running state.
+    - *Details:* Back up a template that references configuration resources such as secrets, config maps, service accounts, or a NetworkAttachmentDefinition referenced by the embedded VirtualMachine (non-parameterized Multus network). Pass criteria: the referenced configuration resources, including the NetworkAttachmentDefinition, are restored together with the template, and the restored template processes using them into a VirtualMachine that reaches the Running state. Parameterized network references that cannot be resolved to a concrete object are skipped by the backup and are covered by TS-11 instead.
+  - *Test Scenario:* **TS-16**: [Tier 2] Verify resource-scoped backup captures the template's dependencies
+    - *Priority:* P0
+    - *Details:* The other scenarios back up the whole namespace, which copies every resource regardless of the plugin's dependency discovery. This scenario runs the backup scoped to the VirtualMachineTemplate resource only (for example, a Velero backup with `--include-resources virtualmachinetemplates` in the source namespace), so a successful restore proves the plugin itself discovered and pulled in the template's dependencies. Delete the source namespace, restore the resource-scoped backup, and verify the template is restored together with its golden image and the configuration resources referenced by the embedded VirtualMachine (secrets, config maps, service accounts, NetworkAttachmentDefinitions), and that the restored template processes into a running VirtualMachine. The scenario is executed at namespaced scope (backup and restore within the namespace); the whole-namespace scope is already covered by TS-01 through TS-08.
 
 - **[CNV-94682]** — As a VirtualMachine owner, I want dependency discovery to preserve template references during namespace-mapped restore
   - *Test Scenario:* **TS-09**: [Tier 2] Verify namespace-mapped restore remains usable
     - *Priority:* P0
-    - *Details:* Restore the backed-up template into a different namespace. Explicitly compare the embedded namespace references inside the restored template with the target namespace and verify every required reference was rewritten to it, rather than relying only on the template remaining usable; then process the restored template and verify it creates a running VirtualMachine.
+    - *Details:* Restore the backed-up template into a different namespace. Explicitly compare the embedded namespace references inside the restored template with the target namespace and verify every required reference was rewritten to it — including the Multus network names in the embedded VirtualMachine's network interfaces, which the plugin rewrites because Velero's namespace remapping only touches the template's metadata, not the opaque embedded spec — rather than relying only on the template remaining usable; then process the restored template and verify it creates a running VirtualMachine.
   - *Test Scenario:* **TS-10**: [Tier 2] Verify parameter defaults preserve dependencies
     - *Priority:* P1
     - *Details:* Back up a template whose parameters carry fixed default values that resolve to concrete dependencies. Pass criteria: after restore, the dependencies named by the fixed defaults are restored and usable, and the template processed with its defaults creates a running VirtualMachine.
