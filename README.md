@@ -16,13 +16,13 @@ Centralize QE documentation and test planning to ensure:
 ### For QE Engineers
 
 1. **New Feature?** → Start with the [STP Guide](./docs/stp-guide.md)
-2. **Planning Tests?** → Read [Testing Tiers Guide](./docs/testing-tiers.md)
+2. **Planning Tests?** → Read [Testing Tiers Guide](./docs/testing-tiers.md) and [Testing by Feature Maturity](./docs/testing-maturity-guide.md)
 3. **Writing STP?** → Use the [STP Template](./stps/stp-template/stp.md)
 
 ### For Developers
 
 - **Understanding QE Process** → See [STP Guide](./docs/stp-guide.md)
-- **Test Requirements** → Review [Testing Tiers](./docs/testing-tiers.md)
+- **Test Requirements** → Review [Testing Tiers](./docs/testing-tiers.md) and [Testing by Feature Maturity](./docs/testing-maturity-guide.md)
 - **Approval Process** → Check [Process Flow](#process-flow-feature-to-qe-sign-off)
 
 ## Documentation
@@ -33,6 +33,7 @@ Centralize QE documentation and test planning to ensure:
 |:-----------------------------------------------|:-----------------------------------------------------------------------------------|
 | [STP Guide](./docs/stp-guide.md)               | Guide to Software Test Plans: purpose of each part, lifecycle, and best practices   |
 | [Testing Tiers Guide](./docs/testing-tiers.md) | Differences between Unit Tests, Tier 1 (Functional), Tier 2 (End-to-End), and Tier 3 (Extended) tests |
+| [Testing by Feature Maturity](./docs/testing-maturity-guide.md) | What must be covered at Dev Preview, Tech Preview and General Availability |
 
 ### Templates
 
@@ -177,6 +178,7 @@ author's lead. The QE Owner(s) named in the metadata own and write the testing p
 
 - [STP Guide](./docs/stp-guide.md)
 - [Testing Tiers Guide](./docs/testing-tiers.md)
+- [Testing by Feature Maturity](./docs/testing-maturity-guide.md)
 - [STP Template](./stps/stp-template/stp.md)
 - [Child STP Template](./stps/stp-template/child-stp.md)
 
@@ -184,7 +186,7 @@ author's lead. The QE Owner(s) named in the metadata own and write the testing p
 
 1. Create the STP from the [template](./stps/stp-template/stp.md), which defines structure and format
 2. Follow the [STP Guide](./docs/stp-guide.md) for purpose and process
-3. Ensure proper test tier coverage per [Testing Tiers Guide](./docs/testing-tiers.md)
+3. Ensure proper test tier and phase coverage per [Testing Tiers Guide](./docs/testing-tiers.md) and [Testing by Feature Maturity](./docs/testing-maturity-guide.md)
 4. Get stakeholder approval before testing begins
 5. Ensure automation is merged before GA
 
