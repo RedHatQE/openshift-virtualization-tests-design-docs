@@ -190,6 +190,8 @@ class CheckStpStructureTest(unittest.TestCase):
             ("type7_after_underscore_thematic_break", "___\n<my-widget>\n### Fake\n</my-widget>\n", []),
             ("type7_after_spaced_thematic_break", "* * *\n<my-widget>\n### Fake\n</my-widget>\n", []),
             ("top_level_div_suppresses_following_heading", "<div>\n### Fake\n</div>\n### Still Ignored\n", []),
+            ("empty_sibling_item_then_type7", "1. a\n2.\n<my-widget>\n## X\n</my-widget>\n", []),
+            ("thematic_break_after_blank_not_setext", "text\n\n---\n<my-widget>\n### Fake\n</my-widget>\n", []),
         ):
             with self.subTest(case=name):
                 self.assertEqual(extract_headings(text), expected)
@@ -210,13 +212,28 @@ class CheckStpStructureTest(unittest.TestCase):
             ("same_line_list_div", "- <div>\n  ### Fake\n  </div>\n### Required\n", [(3, "Required")]),
             ("tab_indented_list_div", "- item\n\n\t<div>\n\t### Fake\n\t</div>\n### Required\n", [(3, "Required")]),
             ("top_level_div_after_list_still_suppresses", "- item\n<div>\n### Fake\n</div>\n### Still Ignored\n", []),
-            ("empty_marker_after_para", "text\n-\n<my-widget>\n### H\n", [(3, "H")]),
+            ("setext_h2_then_type7", "text\n-\n<my-widget>\n### H\n", [(2, "<Feature Title>")]),
+            ("unicode_digit_ordered_marker_not_list", "١. <div>\n   ### Required\n   </div>\n", [(3, "Required")]),
             ("empty_ordered_marker_after_para", "text\n1.\n<my-widget>\n### H\n", [(3, "H")]),
             ("ordered_2_after_para_not_list", "The version is\n2. item text\n   <div>\n   ### Fake\n   </div>\n### Not A Heading\n", []),
             ("empty_list_item_ends_at_blank_line", "-\n\n  <div>\n  ### Fake\n  </div>\n### Still Ignored\n", []),
             ("same_line_list_fence", "- ```\n  ### Fake\n  ```\n### Real\n", [(3, "Real")]),
             ("unclosed_list_fence_ended_by_heading", "- item\n  ```\n  code\n### Real\n", [(3, "Real")]),
             ("ordered_list_fence_relative_indent_close", "1. item\n   ```\n   code\n    ```\n\n### Real\n", [(3, "Real")]),
+        ):
+            with self.subTest(case=name):
+                self.assertEqual(extract_headings(text), expected)
+
+    def test_extract_headings_setext(self):
+        for name, text, expected in (
+            ("h1_equals", "Title\n===\n### Real\n", [(1, "Title"), (3, "Real")]),
+            ("h2_dashes", "Title\n---\n### Real\n", [(2, "<Feature Title>"), (3, "Real")]),
+            ("h2_single_dash", "Title\n-\n### Real\n", [(2, "<Feature Title>"), (3, "Real")]),
+            ("multiline_paragraph", "Foo\nBar\n---\n", [(2, "<Feature Title>")]),
+            ("underline_trailing_spaces", "Title\n---   \n### Real\n", [(2, "<Feature Title>"), (3, "Real")]),
+            ("setext_inside_list_item", "- item\n  ---\n### Real\n", [(2, "<Feature Title>"), (3, "Real")]),
+            ("underline_not_lazy_after_list_item", "- item\n---\n<my-widget>\n### Fake\n</my-widget>\n", []),
+            ("spaced_dashes_are_thematic_break", "text\n- - -\n<my-widget>\n### Fake\n</my-widget>\n", []),
         ):
             with self.subTest(case=name):
                 self.assertEqual(extract_headings(text), expected)
@@ -285,6 +302,7 @@ class CheckStpStructureTest(unittest.TestCase):
             ("dup_h3", PARENT_TMPL + "### **Metadata & Tracking**\n", "duplicate template section"),
             ("dup_h2", PARENT_TMPL + "## **Second H2 Title**\n", "duplicate template section"),
             ("reordered", reordered, "out of order"),
+            ("extra_setext_section", PARENT_TMPL + "Extra Notes\n-----------\n", "duplicate template section"),
         ):
             with self.subTest(case=name):
                 root, base = self.make_repo()
@@ -324,6 +342,7 @@ class CheckStpStructureTest(unittest.TestCase):
             ("add_non_template", LEGACY_STP + "### **Brand New Section**\n", "added non-template section"),
             ("add_duplicate", LEGACY_STP + "### **Metadata & Tracking**\n", "added duplicate template section"),
             ("remove_template", LEGACY_STP.replace("### **Metadata & Tracking**\n", ""), "removed template section"),
+            ("add_setext_duplicate", LEGACY_STP + "Extra\n---\n", "added duplicate template section"),
         ):
             with self.subTest(case=name):
                 root, base = self.make_repo({rel: LEGACY_STP})
