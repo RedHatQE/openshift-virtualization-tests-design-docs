@@ -117,6 +117,7 @@ This repository uses automated linting to maintain consistent Markdown formattin
 | Tool | Purpose |
 |------|---------|
 | `tools/check_stp_moves.py` | Validates existing moved-STP stubs as part of pre-commit. |
+| `tools/check_stp_structure.py` | Validates STP section headings against the templates in the PR `tox` check (`tox -e stp-structure`). |
 
 #### Prerequisites
 

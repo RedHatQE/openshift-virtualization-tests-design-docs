@@ -35,6 +35,11 @@ Shared reference sections in this guide (such as `Constraint Categories` and `Wi
 hold the detailed definitions referenced by the templates; the templates remain authoritative for
 STP structure and field format.
 
+Do not add, remove, rename, or reorder template sections. Section headings are checked automatically by
+[`tools/check_stp_structure.py`](../tools/check_stp_structure.py) in the PR `tox` check (`tox -e stp-structure`): new STPs must match the
+template's sections in order, and edits to existing STPs cannot remove template sections or add non-template
+or duplicate ones (moved-STP stubs are exempt).
+
 | Template part | Purpose |
 |:--------------|:--------|
 | Metadata & Tracking, Feature Overview | Identify the feature (links, maturity, owners) and explain it to a reader who has not seen it before |
@@ -220,6 +225,7 @@ Limitations, or Test Limitations entry).
 - Traceability holds: every non-regression Testing Goal has a Section III scenario, and every acceptance
   criterion is covered by a scenario or by named existing regression coverage in Test Strategy
 - Every limitation, exclusion and risk entry is signed off (see Constraint Categories)
+- Section headings match the template (`tools/check_stp_structure.py` runs in the PR `tox` check via `tox -e stp-structure`)
 
 ## Moving an STP
 
@@ -232,6 +238,13 @@ The canonical STP may move, but its historical paths must remain available as pe
 5. The pre-commit hooks validate the move stub before submitting the change.
 
 The validator and its regression tests run as pre-commit-managed Python hooks in both local pre-commit and pre-commit.ci. They validate all existing moved-STP stubs; pre-commit does not inspect deleted paths that are no longer present in the working tree.
+
+When a single-target `STP-MOVED-TO` stub moves an existing STP to a new path (same parent/child kind),
+[`tools/check_stp_structure.py`](../tools/check_stp_structure.py) carries over its pre-move heading baseline, so the move is
+checked for edits rather than forcing an unrelated template migration. Moves that change parent/child kind, or
+destinations claimed by multiple previously non-stub STPs, are validated strictly as new STPs. Ordinary
+historical stubs updated during a subsequent move do not create ambiguity; the baseline canonical source is
+preserved.
 
 Use this format for every historical path:
 
