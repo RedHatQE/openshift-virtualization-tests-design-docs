@@ -22,7 +22,9 @@ PARENT_TEMPLATE = Path("stps/stp-template/stp.md")
 CHILD_TEMPLATE = Path("stps/stp-template/child-stp.md")
 ATX_HEADING = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+(.*))?$")
 THEMATIC_BREAK = re.compile(r"^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$")
-LIST_ITEM = re.compile(r"^( {0,3})(?:[-+*]|(\d{1,9})[.)])([ \t]+|$)")
+# CommonMark §5.2: ordered-list markers are ASCII digits only (Python \d also matches Unicode digits).
+LIST_ITEM = re.compile(r"^( {0,3})(?:[-+*]|([0-9]{1,9})[.)])([ \t]+|$)")
+SETEXT_UNDERLINE = re.compile(r"^ {0,3}(=+|-+)[ \t]*$")
 BLOCK_COMMENT_OPEN = re.compile(r"^ {0,3}<!--")
 HTML_TYPE1_OPEN = re.compile(r"^ {0,3}<(?:pre|script|style|textarea)(?:[ \t>]|$)", re.IGNORECASE)
 HTML_TYPE1_CLOSE = re.compile(r"</(?:pre|script|style|textarea)>", re.IGNORECASE)
@@ -132,6 +134,9 @@ def strip_non_heading_blocks(text: str) -> str:
     # CommonMark §4.6 / §5.2: paragraph-continuation lines exclude blank lines, ATX headings, thematic breaks, list items, and block containers;
     # Type 7 HTML blocks, empty list items, and ordered markers != 1 cannot interrupt a paragraph.
     in_paragraph = False
+    para_start: int | None = None
+    # Sticky guard: a lazy continuation line that closes a list item blocks setext rewrites for the rest of the paragraph.
+    lazy_closed = False
     for line in text.splitlines():
         is_blank = not line.strip()
         indent, rest = (0, "") if is_blank else _split_indent(line)
@@ -175,13 +180,28 @@ def strip_non_heading_blocks(text: str) -> str:
             in_paragraph = False
             out_lines.append(line)
             continue
+        if not in_paragraph:
+            lazy_closed = False
+        closed_item = False
         while list_indents and indent < list_indents[-1][0]:
             list_indents.pop()
+            closed_item = True
+        if closed_item and in_paragraph:
+            lazy_closed = True
         if list_indents:
             list_indents = [(col, False) for col, _ in list_indents]
         base_indent = list_indents[-1][0] if list_indents else 0
         content = " " * (indent - base_indent) + rest
-        while (item := _list_item_indent(content, base_indent, in_paragraph)) is not None:
+        # CommonMark §4.6/§4.3: an =/- line directly after paragraph text is a setext underline (a lazy
+        # continuation line cannot be one, so a just-closed list item keeps --- a thematic break);
+        # rewrite the paragraph as one ATX heading line so extract_headings sees it.
+        if in_paragraph and para_start is not None and not closed_item and not lazy_closed and (setext := SETEXT_UNDERLINE.match(content)):
+            level = 1 if setext.group(1)[0] == "=" else 2
+            out_lines[para_start:] = [f"{'#' * level} {' '.join(part.strip() for part in out_lines[para_start:])}"]
+            in_paragraph = False
+            para_start = None
+            continue
+        while (item := _list_item_indent(content, base_indent, in_paragraph and not closed_item)) is not None:
             base_indent, content = item
             list_indents.append((base_indent, not content.strip()))
             in_paragraph = False
@@ -253,7 +273,19 @@ def strip_non_heading_blocks(text: str) -> str:
             pieces.append(line[i:])
         emitted_line = "".join(pieces)
         out_lines.append(emitted_line)
-        in_paragraph = bool(content.strip()) and bool(emitted_line.strip()) and not ATX_HEADING.match(content) and not THEMATIC_BREAK.match(content)
+        was_in_paragraph = in_paragraph
+        # CommonMark §4.4: 4+ columns of relative indent are an indented code block, which cannot open a paragraph.
+        in_paragraph = (
+            bool(content.strip())
+            and bool(emitted_line.strip())
+            and not ATX_HEADING.match(content)
+            and not THEMATIC_BREAK.match(content)
+            and (was_in_paragraph or len(content) - len(content.lstrip()) < 4)
+        )
+        if not in_paragraph:
+            para_start = None
+        elif not was_in_paragraph:
+            para_start = len(out_lines) - 1
     return "\n".join(out_lines)
 
 
