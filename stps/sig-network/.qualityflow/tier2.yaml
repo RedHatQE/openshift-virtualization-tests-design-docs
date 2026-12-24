@@ -1,7 +1,9 @@
 # Tier 2 for sig-network.
 description: >-
   A VM with the scenario's network binding and CNI together: connectivity,
-  the interface the guest sees, and live migration with traffic on it.
+  the interface the guest sees, live migration with traffic on it, and
+  its UDN/provider-network IP — UDN IP specification and
+  provider-migration IP persistence (MTV import).
 reference_tests:
   - "https://github.com/RedHatQE/openshift-virtualization-tests/blob/main/tests/network/user_defined_network/ip_specification/test_ip_specification.py"
   - "https://github.com/RedHatQE/openshift-virtualization-tests/blob/main/tests/network/provider_migration/test_ip_persistence.py"
