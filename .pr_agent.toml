@@ -36,8 +36,15 @@ Core principles:
 - Traceability is mandatory — every test scenario must map to a Jira requirement ID
   with tier and priority.
 - Testing goals must be written from the end-user perspective with priorities
-  (P0 first), and each P0 functional goal needs a negative/failure-path Testing Goal with a matching
-  scenario (or an Out of Scope entry with Quality Owner or Product Manager sign-off); regression goals are covered by Test Strategy.
+  (P0 first), and each P0 functional goal must handle its failure path via a
+  negative/failure-path Testing Goal with a matching scenario, a named existing
+  II.2 regression suite, or — only when the failure path is not an Acceptance
+  Criterion — a signed-off Out of Scope entry (Quality Owner or Product Manager;
+  the P0 functional goal's own Acceptance Criterion, if any, still needs its
+  III scenario or named existing II.2 regression coverage). A failure path that
+  is itself an Acceptance Criterion cannot be moved to Out of Scope; the goal must
+  handle it via a failure-path Testing Goal with a matching III scenario or a named
+  existing II.2 regression suite; regression goals are covered by Test Strategy.
 - Test scenarios need observable pass criteria, not "verify X works correctly".
 - When a feature (or child STP) touches Windows guest-facing areas (see "Windows Considerations"
   in docs/stp-guide.md), check Windows guest coverage: flag silent omission, bare "tested on

@@ -189,9 +189,11 @@ the report format, the ownership tables — lives only in
   scenario; (b) a named existing regression suite in II.2 covering the failure path (child STP:
   paired with a [P0] negative or failure-path regression Testing Goal in II.1 naming the existing
   SIG test suite that covers the failure path and referring to II.2 Regression Testing); or (c) —
-  only when the P0 goal is NOT also an Acceptance Criterion — a signed-off Out of Scope entry
-  (Quality Owner or Product Manager). An AC-flagged P0 goal cannot use Out of Scope and must use
-  (a) or (b); "considered" alone is insufficient.
+  only when the failure path is NOT an Acceptance Criterion — a signed-off Out of Scope entry
+  (Quality Owner or Product Manager; the P0 functional goal's own Acceptance Criterion, if any, still
+  needs its III scenario or named existing II.2 regression coverage). A failure path that is itself
+  an Acceptance Criterion cannot be moved to Out of Scope; the goal must handle it via (a) or (b);
+  "considered" alone is insufficient.
 - [ ] Goals are ordered by priority (P0 first, then P1, then P2); phase tags do not change the ordering
 - [ ] Testing goals are fully actionable: they name all configuration dimensions needed to implement
   the test (e.g., for networking: both the binding type and the CNI in use). A goal that names
@@ -232,7 +234,7 @@ the report format, the ownership tables — lives only in
 - Test scenario added for post-stable-state behavior without justifying why the feature's
   execution history would produce a different outcome than baseline
 - A P0 functional goal's failure path handled by none of the three cases in the P0 failure-path rule
-  above — note an AC-flagged P0 goal can never use Out of Scope
+  above — note a failure path that is itself an AC can never be moved to Out of Scope
 
 ### II.2 — Test Strategy
 
@@ -495,7 +497,7 @@ Metadata, the child's own `SIG` field must name the SIG the child covers.
   (do not retroactively enforce on already-merged STPs)
 - Remove all template HTML comments and example text before submitting
 - Handle each P0 functional goal's failure path per the II.1 three-case rule
-  (an AC-flagged P0 goal can never use Out of Scope)
+  (a failure path that is itself an AC can never be moved to Out of Scope)
 - Document what is NOT tested with explicit sign-off — anything untested must be visible
 - Order testing goals by priority (P0 first)
 
