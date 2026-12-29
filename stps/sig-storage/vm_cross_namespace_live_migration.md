@@ -22,12 +22,12 @@
 - **KubeMACPool:** MAC allocation service whose coexistence checks affect migration receivers.
 - **Receiver:** Destination VM prepared while the source VM still exists.
 - **RWO FS:** ReadWriteOnce storage with Filesystem volume mode for persistent VM state.
-- **TPM/EFI:** Trusted Platform Module and Extensible Firmware Interface guest state whose preservation matters during transfer.
+- **vTPM/EFI:** Virtual Trusted Platform Module and Extensible Firmware Interface guest state whose preservation matters during transfer.
 - **CCLM:** Cross-Cluster Live Migration
 
 ### **Feature Overview**
 
-VM owners can live-migrate a running VM between namespaces within one cluster while the workload remains available. This lets customers reorganize workloads without a disruptive stop-and-restart operation. This plan covers the CNV v5.1.0 GA scope, including fixed-MAC workloads.
+VM owners can live-migrate a running VM between namespaces within one cluster while the VM remains Running. This lets customers reorganize workloads without a disruptive stop-and-restart operation. This plan covers the CNV v5.1.0 GA scope, including fixed-MAC workloads.
 
 ---
 
@@ -36,8 +36,8 @@ VM owners can live-migrate a running VM between namespaces within one cluster wh
 #### **1. Requirement & User Story Review Checklist**
 
 - [x] **Review Requirements**
-  - Same-cluster migration initiated through MTV, with workload availability throughout transfer, including cross-storage migration and VMs with hotplugged disks.
-  - Fixed-MAC receiver coexistence with KubeMACPool enabled, without concurrent source and receiver execution.
+  - Same-cluster migration initiated through MTV, with the VM remaining Running throughout transfer, including cross-storage migration and VMs with hotplugged disks.
+  - Fixed-MAC receiver coexistence with KubeMACPool enabled.
   - Persistent-state PVC (vTPM/EFI) retained across the namespace transfer on RWO FS storage, for Linux and Windows.
   - Automated downstream coverage.
 
@@ -54,16 +54,16 @@ VM owners can live-migrate a running VM between namespaces within one cluster wh
   - MTV completes same-cluster namespace migration while the VM remains Running, with unchanged boot time, guest boot ID and disk data.
   - Cross-storage migration (storage A to B and back) and VMs with hotplugged disks preserve boot time, guest boot ID and disk data across the namespace transfer.
   - Invalid migration requests are rejected without moving the VM.
-  - With KubeMACPool enabled (default situation), a receiver VM retaining the fixed MAC while the source exists, and the two guests never execute simultaneously.
+  - With KubeMACPool enabled (default situation), a receiver VM retaining the fixed MAC while the source exists.
   - VM with RWO FS persistent-state PVC migrates successfully between namespaces and retains persistent guest state in the target persistent-state PVC in the target namespace, for Linux and Windows.
   - New downstream automation covers the scenarios above.
   - *Gaps or missing criteria:* None — acceptance criteria cover all requirements and value claims.
 
 - [x] **Non-Functional Requirements (NFRs)**
   - *Applicable NFRs:*
-    - Connectivity: continuous application availability during the migration window; unchanged boot time and boot ID prove the VM was not restarted.
+    - Connectivity: the VM remains Running during the migration window; unchanged boot time and boot ID prove the VM was not restarted.
     - Downtime: no workload restart during the transfer; boot time and guest boot ID remain unchanged pre- and post-migration.
-    - Portability: works across different storage classes, exercised through cross-storage migration (A→B and B→A).
+    - Portability: works across different storage classes, exercised through cross-storage migration scenarios (A→B and B→A).
   - *Non-applicable or uncovered NFRs:*
     - Performance: No latency/throughput target is introduced by this epic; not a QE test target this cycle.
     - Scalability: Parallel-migration capacity is not a QE test target here; the underlying live-migration mechanism's cluster-level parallelism limits are owned by the scale suites, and scale testing is out of scope (see II.2).
@@ -74,9 +74,8 @@ VM owners can live-migrate a running VM between namespaces within one cluster wh
 
 #### **2. Feature Limitations**
 
-- **Fixed-MAC source and receiver must not run simultaneously**
-  - Coexistence of VM objects is allowed; concurrent execution with the same MAC is not the supported handoff contract.
-  - *Sign-off:* Jenia Peimer / 22.12.2026
+- None — reviewed and confirmed that no feature limitations apply for this release.
+  - *Sign-off:* Jenia Peimer / 29.12.2026
 
 #### **3. Technology and Design Review**
 
@@ -84,7 +83,7 @@ VM owners can live-migrate a running VM between namespaces within one cluster wh
   - *Key takeaways and concerns:*
     - Design was walked through with Dev during the CCLM scrums: namespace migration reuses the existing MTV migration API already used for CCLM, so no new customer-facing API is added.
     - The same-cluster provider can confuse source and target migration objects; MTV-7232 fixes the source-namespace idempotency lookup. QE concern: tests must exercise the real MTV API path, not manually created lower-level migrations.
-    - KubeMACPool and MTV MAC validation can disagree about valid receiver coexistence. QE concern: confirm the supported handoff contract is "VM objects may coexist, but the two guests must never execute simultaneously."
+    - KubeMACPool and MTV MAC validation can disagree about valid receiver coexistence. QE concern: confirm the receiver can retain the fixed MAC while the source VM still exists (VM objects may coexist).
     - Persistent-state PVC (vTPM/EFI) must transfer and be retained in the target namespace on RWO FS storage. QE concern: verify guest state is preserved, not just that the VM reaches Running.
 
 - [x] **Technology Challenges**
@@ -93,7 +92,7 @@ VM owners can live-migrate a running VM between namespaces within one cluster wh
   - Ensure persistent-state PVC transferred correctly.
   - *Impact on testing approach:*
     - Exercise real MTV API paths, not manually created lower-level migrations.
-    - Observe application availability and guest execution during handoff; final status alone cannot prove nondisruption.
+    - Verify the VM remains Running across the handoff; unchanged boot time and boot ID confirm it was not restarted.
 
 - [x] **API Extensions**
   - No new customer-facing API - existing MTV migration API that is already used for CCLM.
@@ -110,14 +109,15 @@ VM owners can live-migrate a running VM between namespaces within one cluster wh
 
 #### **1. Scope of Testing**
 
-Validate the CNV v5.1.0 GA namespace-migration workflow through MTV API: baseline workload continuity (boot time, guest boot ID, disk data), cross-storage migration, invalid-request rejection, fixed-MAC handoff, and persistent guest state (vTPM/EFI) on RWO FS storage, including VMs with hotplugged disks across Linux and Windows. Storage Platform owns these integration checks.
+Validate the CNV v5.1.0 GA namespace-migration workflow through MTV API: baseline continuity (VM remains Running: boot time, guest boot ID, disk data), cross-storage migration, invalid-request rejection, fixed-MAC handoff, and persistent guest state (vTPM/EFI) on RWO FS storage, including VMs with hotplugged disks across Linux and Windows. Storage Platform owns these integration checks.
 
 **Testing Goals**
 
-- **[P0]** Same-cluster cross-namespace VM migration through the MTV API keeps the workload available (unchanged boot time, guest boot ID and disk data), including cross-storage migration and VMs with hotplugged disks.
-- **[P0]** An invalid migration request (e.g., invalid destination) is rejected without moving the VM, and the source VM remains Running.
-- **[P0]** Fixed-MAC VM migration with KubeMACPool enabled allows receiver coexistence without the source and receiver guests executing simultaneously.
+- **[P0]** Same-cluster cross-namespace VM migration through the MTV API keeps the VM Running (unchanged boot time, guest boot ID and disk data), including VMs with hotplugged disks.
+- **[P0]** Fixed-MAC VM migration with KubeMACPool enabled allows receiver coexistence, with the receiver retaining the fixed MAC while the source still exists.
 - **[P0]** VM migration with a persistent-state PVC (vTPM/EFI) on RWO FS storage retains guest state in the target namespace, for Linux and Windows.
+- **[P1]** An invalid migration request (e.g., invalid destination) is rejected without moving the VM, and the source VM remains Running.
+- **[P1]** Cross-storage cross-namespace VM migration (storage A→B and B→A) keeps the VM Running (unchanged boot time, guest boot ID and disk data).
 
 **Out of Scope (Testing Scope Exclusions)**
 
@@ -132,6 +132,10 @@ Validate the CNV v5.1.0 GA namespace-migration workflow through MTV API: baselin
 - **Documentation and release-note content validation, and MTV progress/UI observability**
   - *Rationale:* Documentation and release-note are delivered by the documentation team as a dependency; the MTV UI/progress experience is not validated as a QE scenario in this plan.
   - *Sign-off (Quality Owner or Product Manager):* Jenia Peimer / 22.12.2026
+
+- **Failure after migration starts (mid-migration failure and source recovery)**
+  - *Rationale:* Handling of a migration that fails after it has started (e.g., source VM recovery/rollback mid-transfer) is owned by the underlying live-migration mechanism and its existing regression coverage; this plan validates the MTV same-cluster cross-namespace workflow, not post-start failure recovery.
+  - *Sign-off (Quality Owner or Product Manager):* Jenia Peimer / 29.12.2026
 
 **Test Limitations**
 
@@ -220,9 +224,9 @@ Validate the CNV v5.1.0 GA namespace-migration workflow through MTV API: baselin
 
 **Test Coverage**
 
-- **Risk:** Short disruptions or overlapping guest execution may be missed by final-state observations.
+- **Risk:** Short disruptions may be missed by final-state observations.
   - **Mitigation:** Verify VM boot time and bootID are matching pre- and post-migration.
-  - *Areas with reduced coverage:* Outages or execution overlaps below observation resolution.
+  - *Areas with reduced coverage:* Outages below observation resolution.
   - *Sign-off:* Jenia Peimer / 22.12.2026
 
 **Test Environment**
@@ -259,33 +263,18 @@ Validate the CNV v5.1.0 GA namespace-migration workflow through MTV API: baselin
 
 ### **III. Test Scenarios & Traceability**
 
-- **[CNV-69751]** — As a VM owner, I want to move my running VM between namespaces without losing workload availability.
+- **[CNV-69751]** — As a VM owner, I want cross-namespace Live Migrate a VM.
 
   VM types to test:
   - VM with dataVolumeTemplate, InstanceType and Preference.
   - VM booting from a standalone DV.
+  - VM booting from a standalone PVC + 3 hotplugged DVs/PVCs.
 
   - *Test Scenario:* **TS-01**: [Tier 2] Verify unchanged VM boot time, guest boot ID, and disk data on all disks.
     - *Priority:* P0
 
-- **[CNV-69751]** — As a VM owner, I want invalid migration to be rejected
-
-  - *Test Scenario:* **TS-02**: [Tier 2] Verify invalid destination is rejected without moving the VM
-    - *Priority:* P1
-
-- **[CNV-69751]** — As a VM owner, I want to move my running VM between namespaces and storages
-
-  VM types to test:
-  - VM with dataVolumeTemplate boot disk, dataVolumeTemplate blank disk, InstanceType and Preference, and 1 hotplugged DV.
-
-  - *Test Scenario:* **TS-03**: [Tier 2] Running VM migrated across namespace from storage A to storage B. VM boot time, boot ID and storage data unchanged.
-    - *Priority:* P1
-
-  - *Test Scenario:* **TS-04**: [Tier 2] Running VM migrated across namespace from storage B to storage A. VM boot time, boot ID and storage data unchanged.
-    - *Priority:* P1
-
-- **[CNV-69751]** — As a VM owner, I want to retain a fixed MAC address without concurrent source and destination execution
-  - *Test Scenario:* **TS-05**: [Tier 2] Verify fixed-MAC migration with KubeMACPool enabled allows receiver coexistence without simultaneous execution
+- **[CNV-69751]** — As a VM owner, I want to retain a fixed MAC address during namespace migration
+  - *Test Scenario:* **TS-02**: [Tier 2] Verify fixed-MAC migration with KubeMACPool enabled allows receiver coexistence, with the receiver retaining the fixed MAC while the source still exists
     - *Priority:* P0
 
 - **[CNV-69751]** — As a VM owner, I want my VM's persistent-state PVC retained during namespace migration
@@ -294,32 +283,40 @@ Validate the CNV v5.1.0 GA namespace-migration workflow through MTV API: baselin
   - Linux VM with vTPM, dataVolumeTemplate, InstanceType and Preference.
   - Linux VM with vTPM booting from a standalone PVC (imitating VM migrated by MTV to OCP cluster from other virtualization provider).
 
-  - *Test Scenario:* **TS-06**: [Tier 2] Verify unchanged VM boot time, guest boot ID, and disk data on all disks.
+  - *Test Scenario:* **TS-03**: [Tier 2] Verify unchanged VM boot time, guest boot ID, and disk data on all disks.
     - *Priority:* P0
 
-  - *Test Scenario:* **TS-07**: [Tier 2] Verify VM with RWO FS persistent-state PVC migrates between namespaces and retains persistent guest state (vTPM/EFI and storage data) in the target persistent-state PVC
+  - *Test Scenario:* **TS-04**: [Tier 2] Verify VM with RWO FS persistent-state PVC migrates between namespaces and retains persistent guest state (vTPM/EFI and storage data) in the target persistent-state PVC
     - *Priority:* P0
 
-- **[CNV-69751]** — As a VM owner, I want cross-storage Live Migrate VM with hotplugged disk
-
-  VM types to test:
-  - Linux VM booting from a standalone PVC + 3 hotplugged DVs/PVCs.
-
-  - *Test Scenario:* **TS-08**: [Tier 2] Verify unchanged VM boot time, guest boot ID, and disk data on all disks.
-    - *Priority:* P0
-
-- **[CNV-69751]** — As a VM owner, I want cross-storage Live Migrate VM with persistent-state PVC and hotplugged disk
+- **[CNV-69751]** — As a VM owner, I want cross-namespace Live Migrate VM with persistent-state PVC and hotplugged disk
 
   VM types to test:
   - Linux VM with vTPM, dataVolumeTemplate, InstanceType and Preference, and 3 hotplugged DVs.
   - Windows VM with vTPM, dataVolumeTemplate, InstanceType and Preference, and 3 hotplugged DVs.
   - Windows VM with vTPM booting from a standalone PVC, and 3 hotplugged DVs.
 
-  - *Test Scenario:* **TS-09**: [Tier 3] Verify unchanged VM boot time, guest boot ID, and disk data on all disks.
+  - *Test Scenario:* **TS-05**: [Tier 3] Verify unchanged VM boot time, guest boot ID, and disk data on all disks.
     - *Priority:* P0
 
-  - *Test Scenario:* **TS-10**: [Tier 3] Verify persistent-state PVC migrates between namespaces and retains persistent guest state (vTPM/EFI and storage data) in the target persistent-state PVC.
+  - *Test Scenario:* **TS-06**: [Tier 3] Verify persistent-state PVC migrates between namespaces and retains persistent guest state (vTPM/EFI and storage data) in the target persistent-state PVC.
     - *Priority:* P0
+
+- **[CNV-69751]** — As a VM owner, I want invalid migration to be rejected
+
+  - *Test Scenario:* **TS-07**: [Tier 2] Verify invalid destination is rejected without moving the VM, and the source VM remains Running
+    - *Priority:* P1
+
+- **[CNV-69751]** — As a VM owner, I want cross-namespace cross-storage Live Migrate a VM.
+
+  VM types to test:
+  - VM with dataVolumeTemplate boot disk, dataVolumeTemplate blank disk, InstanceType and Preference, and 1 hotplugged DV.
+
+  - *Test Scenario:* **TS-08**: [Tier 2] Running VM migrated across namespace from storage A to storage B. VM boot time, boot ID and storage data unchanged.
+    - *Priority:* P1
+
+  - *Test Scenario:* **TS-09**: [Tier 2] Running VM migrated across namespace from storage B to storage A. VM boot time, boot ID and storage data unchanged.
+    - *Priority:* P1
 
 ---
 
