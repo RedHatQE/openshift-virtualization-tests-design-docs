@@ -212,7 +212,11 @@ dropped. Repeat the two-line entry once per limitation. -->
 - [ ] **Technology Challenges**
   <!-- Identify the potential testing challenges related to the underlying technology, and their
   impact on how the feature will be tested. Repeat the first bullet per challenge, and the impact
-  bullet per challenge if the impacts differ. -->
+  bullet per challenge if the impacts differ.
+
+  When the feature may touch Windows guest-facing risk areas, evaluate the Windows divergence
+  risks listed under "Windows Considerations" in docs/stp-guide.md, and describe the risk and
+  testing impact in user-facing terms (e.g., "Windows guest driver differences"). -->
   - [Testing challenge]
   - *Impact on testing approach:* [How the challenge changes the test approach]
 
@@ -325,7 +329,9 @@ not Out of Scope; record them under Regression Testing in Test Strategy (II.2).
   - *Rationale:* Feature is agnostic to vNIC emulation towards the guest, so no feature-specific test is planned.
   - *Sign-off (Quality Owner or Product Manager):* [Name]
 - **Special guest OS coverage (e.g., Windows)**
-  - *Rationale:* Feature is expected to work with Windows guests, but validation uses Fedora-based guests this cycle.
+  - *Rationale:* Feature is expected to work with Windows guests; validation runs on
+    Fedora-based guests this cycle, accepting the residual risk of Windows-specific guest
+    driver behavior until dedicated Tier 3 Windows coverage is added.
   - *Sign-off (Quality Owner or Product Manager):* [Name]
 
 **Note:** Repeat the three-line entry below once per out-of-scope item. If there are none, replace the
@@ -416,8 +422,14 @@ Example: Strategy says "Performance testing is applicable — we will measure mi
 
 **Integration & Compatibility**
 
-- [ ] **Compatibility Testing** — Ensures feature works across supported platforms, versions, and configurations
-  <!-- Does the feature maintain backward compatibility with previous API versions and configurations? -->
+- [ ] **Compatibility Testing** — Ensures feature works across supported platforms, versions, guest operating systems (Linux, Windows, etc.), and configurations
+  <!-- Does the feature maintain backward compatibility with previous API versions and configurations?
+  Also evaluate Windows guest coverage per "Windows Considerations" in docs/stp-guide.md: when the
+  feature touches a Windows guest-facing area, apply one sanctioned outcome there per Windows
+  coverage decision (in a multi-SIG parent STP, delegating to a child STP requires that child STP
+  to document the Windows outcome); a guest-OS-agnostic note in *Details* (no sign-off) applies
+  only when the feature does not touch Windows guest-facing areas. Do not silently omit Windows
+  or dismiss it with a bare "tested on Linux"; keep all STP prose user-facing. -->
   - *Details:* [ Add details ]
 
 - [ ] **Upgrade Testing** — Validates upgrade paths from previous versions, data migration, and configuration preservation

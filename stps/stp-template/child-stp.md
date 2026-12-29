@@ -103,7 +103,11 @@ keep the `*Sign-off:*` line. -->
 - [ ] **Technology Challenges**
   <!-- The SIG-specific technical challenges, and their impact on how this SIG tests the feature.
   Repeat the first bullet per challenge, and repeat the impact bullet per challenge if the impacts
-  differ. -->
+  differ. If this SIG's scope may touch Windows guest-facing risk areas, evaluate the Windows
+  divergence risks listed under "Windows Considerations" in docs/stp-guide.md, and describe the
+  testing impact in user-facing terms (e.g., "Windows guest driver differences") — or state
+  "None — covered by the parent STP" when the parent STP's Technology Challenges already evaluates
+  the relevant Windows guest divergence risks. -->
   - [SIG-specific testing challenge, or "None — covered by the parent STP"]
   - *Impact on testing approach:* [Impact on this SIG's tests, or "N/A — covered by the parent STP"]
 
@@ -217,7 +221,13 @@ to this SIG at all, uncheck and state "N/A — [reason]". -->
 **Integration & Compatibility**
 
 - [ ] **Compatibility Testing**
-  - *Details:* [SIG-specific, "Covered by parent STP", or "N/A — [reason]"]
+  <!-- Evaluate Windows guest coverage per "Windows Considerations" in docs/stp-guide.md: when this
+  SIG's scope touches a Windows guest-facing area, apply a sanctioned outcome there per Windows
+  coverage decision — including "Covered by parent STP" / "Covered by [SIG name]" when that STP
+  documents a sanctioned Windows outcome; skipping Windows cannot be waived by an unsigned note in
+  *Details*. Use "N/A — [reason, when non-guest-facing]" only when this SIG's scope does not touch
+  Windows guest-facing areas; keep submitted prose user-facing. -->
+  - *Details:* [SIG-specific, "Covered by parent STP", "Covered by [SIG name]", or "N/A — [reason, when non-guest-facing]"]
 
 - [ ] **Upgrade Testing**
   - *Details:* [SIG-specific, or "Covered by parent STP"]
