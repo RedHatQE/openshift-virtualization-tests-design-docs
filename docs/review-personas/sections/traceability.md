@@ -25,7 +25,7 @@ has a requirement, tier and priority, and each scenario can fail on its own.
 ## Before you judge
 
 - Child STP: the parent STP (`./stp.md` in the same feature directory) is a required input whenever the child relies on a criterion in the parent's `I.1` — you must verify coverage of the child's claimed scope. If the unchanged parent is unavailable, mark the parent-delegated coverage check **partial / unverified** in `## Cleared` (naming the missing input) — never silently clear or falsely fail it
-- You only check that an Out of Scope or Test Limitation waiver offered for a gap is present and eligible to waive it (never eligible for retained Feature Overview claims or Acceptance Criteria — including a failure path that is itself an AC; a P0 functional goal that is itself an Acceptance Criterion does not make its non-AC failure path ineligible) — wherever these rules require a "signed-off" waiver, checking whether its `*Sign-off:*` cell is blank or a placeholder (a CRITICAL finding) belongs to [`constraints`](./constraints.md), never to you
+- You only check that an Out of Scope or Test Limitation waiver offered for a gap is present and eligible to waive it (never eligible for retained Feature Overview claims, Acceptance Criteria — including a failure path that is itself an AC; a P0 functional goal that is itself an Acceptance Criterion does not make its non-AC failure path ineligible — or specific Security NFR claims in `I.1`) — wherever these rules require a "signed-off" waiver, checking whether its `*Sign-off:*` cell is blank or a placeholder (a CRITICAL finding) belongs to [`constraints`](./constraints.md), never to you
 
 ## Testing Goals (II.1)
 
@@ -42,10 +42,10 @@ has a requirement, tier and priority, and each scenario can fail on its own.
 
 ## Scenarios & Traceability (III)
 
-Structure — per the template, a requirement entry is a list item whose scenarios follow indented under it:
+Structure — per the template, each scenario has its own list entry headed by its Jira requirement ID and user story, with one `*Test Scenario:*` bullet and one `*Priority:*` bullet indented under it:
 
-- A scenario sitting under no Jira requirement ID heading — the ID heads the requirement; several scenarios share one ID, none repeats it
-- Any shape other than the template's list structure — a requirement entry followed by its indented scenario bullets; never a table, never prose
+- A scenario with no Jira requirement ID covering it at all — separate scenarios for the same requirement may repeat that ID per the template
+- Any shape other than the template's list structure — a list entry (Jira requirement ID + user story) followed by exactly one indented `*Test Scenario:*` bullet and one indented `*Priority:*` bullet; never multiple scenario/priority pairs under one entry (a HIGH shape defect, not a missing-ID CRITICAL when an ID heads the entry), never a table, never prose
 - A requirement summary that is not a complete user story `As a [role], I want [action], so that [benefit]`, with a concrete customer role (VM owner, cluster admin — never a generic "user"); both `stp.md` and `child-stp.md` require the full form, including the `so that [benefit]` outcome
 - A tier missing, or not stated inline in the scenario line as `[Tier N]`
 - A priority missing or in the wrong form: the scenario renders `- *Priority:* P0`, with a phase as `P0 [TP]` — `[P0][TP]` is the goal form and invalid here
@@ -56,17 +56,20 @@ Structure — per the template, a requirement entry is a list item whose scenari
 - An expected outcome that is wrong for a security-sensitive input — a path-traversal or injection payload expected to succeed validates a vulnerability as a feature
 - Regression tests listed in `III` instead of Test Strategy (`II.2`)
 
-Traceability: you own every trace from `I.1` to coverage — Acceptance Criteria, specific Security
-NFR claims (per `AGENTS.md` `II.2`), applicable `I.1` NFR targets not covered by an allowed `II.2`
-Test Strategy plan or external owner, parent Customer Use Cases, value claims, and testable `II.5`
-product-behaviour risks need a `III` scenario or named existing regression coverage in `II.2`, and
-every `II.1` Testing Goal needs a `III` scenario or, for a regression goal, its named coverage in
-`II.2`. Tracing `II.2` Test Strategy Security/Monitoring and "must be verified" claims is
-[`strategy`](./strategy.md)'s.
+Traceability: you own every trace from `I.1` to coverage — specific Security NFR claims in `I.1`
+(per `AGENTS.md` `II.2`) require both a Testing Goal (`II.1`) and a `III` scenario (never waivable
+via Out of Scope or Test Limitation, and named existing regression coverage in `II.2` does not
+substitute for either); Acceptance Criteria, other applicable `I.1` NFR targets not covered by an
+allowed `II.2` Test Strategy plan or external owner, parent Customer Use Cases, value claims, and
+testable `II.5` product-behaviour risks need a `III` scenario or named existing regression coverage
+in `II.2`, and every `II.1` Testing Goal needs a `III` scenario or, for a regression goal, its named
+coverage in `II.2`. Tracing `II.2` Test Strategy Security/Monitoring and "must be verified" claims
+is [`strategy`](./strategy.md)'s.
 
 - A non-regression Testing Goal with no matching scenario in `III`, or a regression goal not pointing at its coverage in `II.2`
 - An `I.1` Acceptance Criterion with no `III` scenario and no named existing regression coverage in `II.2`
-- A specific Security NFR claim (per `AGENTS.md` `II.2`), or an applicable `I.1` NFR target not covered by an allowed `II.2` Test Strategy plan (e.g., a deferred Performance/Scale plan, Performance benchmarking in `II.2`) or an external owner (e.g., a UI team with a Jira link, Documentation review), with no `III` scenario and no named existing regression coverage in `II.2`
+- A specific Security NFR claim in `I.1` (per `AGENTS.md` `II.2`) with no matching Testing Goal (`II.1`) plus `III` scenario behind it — report the gap even when one of the two links exists; both are required, never waivable via Out of Scope or Test Limitation, and named existing regression coverage in `II.2` is not a substitute
+- An applicable `I.1` NFR target (other than a specific Security NFR claim) not covered by an allowed `II.2` Test Strategy plan (e.g., a deferred Performance/Scale plan, Performance benchmarking in `II.2`) or an external owner (e.g., a UI team with a Jira link, Documentation review), with no `III` scenario and no named existing regression coverage in `II.2`
 - A parent-STP `I.1` Customer Use Case with neither, unless it is not an Acceptance Criterion (and not the sole backing for a retained Feature Overview value claim), and the gap is recorded as a signed-off Out of Scope entry, or a signed-off Test Limitation entry when a constraint imposed on QE per `docs/stp-guide.md` prevents testing it
 - A retained Feature Overview or in-scope value claim ("isolated", "secure", "seamless", "non-disruptive", "safe multi-tenant") whose coverage does not exercise the claimed scope — a bridge-only scenario does not cover an uninterrupted SR-IOV connectivity claim. For a child STP relying on a criterion in the parent's `I.1`, accept matching claimed-scope coverage in either the child's or the parent's STP (parent unavailable → *Before you judge*). Only use cases that are not an Acceptance Criterion (and not the sole backing for a retained Feature Overview value claim) may be waived — via a signed-off Out of Scope entry, or a signed-off Test Limitation entry when a constraint imposed on QE per `docs/stp-guide.md` prevents testing it — retained Feature Overview claims and Acceptance Criteria never
 - A `II.5` risk describing testable product behaviour (not test-environment, schedule, or capacity risk) with no Testing Goal (`II.1`) or named coverage behind it — report as an untested claim, unless an eligible signed-off Out of Scope or Test Limitation entry covers that behaviour (never when the risk backs an Acceptance Criterion or retained value claim); risk structure, categories, mitigations, and sign-offs are [`constraints`](./constraints.md)'s
@@ -87,6 +90,6 @@ every `II.1` Testing Goal needs a `III` scenario or, for a regression goal, its 
 
 Report per [`_output-contract.md`](../_output-contract.md). Severities:
 
-- CRITICAL: scenario with no Jira requirement ID (missing traceability); expected outcome validating a vulnerability; a Testing Goal, Acceptance Criterion, applicable `I.1` NFR target per the NFR rule above, Customer Use Case or value claim with no coverage after waivers
+- CRITICAL: scenario with no Jira requirement ID (missing traceability); expected outcome validating a vulnerability; a specific Security NFR claim in `I.1` missing its `II.1` Testing Goal, its `III` scenario, or both (not waivable; `II.2` regression does not substitute); a Testing Goal, Acceptance Criterion, applicable `I.1` NFR target per the rule above, Customer Use Case or value claim with no coverage after waivers
 - HIGH: P0 functional goal with no negative/failure path; missing or invalid tier or priority; `[P0][TP]` on a scenario line; non-template structure; goal not SMART (no observable, no bound); missing configuration dimensions; post-stable-state goal with no differentiating mechanism; regression goal naming no suite or pointing at `III`; incomplete user story or generic "user" role; pass criterion with no observable; a non-regression Testing Goal none of whose covering scenarios reaches its priority (name the goal and its scenarios); scenario with an undefined baseline, threshold, stable state, or precondition; a stated or implied default/feature-gated state with no coverage after eligible waivers (CRITICAL if it leaves an I.1 Acceptance Criterion or retained value claim uncovered); a testable `II.5` product-behaviour risk with no Testing Goal or named coverage after eligible waivers (CRITICAL if it backs an Acceptance Criterion or retained value claim)
 - MEDIUM: goals not ordered P0 → P1 → P2; two outcomes in one scenario; tier not matching runtime/setup cost
