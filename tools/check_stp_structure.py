@@ -160,24 +160,36 @@ def _is_table_delimiter(header: str, delim: str) -> bool:
     )
 
 
-def _blockquote_opens_paragraph(content: str, in_blockquote: bool) -> bool:
+def _blockquote_paragraph_depth(content: str, blockquote_depth: int) -> int:
     inner = content
+    depth = 0
     while m := BLOCKQUOTE.match(inner):
         inner = inner[m.end() :]
+        depth += 1
+    continuing = blockquote_depth > 0 and depth == blockquote_depth
+    lazy_continuing = 0 < depth < blockquote_depth
+    li = _list_item_indent(inner, 0, continuing)
     if (
         not inner.strip(" \t")
         or ATX_HEADING.match(inner)
         or THEMATIC_BREAK.match(inner)
+        or (continuing and SETEXT_UNDERLINE.match(inner))
         or ((opening := FENCE_OPEN.match(inner)) and (opening.group(1)[0] != "`" or "`" not in opening.group(2)))
         or BLOCK_COMMENT_OPEN.match(inner)
         or HTML_TYPE1_OPEN.match(inner)
         or any(pat.match(inner) for pat, _ in HTML_END_BLOCKS)
         or HTML_TYPE6_OPEN.match(inner)
-        or (not in_blockquote and HTML_TYPE7_OPEN.match(inner))
-        or _list_item_indent(inner, 0, in_blockquote) is not None
+        or (not (continuing or lazy_continuing) and HTML_TYPE7_OPEN.match(inner))
     ):
-        return False
-    return in_blockquote or len(inner) - len(inner.lstrip(" \t")) < 4
+        return 0
+    if li is not None:
+        item_rest = li[1]
+        if not item_rest.strip(" \t") or ATX_HEADING.match(item_rest) or THEMATIC_BREAK.match(item_rest):
+            return 0
+        return depth
+    if continuing or lazy_continuing:
+        return blockquote_depth
+    return depth if len(inner) - len(inner.lstrip(" \t")) < 4 else 0
 
 
 def _strip_inline_comments(line: str) -> str:
@@ -205,10 +217,10 @@ def _strip_inline_comments(line: str) -> str:
             if i > comment:
                 comment = line.find("<!--", i)
             continue
-        pieces.append(line[i:comment])
         end = line.find("-->", comment + 4)
         if end == -1:
-            return "".join(pieces)
+            break
+        pieces.append(line[i:comment])
         i = end + 3
         comment = line.find("<!--", i)
     pieces.append(line[i:])
@@ -230,17 +242,17 @@ def strip_non_heading_blocks(text: str) -> str:
     in_paragraph = False
     para_start: int | None = None
     in_table = False
-    in_blockquote = False
+    blockquote_depth = 0
     prev_content: str | None = None
     # Sticky guard: a lazy continuation line that closes a list item blocks setext rewrites and GFM table starts for the rest of the paragraph.
     lazy_closed = False
 
     def reset_flow() -> None:
-        nonlocal in_paragraph, para_start, in_table, in_blockquote, prev_content
+        nonlocal in_paragraph, para_start, in_table, blockquote_depth, prev_content
         in_paragraph = False
         para_start = None
         in_table = False
-        in_blockquote = False
+        blockquote_depth = 0
         prev_content = None
 
     for line in text.splitlines():
@@ -298,7 +310,7 @@ def strip_non_heading_blocks(text: str) -> str:
             if in_paragraph:
                 lazy_closed = True
             in_table = False
-            in_blockquote = False
+            blockquote_depth = 0
             prev_content = None
         if list_indents:
             list_indents = [(col, False) for col, _ in list_indents]
@@ -349,7 +361,7 @@ def strip_non_heading_blocks(text: str) -> str:
             continue
         # CommonMark §4.4: 4+ columns of relative indent outside paragraphs/tables/blockquotes are an indented code block,
         # so literal '<!--' on that line must not be stripped as an inline HTML comment.
-        is_indented_code = not in_paragraph and not in_table and not in_blockquote and len(content) - len(content.lstrip(" \t")) >= 4
+        is_indented_code = not in_paragraph and not in_table and not blockquote_depth and len(content) - len(content.lstrip(" \t")) >= 4
         emitted_line = line if is_indented_code else _strip_inline_comments(line)
         out_lines.append(emitted_line)
         was_in_paragraph = in_paragraph
@@ -363,17 +375,18 @@ def strip_non_heading_blocks(text: str) -> str:
             reset_flow()
             in_table = True
         elif BLOCKQUOTE.match(content):
-            opens_para = _blockquote_opens_paragraph(content, in_blockquote)
+            new_depth = _blockquote_paragraph_depth(content, blockquote_depth)
             reset_flow()
-            in_blockquote = opens_para
+            blockquote_depth = new_depth
         elif ATX_HEADING.match(content) or THEMATIC_BREAK.match(content):
             reset_flow()
         elif in_table:
             reset_flow()
             in_table = True
-        elif in_blockquote:
+        elif blockquote_depth:
+            prev_depth = blockquote_depth
             reset_flow()
-            in_blockquote = True
+            blockquote_depth = prev_depth
         else:
             in_paragraph = bool(content.strip(" \t")) and bool(emitted_line.strip(" \t")) and (was_in_paragraph or not is_indented_code)
             if not in_paragraph:
