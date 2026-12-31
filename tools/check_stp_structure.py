@@ -25,6 +25,8 @@ THEMATIC_BREAK = re.compile(r"^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \
 # CommonMark §5.2: ordered-list markers are ASCII digits only (Python \d also matches Unicode digits).
 LIST_ITEM = re.compile(r"^( {0,3})(?:[-+*]|([0-9]{1,9})[.)])([ \t]+|$)")
 SETEXT_UNDERLINE = re.compile(r"^ {0,3}(=+|-+)[ \t]*$")
+BLOCKQUOTE = re.compile(r"^ {0,3}>[ \t]?")
+TABLE_DELIM_CELL = re.compile(r"^[ \t]*:?-{1,}:?[ \t]*$")
 BLOCK_COMMENT_OPEN = re.compile(r"^ {0,3}<!--")
 HTML_TYPE1_OPEN = re.compile(r"^ {0,3}<(?:pre|script|style|textarea)(?:[ \t>]|$)", re.IGNORECASE)
 HTML_TYPE1_CLOSE = re.compile(r"</(?:pre|script|style|textarea)>", re.IGNORECASE)
@@ -106,7 +108,7 @@ def _list_item_indent(line: str, base_col: int, in_paragraph: bool = False) -> t
     """
     if THEMATIC_BREAK.match(line) or not (match := LIST_ITEM.match(line)):
         return None
-    is_empty = not line[match.end(0) :].strip()
+    is_empty = not line[match.end(0) :].strip(" \t")
     if in_paragraph and (is_empty or (match.group(2) is not None and int(match.group(2)) != 1)):
         return None
     marker_end = match.end(0) - len(match.group(3))
@@ -119,6 +121,98 @@ def _list_item_indent(line: str, base_col: int, in_paragraph: bool = False) -> t
     if after - col >= 5:
         return col + 1, " " * (after - col - 1) + line[match.end(0) :]
     return after, line[match.end(0) :]
+
+
+def _table_cells(line: str) -> list[str] | None:
+    s = line.strip(" \t")
+    if not s:
+        return None
+    cells: list[str] = []
+    start = 0
+    for idx, ch in enumerate(s):
+        if ch == "|":
+            bs = 0
+            j = idx - 1
+            while j >= start and s[j] == "\\":
+                bs += 1
+                j -= 1
+            if bs % 2 == 0:
+                cells.append(s[start:idx])
+                start = idx + 1
+    cells.append(s[start:])
+    if cells and cells[0] == "":
+        cells.pop(0)
+    if cells and cells[-1] == "":
+        cells.pop()
+    return cells or None
+
+
+def _is_table_delimiter(header: str, delim: str) -> bool:
+    if ("|" not in delim and ":" not in delim) or len(delim) - len(delim.lstrip(" \t")) >= 4:
+        return False
+    header_cells = _table_cells(header)
+    delim_cells = _table_cells(delim)
+    return bool(
+        header_cells
+        and delim_cells
+        and len(header_cells) == len(delim_cells)
+        and all(TABLE_DELIM_CELL.match(cell) for cell in delim_cells)
+    )
+
+
+def _blockquote_opens_paragraph(content: str, in_blockquote: bool) -> bool:
+    inner = content
+    while m := BLOCKQUOTE.match(inner):
+        inner = inner[m.end() :]
+    if (
+        not inner.strip(" \t")
+        or ATX_HEADING.match(inner)
+        or THEMATIC_BREAK.match(inner)
+        or ((opening := FENCE_OPEN.match(inner)) and (opening.group(1)[0] != "`" or "`" not in opening.group(2)))
+        or BLOCK_COMMENT_OPEN.match(inner)
+        or HTML_TYPE1_OPEN.match(inner)
+        or any(pat.match(inner) for pat, _ in HTML_END_BLOCKS)
+        or HTML_TYPE6_OPEN.match(inner)
+        or (not in_blockquote and HTML_TYPE7_OPEN.match(inner))
+        or _list_item_indent(inner, 0, in_blockquote) is not None
+    ):
+        return False
+    return in_blockquote or len(inner) - len(inner.lstrip(" \t")) < 4
+
+
+def _strip_inline_comments(line: str) -> str:
+    pieces: list[str] = []
+    i, n = 0, len(line)
+    comment = line.find("<!--", i)
+    # shortcut: inline-code shielding is single-line (multi-line code spans with <!-- are not masked), track spans across lines if needed
+    runs_by_len: dict[int, list[int]] | None = None
+    while comment != -1:
+        tick = line.find("`", i, comment)
+        if tick != -1:
+            if runs_by_len is None:
+                runs_by_len = {}
+                for m in BACKTICK_RUN.finditer(line):
+                    runs_by_len.setdefault(m.end() - m.start(), []).append(m.start())
+            j = tick
+            while j < n and line[j] == "`":
+                j += 1
+            run_len = j - tick
+            positions = runs_by_len.get(run_len, ())
+            pos = bisect_right(positions, tick)
+            nxt = positions[pos] + run_len if pos < len(positions) else j
+            pieces.append(line[i:nxt])
+            i = nxt
+            if i > comment:
+                comment = line.find("<!--", i)
+            continue
+        pieces.append(line[i:comment])
+        end = line.find("-->", comment + 4)
+        if end == -1:
+            return "".join(pieces)
+        i = end + 3
+        comment = line.find("<!--", i)
+    pieces.append(line[i:])
+    return "".join(pieces)
 
 
 def strip_non_heading_blocks(text: str) -> str:
@@ -135,10 +229,22 @@ def strip_non_heading_blocks(text: str) -> str:
     # Type 7 HTML blocks, empty list items, and ordered markers != 1 cannot interrupt a paragraph.
     in_paragraph = False
     para_start: int | None = None
-    # Sticky guard: a lazy continuation line that closes a list item blocks setext rewrites for the rest of the paragraph.
+    in_table = False
+    in_blockquote = False
+    prev_content: str | None = None
+    # Sticky guard: a lazy continuation line that closes a list item blocks setext rewrites and GFM table starts for the rest of the paragraph.
     lazy_closed = False
+
+    def reset_flow() -> None:
+        nonlocal in_paragraph, para_start, in_table, in_blockquote, prev_content
+        in_paragraph = False
+        para_start = None
+        in_table = False
+        in_blockquote = False
+        prev_content = None
+
     for line in text.splitlines():
-        is_blank = not line.strip()
+        is_blank = not line.strip(" \t")
         indent, rest = (0, "") if is_blank else _split_indent(line)
         # CommonMark fences: closing uses same char with length >= opening; backtick info strings cannot contain '`'.
         if fence is not None:
@@ -147,7 +253,7 @@ def strip_non_heading_blocks(text: str) -> str:
                 fence_list_indent = None
                 while list_indents and indent < list_indents[-1][0]:
                     list_indents.pop()
-                in_paragraph = False
+                reset_flow()
             else:
                 if not is_blank:
                     fence_line = " " * (indent - (fence_list_indent or 0)) + rest
@@ -159,11 +265,12 @@ def strip_non_heading_blocks(text: str) -> str:
             in_comment = False
             html_end = None
             html_list_indent = None
-            in_paragraph = False
+            reset_flow()
         if in_comment:
             if "-->" in line:
                 in_comment = False
                 html_list_indent = None
+            reset_flow()
             continue
         if html_end is not None:
             if isinstance(html_end, re.Pattern):
@@ -173,11 +280,12 @@ def strip_non_heading_blocks(text: str) -> str:
             elif is_blank if html_end == "" else (html_end in line):
                 html_end = None
                 html_list_indent = None
+            reset_flow()
             continue
         if is_blank:
             while list_indents and list_indents[-1][1]:
                 list_indents.pop()
-            in_paragraph = False
+            reset_flow()
             out_lines.append(line)
             continue
         if not in_paragraph:
@@ -186,8 +294,12 @@ def strip_non_heading_blocks(text: str) -> str:
         while list_indents and indent < list_indents[-1][0]:
             list_indents.pop()
             closed_item = True
-        if closed_item and in_paragraph:
-            lazy_closed = True
+        if closed_item:
+            if in_paragraph:
+                lazy_closed = True
+            in_table = False
+            in_blockquote = False
+            prev_content = None
         if list_indents:
             list_indents = [(col, False) for col, _ in list_indents]
         base_indent = list_indents[-1][0] if list_indents else 0
@@ -198,94 +310,79 @@ def strip_non_heading_blocks(text: str) -> str:
         if in_paragraph and para_start is not None and not closed_item and not lazy_closed and (setext := SETEXT_UNDERLINE.match(content)):
             level = 1 if setext.group(1)[0] == "=" else 2
             out_lines[para_start:] = [f"{'#' * level} {' '.join(part.strip() for part in out_lines[para_start:])}"]
-            in_paragraph = False
-            para_start = None
+            reset_flow()
             continue
         while (item := _list_item_indent(content, base_indent, in_paragraph and not closed_item)) is not None:
             base_indent, content = item
-            list_indents.append((base_indent, not content.strip()))
-            in_paragraph = False
+            list_indents.append((base_indent, not content.strip(" \t")))
+            reset_flow()
         active_list_indent = list_indents[-1][0] if list_indents else None
         if opening := FENCE_OPEN.match(content):
             marker = opening.group(1)
             if marker[0] != "`" or "`" not in opening.group(2):
                 fence = (marker[0], len(marker))
                 fence_list_indent = active_list_indent
-                in_paragraph = False
+                reset_flow()
                 continue
         if BLOCK_COMMENT_OPEN.match(content):
             if "-->" not in content:
                 in_comment = True
                 html_list_indent = active_list_indent
-            in_paragraph = False
+            reset_flow()
             continue
         if HTML_TYPE1_OPEN.match(content):
             if not HTML_TYPE1_CLOSE.search(content):
                 html_end = HTML_TYPE1_CLOSE
                 html_list_indent = active_list_indent
-            in_paragraph = False
+            reset_flow()
             continue
         if (closer := next((end for pat, end in HTML_END_BLOCKS if pat.match(content)), None)) is not None:
             if closer not in content:
                 html_end = closer
                 html_list_indent = active_list_indent
-            in_paragraph = False
+            reset_flow()
             continue
-        if HTML_TYPE6_OPEN.match(content) or (not in_paragraph and HTML_TYPE7_OPEN.match(content)):
+        if HTML_TYPE6_OPEN.match(content) or ((not in_paragraph or closed_item) and HTML_TYPE7_OPEN.match(content)):
             html_end = ""
             html_list_indent = active_list_indent
-            in_paragraph = False
+            reset_flow()
             continue
-        pieces: list[str] = []
-        i, n = 0, len(line)
-        comment = line.find("<!--", i)
-        # shortcut: inline-code shielding is single-line (multi-line code spans with <!-- are not masked), track spans across lines if needed
-        runs_by_len: dict[int, list[int]] | None = None
-        while comment != -1:
-            tick = line.find("`", i, comment)
-            if tick != -1:
-                if runs_by_len is None:
-                    runs_by_len = {}
-                    for m in BACKTICK_RUN.finditer(line):
-                        runs_by_len.setdefault(m.end() - m.start(), []).append(m.start())
-                j = tick
-                while j < n and line[j] == "`":
-                    j += 1
-                run_len = j - tick
-                positions = runs_by_len.get(run_len, ())
-                pos = bisect_right(positions, tick)
-                nxt = positions[pos] + run_len if pos < len(positions) else j
-                pieces.append(line[i:nxt])
-                i = nxt
-                if i > comment:
-                    comment = line.find("<!--", i)
-                continue
-            pieces.append(line[i:comment])
-            end = line.find("-->", comment + 4)
-            if end == -1:
-                in_comment = True
-                break
-            i = end + 3
-            comment = line.find("<!--", i)
-        if in_comment:
-            html_list_indent = active_list_indent
-        else:
-            pieces.append(line[i:])
-        emitted_line = "".join(pieces)
+        # CommonMark §4.4: 4+ columns of relative indent outside paragraphs/tables/blockquotes are an indented code block,
+        # so literal '<!--' on that line must not be stripped as an inline HTML comment.
+        is_indented_code = not in_paragraph and not in_table and not in_blockquote and len(content) - len(content.lstrip(" \t")) >= 4
+        emitted_line = line if is_indented_code else _strip_inline_comments(line)
         out_lines.append(emitted_line)
         was_in_paragraph = in_paragraph
-        # CommonMark §4.4: 4+ columns of relative indent are an indented code block, which cannot open a paragraph.
-        in_paragraph = (
-            bool(content.strip())
-            and bool(emitted_line.strip())
-            and not ATX_HEADING.match(content)
-            and not THEMATIC_BREAK.match(content)
-            and (was_in_paragraph or len(content) - len(content.lstrip()) < 4)
-        )
-        if not in_paragraph:
-            para_start = None
-        elif not was_in_paragraph:
-            para_start = len(out_lines) - 1
+        if (
+            in_paragraph
+            and prev_content is not None
+            and not closed_item
+            and not lazy_closed
+            and _is_table_delimiter(prev_content, content)
+        ):
+            reset_flow()
+            in_table = True
+        elif BLOCKQUOTE.match(content):
+            opens_para = _blockquote_opens_paragraph(content, in_blockquote)
+            reset_flow()
+            in_blockquote = opens_para
+        elif ATX_HEADING.match(content) or THEMATIC_BREAK.match(content):
+            reset_flow()
+        elif in_table:
+            reset_flow()
+            in_table = True
+        elif in_blockquote:
+            reset_flow()
+            in_blockquote = True
+        else:
+            in_paragraph = bool(content.strip(" \t")) and bool(emitted_line.strip(" \t")) and (was_in_paragraph or not is_indented_code)
+            if not in_paragraph:
+                para_start = None
+                prev_content = None
+            else:
+                if not was_in_paragraph:
+                    para_start = len(out_lines) - 1
+                prev_content = content
     return "\n".join(out_lines)
 
 

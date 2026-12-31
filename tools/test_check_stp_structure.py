@@ -103,7 +103,8 @@ class CheckStpStructureTest(unittest.TestCase):
         patcher = mock.patch.dict(os.environ)
         patcher.start()
         self.addCleanup(patcher.stop)
-        os.environ.pop(BASE_REF_ENV, None)
+        for var in (BASE_REF_ENV, "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_QUARANTINE_PATH"):
+            os.environ.pop(var, None)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
@@ -155,6 +156,11 @@ class CheckStpStructureTest(unittest.TestCase):
             ("single_line_comment_trailing_heading", "<!-- comment --> ### **IV. Sign-off and Approval**\n", []),
             ("midline_inline_comment", "### Real <!-- inline -->\n", [(3, "Real")]),
             ("midline_unclosed_comment", "### Real <!-- open\nhidden\n--> ### Ignored\n### Next\n", [(3, "Real"), (3, "Next")]),
+            ("midline_unclosed_comment_cannot_hide_heading", "### Real <!-- open\n### Still Visible\n-->\n### Next\n", [(3, "Real"), (3, "Still Visible"), (3, "Next")]),
+            ("indented_code_comment_after_blank", "Intro\n\n    <!-- example\n### Required\n", [(3, "Required")]),
+            ("indented_code_comment_in_list_item", "- item\n\n      <!-- example\n### Required\n", [(3, "Required")]),
+            ("indented_paragraph_continuation_comment", "Paragraph\n    <!-- comment\n### Hidden\n-->\n### Visible\n", [(3, "Hidden"), (3, "Visible")]),
+            ("block_comment_interrupts_paragraph", "Paragraph\n<!-- comment\n### Hidden\n-->\n### Visible\n", [(3, "Visible")]),
         ):
             with self.subTest(case=name):
                 self.assertEqual(extract_headings(text), expected)
@@ -192,6 +198,11 @@ class CheckStpStructureTest(unittest.TestCase):
             ("top_level_div_suppresses_following_heading", "<div>\n### Fake\n</div>\n### Still Ignored\n", []),
             ("empty_sibling_item_then_type7", "1. a\n2.\n<my-widget>\n## X\n</my-widget>\n", []),
             ("thematic_break_after_blank_not_setext", "text\n\n---\n<my-widget>\n### Fake\n</my-widget>\n", []),
+            ("blockquote_closed_by_type7_html", "> Note\n<br>\n### Real\n", []),
+            ("empty_blockquote_then_type7_html", ">\n<my-widget>\n### Fake\n</my-widget>\n", []),
+            ("table_closed_by_type7_html", "| a |\n| --- |\n<br>\n### Real\n", []),
+            ("list_item_closed_by_type7_html", "- item\n<br>\n### Real\n", []),
+            ("paragraph_not_interrupted_by_type7_html", "text\n<br>\n### Real\n", [(3, "Real")]),
         ):
             with self.subTest(case=name):
                 self.assertEqual(extract_headings(text), expected)
@@ -234,6 +245,23 @@ class CheckStpStructureTest(unittest.TestCase):
             ("setext_inside_list_item", "- item\n  ---\n### Real\n", [(2, "<Feature Title>"), (3, "Real")]),
             ("underline_not_lazy_after_list_item", "- item\n---\n<my-widget>\n### Fake\n</my-widget>\n", []),
             ("spaced_dashes_are_thematic_break", "text\n- - -\n<my-widget>\n### Fake\n</my-widget>\n", []),
+            ("blockquote_then_thematic_break", "> Note\n---\n### Real\n", [(3, "Real")]),
+            ("blockquote_lazy_continuation_then_thematic_break", "> Note\nlazy line\n---\n### Real\n", [(3, "Real")]),
+            ("paragraph_blockquote_then_thematic_break", "para\n> Note\n---\n### Real\n", [(3, "Real")]),
+            ("empty_blockquote_then_setext", ">\nReal heading\n---\n", [(2, "<Feature Title>")]),
+            ("heading_blockquote_then_setext", "> ### Quoted\nReal heading\n---\n", [(2, "<Feature Title>")]),
+            ("nbsp_after_three_spaces_is_not_indented_code", "   \u00a0Title\n---\n", [(2, "<Feature Title>")]),
+            ("nbsp_only_line_is_not_blank", "Title\n\u00a0\n---\n", [(2, "<Feature Title>")]),
+            ("gfm_table_body_then_thematic_break", "| a | b |\n| --- | --- |\n| 1 | 2 |\n---\n### Real\n", [(3, "Real")]),
+            ("gfm_table_header_delim_then_thematic_break", "| a | b |\n| --- | --- |\n---\n### Real\n", [(3, "Real")]),
+            ("gfm_table_unpiped_outer_then_thematic_break", "a | b\n--- | ---\n---\n### Real\n", [(3, "Real")]),
+            ("gfm_table_single_col_piped_then_thematic_break", "| a |\n| --- |\n---\n### Real\n", [(3, "Real")]),
+            ("gfm_table_single_col_colon_then_thematic_break", "| a |\n:---\n---\n### Real\n", [(3, "Real")]),
+            ("gfm_table_escaped_pipe_cells", "| a \\| b | c |\n| --- | --- |\n---\n### Real\n", [(3, "Real")]),
+            ("gfm_table_escaped_backslash_pipe_cells", "| a \\\\| b |\n| --- | --- |\n---\n### Real\n", [(3, "Real")]),
+            ("leading_pipe_alone_still_setext", "| foo\n---\n### Real\n", [(2, "<Feature Title>"), (3, "Real")]),
+            ("mismatched_table_cols_still_setext", "| a | b |\n| --- |\n---\n### Real\n", [(2, "<Feature Title>"), (3, "Real")]),
+            ("paragraph_after_table_blank_line_still_setext", "| a | b |\n| --- | --- |\n| 1 | 2 |\n\nReal heading\n---\n", [(2, "<Feature Title>")]),
         ):
             with self.subTest(case=name):
                 self.assertEqual(extract_headings(text), expected)
@@ -786,6 +814,24 @@ class CheckStpStructureTest(unittest.TestCase):
                 self.assertEqual(validate(root, base), [expected_msg])
                 # Explicit paths skip collect_targets' ls-files, so _moved_baselines still surfaces the error for a new STP.
                 self.assertEqual(validate(root, base, [Path(new_rel)]), [expected_msg])
+
+    def test_make_repo_isolates_ambient_git_object_directory(self):
+        empty_objects = tempfile.TemporaryDirectory()
+        self.addCleanup(empty_objects.cleanup)
+        ambient = {
+            "GIT_OBJECT_DIRECTORY": empty_objects.name,
+            "GIT_ALTERNATE_OBJECT_DIRECTORIES": empty_objects.name,
+            "GIT_QUARANTINE_PATH": empty_objects.name,
+        }
+        outer = mock.patch.dict(os.environ, ambient)
+        outer.start()
+        self.addCleanup(outer.stop)
+        root, base_oid = self.make_repo({"stps/sig-virt/legacy.md": LEGACY_STP})
+        for var in ambient:
+            self.assertNotIn(var, os.environ)
+        self.git(root, "branch", "-M", "main")
+        self.assertEqual(resolve_base_ref(root, None), (base_oid, None))
+        self.assertEqual(validate(root), [])
 
     def test_live_repo_passes(self):
         self.assertEqual(validate(REPO_ROOT), [])

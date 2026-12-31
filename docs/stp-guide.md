@@ -229,7 +229,7 @@ Limitations, or Test Limitations entry).
 - Traceability holds: every non-regression Testing Goal has a Section III scenario, and every acceptance
   criterion is covered by a scenario or by named existing regression coverage in Test Strategy
 - Every limitation, exclusion and risk entry is signed off (see Constraint Categories)
-- Section headings match the template (`tools/check_stp_structure.py` runs in the PR `tox` check via `tox -e stp-structure`)
+- Section headings follow the template — new STPs match the template headings exactly, while existing STPs may retain pre-existing legacy headings during incremental updates without removing template sections or adding unexpected or duplicate ones (`tools/check_stp_structure.py` runs in the PR `tox` check via `tox -e stp-structure`)
 
 ## Moving an STP
 
