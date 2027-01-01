@@ -19,7 +19,7 @@ checklist below by review focus and file defects; the three `roles/` personas �
 Owner, Product Manager — file the stakeholder decisions and sign-off questions the template requires.
 Four rules belong to roles alone: `feature-owner` files `II.3` environment feasibility (defect) and
 decides requirement-versus-reality (decision); `quality-owner` files falsifiability/stability and
-Tier 2 over-testing (defects). The Product Manager owns no defect check of its own — it owns the
+over-testing (defects). The Product Manager owns no defect check of its own — it owns the
 product-commitment, waiver and accepted-risk decisions the other findings force on it.
 
 The automated reviewers configured in `.coderabbit.yaml` and `.pr_agent.toml` apply this checklist to

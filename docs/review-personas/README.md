@@ -87,7 +87,7 @@ Two types of persona:
 - **`roles/`** — files the **stakeholder decisions** and **`SIGN-OFF` rows** one sign-off function owes,
   plus the three defect checks no section persona can make
   ([`feature-owner`](./roles/feature-owner.md): `II.3` environment feasibility;
-  [`quality-owner`](./roles/quality-owner.md): falsifiability/stability and Tier 2 over-testing)
+  [`quality-owner`](./roles/quality-owner.md): falsifiability/stability and over-testing)
   and the role-only decision ([`feature-owner`](./roles/feature-owner.md): requirement-versus-reality).
 
 **One root cause, one owner.** Roles cite section findings — `(see: sections/<name>)` — instead of
@@ -96,7 +96,7 @@ re-deriving a defect a section persona already filed. A rule never appears in tw
 | Section persona | Run by | Owns |
 |---|---|---|
 | [`sections/requirements.md`](./sections/requirements.md) | QE author or reviewer | Metadata & links, Feature Overview, `I.1` (requirements, value, use cases, testability, acceptance criteria, NFRs), child metadata |
-| [`sections/traceability.md`](./sections/traceability.md) | QE author or reviewer | `II.1` Testing Goals, `III` Scenarios & Traceability, tier/priority/IDs/coverage, testable `II.5` risk→coverage tracing |
+| [`sections/traceability.md`](./sections/traceability.md) | QE author or reviewer | `II.1` Testing Goals, `III` Scenarios & Traceability, priority/IDs/coverage, testable `II.5` risk→coverage tracing |
 | [`sections/constraints.md`](./sections/constraints.md) | QE author or reviewer | `I.2` Feature Limitations, `II.1` Out of Scope & Test Limitations, `II.5` Risks (structure, categories, mitigations & sign-offs), Out of Scope vs `II.2`/Section `III` consistency, **`IV` Sign-off completeness** |
 | [`sections/strategy.md`](./sections/strategy.md) | QE author or reviewer | `I.3` Tech & Design, `II.2` Test Strategy, `II.3`/`II.3.1` Environment & Tools, `II.4` Entry Criteria, `II.4.1` consistency (except Out of Scope) |
 | [`sections/language-hygiene.md`](./sections/language-hygiene.md) | anyone | User perspective, Document Conventions, template residue, prose evidence, concision, Markdown formatting |
@@ -105,13 +105,15 @@ re-deriving a defect a section persona already filed. A rule never appears in tw
 | Role | Run by | Owns |
 |---|---|---|
 | [`roles/feature-owner.md`](./roles/feature-owner.md) | Feature Owner | `IV` Feature Owner approval; `I.2` technical exposure; `II.5` technical/dependency risk; `II.3` environment feasibility; requirement-vs-reality |
-| [`roles/quality-owner.md`](./roles/quality-owner.md) | Quality Owner | `IV` Quality Owner approval; `II.1` Test Limitations; `II.1` Out of Scope (QE coverage calls); `II.5` QE coverage/environment/capacity risk; falsifiability/stability; Tier 2 over-testing |
+| [`roles/quality-owner.md`](./roles/quality-owner.md) | Quality Owner | `IV` Quality Owner approval; `II.1` Test Limitations; `II.1` Out of Scope (QE coverage calls); `II.5` QE coverage/environment/capacity risk; falsifiability/stability; over-testing |
 | [`roles/product-manager.md`](./roles/product-manager.md) | Product Manager | `IV` Product Manager approval; `II.1` Out of Scope (product decisions); `I.2` business exposure; `II.5` business/schedule risk; product promises & phase commitments |
 
 ## Running reviews
 
-Two phases: run `sections/` first; run `roles/` only after the author has resolved the section defects,
-because roles cite section findings.
+Two phases: run `sections/` first; run `roles/` once open section defects are resolved other than
+blank/placeholder sign-off cell defects from [`sections/constraints`](./sections/constraints.md) and
+open stakeholder `DECISION` findings from `sections/` (see step 4 below for the post-signing
+re-run), because roles cite section findings.
 
 **Level 1 — chat.** Use the prompt above; for a multi-SIG feature, also attach the family context
 described right below the prompt. A run with missing required inputs is partial — the merge owner
@@ -133,9 +135,13 @@ records that in `## Coverage`.
    SHA or the rulebook commit SHA changes), re-run all applicable section personas (5 for
    single-SIG, 6 for multi-SIG) on the current reviewed STP commit SHA (pre-merge
    brand-new-rulebook runs follow the base-branch reading exception above). Once the re-run reports no
-   open section defects, run `roles/` the same way, passing those current section reports —
-   each matching the current reviewed STP SHA in `- Reviewed at:` and the current rulebook SHA
-   in `- Rulebook:` — plus each role's required external sources.
+   open section defects other than blank/placeholder sign-off cell defects from
+   [`sections/constraints`](./sections/constraints.md) and open stakeholder `DECISION` findings from
+   `sections/`, run `roles/` the same way, passing those current section reports — each matching
+   the current reviewed STP SHA in `- Reviewed at:` and the current rulebook SHA in `- Rulebook:`
+   — plus each role's required external sources. After owners sign and fill those cells on the final
+   commit, re-run the applicable section personas on that final commit first, then re-run the role
+   personas passing those updated section reports.
 5. Validate each report before merging: a matching `## Persona run` header and a populated
    `## Cleared` block.
 
@@ -193,5 +199,4 @@ reads:                   # repository paths, plus <angle-bracketed> external sou
 
 - [`AGENTS.md`](../../AGENTS.md) — the review checklist these personas compress (an index, not the rules)
 - [`docs/stp-guide.md`](../stp-guide.md) — STP purpose, lifecycle and structure
-- [`docs/testing-tiers.md`](../testing-tiers.md) — tier definitions
 - [`_output-contract.md`](./_output-contract.md) — the report format every persona emits
