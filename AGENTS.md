@@ -2,9 +2,10 @@
 
 This document is a review checklist for AI review tools (CodeRabbit, Claude Code) working on STPs
 in this repository. It is an index and a review workflow, not a source of rules: the STP structure, format
-and content requirements are defined by the template (`stps/stp-template/stp.md`), and purpose and process
-are described in `docs/stp-guide.md`, which also holds the shared reference definitions ("Constraint
-Categories", "Windows Considerations"). When this checklist and the template differ, the template is right and
+and content requirements are defined by the template (`stps/stp-template/stp.md`), purpose and process
+are described in `docs/stp-guide.md` (which also holds the shared reference definitions: "Constraint
+Categories", "Windows Considerations"), and DP/TP/GA phase coverage expectations are defined in
+`docs/testing-maturity-guide.md`. When this checklist and the template differ, the template is right and
 this checklist needs fixing.
 
 Evaluate new and edited STPs against the current template and guide. Existing STPs do not have to comply
@@ -40,6 +41,7 @@ rather than requiring it.
   Standard maturity phases: **Dev Preview (DP)**, **Tech Preview (TP)**, **General Availability (GA)**.
   A typical progression is DP → TP → GA across releases (e.g., DP in 4.22, TP in 4.23, GA in 5.0).
   The STP always targets GA; it must clearly state which intermediate phases (DP/TP), if any, its phase tags refer to.
+  See `docs/testing-maturity-guide.md` for phase-specific coverage expectations.
 - [ ] QE Owner(s) listed with name and contact
 - [ ] Owning SIG and Participating SIGs are correct
 - [ ] Document Conventions defines only feature-specific terms, not standard ones
