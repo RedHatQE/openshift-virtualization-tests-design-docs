@@ -9,8 +9,8 @@
 # not per-file.
 # Check the combined wc -l of repo_context_files before adding to or growing any of these files so it stays under repo_context_max_lines.
 # The authoritative templates are listed first so an overflow truncates them last.
-repo_context_files = ["stps/stp-template/stp.md", "stps/stp-template/child-stp.md", "AGENTS.md", "docs/stp-guide.md", "docs/testing-tiers.md"]
-repo_context_max_lines = 2200
+repo_context_files = ["stps/stp-template/stp.md", "stps/stp-template/child-stp.md", "AGENTS.md", "docs/stp-guide.md", "docs/testing-tiers.md", "docs/testing-maturity-guide.md"]
+repo_context_max_lines = 2500
 
 [pr_reviewer]
 # Docs-only repo — no code to test or scan for code-level security practices
@@ -61,7 +61,7 @@ disagrees with the template so the other document can be corrected.
 Follow stps/stp-template/stp.md (child STPs: stps/stp-template/child-stp.md) as the
 authoritative reference for STP structure, format and content requirements; docs/stp-guide.md explains the purpose
 of each part, the constraint categories, Windows considerations, and the lifecycle; docs/testing-tiers.md defines
-the tier classification.
+the tier classification; docs/testing-maturity-guide.md defines DP/TP/GA phase coverage expectations.
 When a review question is answered by those docs, cite them.
 
 Cross-check STP accuracy against linked sources: the STP metadata links the
