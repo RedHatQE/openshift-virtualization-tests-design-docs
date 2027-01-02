@@ -1,0 +1,18 @@
+# Tier 1 for sig-infra.
+description: >-
+  Go/Ginkgo tests for one infrastructure feature: operator certificates,
+  infrastructure CRDs, and instance type and preference CRDs/controllers in
+  kubevirt/kubevirt; common templates in kubevirt/ssp-operator; only common
+  instance type and preference resources in kubevirt/common-instancetypes; and
+  native VM templates in kubevirt/virt-template.
+# kubevirt/kubevirt hosts operator/CRD tests under tests/infrastructure
+# (default_package and exemplar below) and instance type/preference
+# CRD/controller tests under tests/instancetype; kubevirt/common-instancetypes
+# owns the bundled common instance type and preference resources (not their
+# CRDs/controllers).
+default_package: "infrastructure"
+reference_tests:
+  - "https://github.com/kubevirt/kubevirt/blob/main/tests/infrastructure/certificates.go"
+  - "https://github.com/kubevirt/ssp-operator/blob/main/tests/commonTemplates_test.go"
+  - "https://github.com/kubevirt/common-instancetypes/blob/main/tests/functests/instancetype_test.go"
+  - "https://github.com/kubevirt/virt-template/blob/main/tests/template_request_test.go"

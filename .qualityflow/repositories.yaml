@@ -1,0 +1,67 @@
+# Additional context repositories shared across every SIG's QualityFlow layer.
+#
+# A repo config layer's repositories.yaml may declare `additional_repos` only:
+# `primary_repo`, `design_docs_repo`, `repo_files`, `pr_url_patterns`, and
+# `config_sources` live in QualityFlow's central `config/projects/cnv/repositories.yaml`.
+#
+# The root layer carries the Python client libraries every tier's tests build on
+# (read when a generated test needs to know which wrapper class or helper already
+# exists), plus `kubevirt`, `kubevirt/enhancements` (VEPs describe feature
+# design behind any repository under the kubevirt org), and `kubev2v/forklift`
+# (shared across SIGs). Each SIG's own product context repositories live in
+# `stps/sig-<sig>/.qualityflow/repositories.yaml`.
+#
+# Each entry's `local_path_env` names the environment variable pointing to its
+# local checkout. Only `regression-analyzer` falls back to probing common
+# directories (e.g. ~/src/<repo>, ~/projects/<repo>) against the entry's `url`
+# when unset; other repo-aware tools require `local_path_env` to be set.
+
+additional_repos:
+  - name: "openshift-python-wrapper"
+    org: "RedHatQE"
+    full_name: "RedHatQE/openshift-python-wrapper"
+    url: "https://github.com/RedHatQE/openshift-python-wrapper"
+    default_branch: "main"
+    language: "python"
+    local_path_env: "OPENSHIFT_PYTHON_WRAPPER_REPO_PATH"
+
+  - name: "openshift-python-utilities"
+    org: "RedHatQE"
+    full_name: "RedHatQE/openshift-python-utilities"
+    url: "https://github.com/RedHatQE/openshift-python-utilities"
+    default_branch: "main"
+    language: "python"
+    local_path_env: "OPENSHIFT_PYTHON_UTILITIES_REPO_PATH"
+
+  - name: "python-rrmngmnt"
+    org: "rhevm-qe-automation"
+    full_name: "rhevm-qe-automation/python-rrmngmnt"
+    url: "https://github.com/rhevm-qe-automation/python-rrmngmnt"
+    default_branch: "master"
+    language: "python"
+    local_path_env: "PYTHON_RRMNGMNT_REPO_PATH"
+
+  - name: "kubevirt"
+    org: "kubevirt"
+    full_name: "kubevirt/kubevirt"
+    url: "https://github.com/kubevirt/kubevirt"
+    default_branch: "main"
+    language: "go"
+    local_path_env: "KUBEVIRT_REPO_PATH"
+
+  - name: "enhancements"
+    org: "kubevirt"
+    full_name: "kubevirt/enhancements"
+    url: "https://github.com/kubevirt/enhancements"
+    default_branch: "main"
+    language: "markdown"
+    local_path_env: "KUBEVIRT_ENHANCEMENTS_REPO_PATH"
+
+  # Cross-Cluster and Cross-Namespace VM Live Migration (shared across SIGs).
+  - name: "forklift"
+    org: "kubev2v"
+    full_name: "kubev2v/forklift"
+    url: "https://github.com/kubev2v/forklift"
+    default_branch: "main"
+    language: "go"
+    local_path_env: "FORKLIFT_REPO_PATH"

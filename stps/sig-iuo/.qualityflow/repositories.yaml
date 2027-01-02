@@ -1,0 +1,25 @@
+# Context repositories for sig-iuo.
+#
+# Read together with central `config/projects/cnv/repositories.yaml` (tests
+# suite and design-docs repository), root `.qualityflow/repositories.yaml`
+# (shared `additional_repos`: Python client libraries, `kubevirt`,
+# `enhancements`, and `forklift`), and this SIG's tier files under
+# `.qualityflow/`. Only the product code, tests or fixtures specific to
+# sig-iuo belong here.
+
+additional_repos:
+  - name: "hyperconverged-cluster-operator"
+    org: "kubevirt"
+    full_name: "kubevirt/hyperconverged-cluster-operator"
+    url: "https://github.com/kubevirt/hyperconverged-cluster-operator"
+    default_branch: "main"
+    language: "go"
+    local_path_env: "HCO_REPO_PATH"
+
+  - name: "virt-platform-autopilot"
+    org: "openshift-virtualization"
+    full_name: "openshift-virtualization/virt-platform-autopilot"
+    url: "https://github.com/openshift-virtualization/virt-platform-autopilot"
+    default_branch: "main"
+    language: "go"
+    local_path_env: "VIRT_PLATFORM_AUTOPILOT_REPO_PATH"

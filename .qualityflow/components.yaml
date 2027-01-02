@@ -1,0 +1,34 @@
+# Component-to-package mapping for openshift-virtualization-tests: one entry
+# per owning team. `tests/data_protection/` is owned by `storage` (mapped under
+# `storage.features`), while `conftest.py` still derives the `data_protection`
+# directory marker (AGENTS.md: network, storage, virt, iuo, observability,
+# infrastructure, data_protection).
+
+component_package_map:
+  network:
+    package_path: "tests/network/"
+  storage:
+    package_path: "tests/storage/"
+    features:
+      - { name: "Storage", path: "tests/storage/" }
+      - { name: "Data protection", path: "tests/data_protection/" }
+  virt:
+    package_path: "tests/virt/"
+  install_upgrade_operators:
+    package_path: "tests/install_upgrade_operators/"
+  observability:
+    package_path: "tests/observability/"
+  infrastructure:
+    package_path: "tests/infrastructure/"
+  # Explicitly unset if defined in central config; owned under storage.features above.
+  data_protection: null
+
+# Reverse lookup: path → feature name
+path_to_feature:
+  "tests/network/": "Network"
+  "tests/storage/": "Storage"
+  "tests/virt/": "Virtualization"
+  "tests/install_upgrade_operators/": "Install and upgrade"
+  "tests/observability/": "Observability"
+  "tests/infrastructure/": "Infrastructure"
+  "tests/data_protection/": "Data protection"

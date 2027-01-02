@@ -1,0 +1,57 @@
+# Context repositories for sig-virt.
+#
+# Read together with central `config/projects/cnv/repositories.yaml` (tests
+# suite and design-docs repository), root `.qualityflow/repositories.yaml`
+# (shared `additional_repos`: Python client libraries, `kubevirt`,
+# `enhancements`, and `forklift`), and this SIG's tier files under
+# `.qualityflow/`. Only the product code, tests or fixtures specific to
+# sig-virt belong here.
+
+additional_repos:
+  - name: "kubevirt-plugin"
+    org: "kubevirt-ui"
+    full_name: "kubevirt-ui/kubevirt-plugin"
+    url: "https://github.com/kubevirt-ui/kubevirt-plugin"
+    default_branch: "main"
+    language: "typescript"
+    local_path_env: "KUBEVIRT_PLUGIN_REPO_PATH"
+
+  - name: "node-healthcheck-operator"
+    org: "medik8s"
+    full_name: "medik8s/node-healthcheck-operator"
+    url: "https://github.com/medik8s/node-healthcheck-operator"
+    default_branch: "main"
+    language: "go"
+    local_path_env: "NODE_HEALTHCHECK_OPERATOR_REPO_PATH"
+
+  - name: "virt-platform-autopilot"
+    org: "openshift-virtualization"
+    full_name: "openshift-virtualization/virt-platform-autopilot"
+    url: "https://github.com/openshift-virtualization/virt-platform-autopilot"
+    default_branch: "main"
+    language: "go"
+    local_path_env: "VIRT_PLATFORM_AUTOPILOT_REPO_PATH"
+
+  - name: "application-aware-quota"
+    org: "kubevirt"
+    full_name: "kubevirt/application-aware-quota"
+    url: "https://github.com/kubevirt/application-aware-quota"
+    default_branch: "main"
+    language: "go"
+    local_path_env: "APPLICATION_AWARE_QUOTA_REPO_PATH"
+
+  - name: "cluster-kube-descheduler-operator"
+    org: "openshift"
+    full_name: "openshift/cluster-kube-descheduler-operator"
+    url: "https://github.com/openshift/cluster-kube-descheduler-operator"
+    default_branch: "main"
+    language: "go"
+    local_path_env: "CLUSTER_KUBE_DESCHEDULER_OPERATOR_REPO_PATH"
+
+  - name: "hyperconverged-cluster-operator"
+    org: "kubevirt"
+    full_name: "kubevirt/hyperconverged-cluster-operator"
+    url: "https://github.com/kubevirt/hyperconverged-cluster-operator"
+    default_branch: "main"
+    language: "go"
+    local_path_env: "HCO_REPO_PATH"
