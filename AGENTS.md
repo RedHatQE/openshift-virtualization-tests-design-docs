@@ -16,7 +16,8 @@ rather than requiring it.
 
 Nine reviewer personas for STP pull requests live in the
 [review personas README](./docs/review-personas/README.md). The six `sections/` personas partition the
-checklist below by review focus and file defects; the three `roles/` personas — Feature Owner, Quality
+checklist below by review focus and file defects (excluding testing-tier labels and tier
+classification, which the personas do not enforce); the three `roles/` personas — Feature Owner, Quality
 Owner, Product Manager — file the stakeholder decisions and sign-off questions the template requires.
 Four rules belong to roles alone: `feature-owner` files `II.3` environment feasibility (defect) and
 decides requirement-versus-reality (decision); `quality-owner` files falsifiability/stability and

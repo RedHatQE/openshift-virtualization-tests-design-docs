@@ -110,10 +110,10 @@ re-deriving a defect a section persona already filed. A rule never appears in tw
 
 ## Running reviews
 
-Two phases: run `sections/` first; run `roles/` once open section defects are resolved other than
-blank/placeholder sign-off cell defects from [`sections/constraints`](./sections/constraints.md) and
-open stakeholder `DECISION` findings from `sections/` (see step 4 below for the post-signing
-re-run), because roles cite section findings.
+Two phases: run `sections/` first; run `roles/` once no section report has a `- Omitted:` remainder
+and no open section defects remain other than the grouped blank/placeholder sign-off cell defect(s)
+from [`sections/constraints`](./sections/constraints.md) and open stakeholder `DECISION` findings from
+`sections/` (see step 4 below for the post-signing re-run), because roles cite section findings.
 
 **Level 1 — chat.** Use the prompt above; for a multi-SIG feature, also attach the family context
 described right below the prompt. A run with missing required inputs is partial — the merge owner
@@ -134,8 +134,9 @@ records that in `## Coverage`.
 4. After the author commits fixes for the section defects (or whenever the reviewed STP commit
    SHA or the rulebook commit SHA changes), re-run all applicable section personas (5 for
    single-SIG, 6 for multi-SIG) on the current reviewed STP commit SHA (pre-merge
-   brand-new-rulebook runs follow the base-branch reading exception above). Once the re-run reports no
-   open section defects other than blank/placeholder sign-off cell defects from
+   brand-new-rulebook runs follow the base-branch reading exception above). Once the re-run has no
+   `- Omitted:` remainder in any section report and reports no open section defects other than the
+   grouped blank/placeholder sign-off cell defect(s) from
    [`sections/constraints`](./sections/constraints.md) and open stakeholder `DECISION` findings from
    `sections/`, run `roles/` the same way, passing those current section reports — each matching
    the current reviewed STP SHA in `- Reviewed at:` and the current rulebook SHA in `- Rulebook:`
